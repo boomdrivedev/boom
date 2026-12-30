@@ -144,6 +144,7 @@ fn each_head_is_the_tree_of_rfc_9162() {
                     )),
                     imported: None,
                     attach: None,
+                    correlation: None,
                 },
             };
             boom::entry::Event::of(&entry.signed_part(), None, &[])

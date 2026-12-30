@@ -86,12 +86,18 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("contexts"))
             .column(text("imported").nullable())
             .column(text("proposal"))
+            // The correlation id of the entry that proposed the version:
+            // the run of work that made it.
+            .column(text("correlation").nullable())
             // The judge reads a claim's versions in the order proposed,
             // and this index gives them so, with no sort.
             .index("versions_claim", &["name", "term", "proposed_in"])
             // The versions that an import brought, among which the judge
             // finds the record that an import names.
-            .index("versions_imported", &["imported"]),
+            .index("versions_imported", &["imported"])
+            // The versions of one correlation id, and those of it that
+            // wait, with no walk over the versions of another.
+            .index("versions_correlation", &["correlation", "status"]),
         Table::new("repositories")
             .column(text("name").primary_key())
             .column(text("remote"))
@@ -295,10 +301,12 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .index("waiting_term", &["term"]),
         // Each batch that waits on a person, judged as the accept of no
         // person, for a reader that runs no judge: its head as
-        // `<claim>@<version>`, its shape, the entry of the oldest
+        // `<claim>@<version>`, or the correlation id of an elaboration's
+        // batch, its shape, the entry of the oldest
         // proposed version it takes, its head's claim, version, kind,
         // statement, author and repositories, its counts in words, and
-        // why no person's accept of it would count, where none would. One
+        // why no person's accept of it would count, where none would, and
+        // the correlation id of its head's version. One
         // claim can head two batches, a narrative's and a revision's, so
         // its shape is in the key.
         Table::new("waiting_batches")
@@ -312,10 +320,14 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("counts"))
             .column(text("proposer"))
             .column(text("repositories"))
-            .column(text("refused").nullable()),
+            .column(text("refused").nullable())
+            .column(text("correlation").nullable()),
         // Each version that a batch takes, with its status: its head at
         // the position 0, then a narrative's includes by their place and
-        // a revision's versions by the entry that proposed them. While
+        // a revision's versions by the entry that proposed them. An
+        // elaboration's versions are in its order by their positions, and
+        // its head, which its row of `waiting_batches` names, can be any
+        // of them. While
         // the version waits, why no person's accept of it alone would
         // count, and the claim that it supersedes.
         Table::new("waiting_batch_versions")
@@ -343,7 +355,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         // Each batch that a person's accept or reject closed, by the
         // act's number and the batch's place among those of the act: the
         // shape in which it waited, its head, the act, the person, the
-        // act's time and the reason of a reject. No later event changes
+        // act's time, the reason of a reject and the correlation id of its
+        // head's version. No later event changes
         // it.
         Table::new("closed_batches")
             .column(int("number").primary_key())
@@ -356,7 +369,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("act"))
             .column(text("person").nullable())
             .column(int("at"))
-            .column(text("reason").nullable()),
+            .column(text("reason").nullable())
+            .column(text("correlation").nullable()),
         // The context map, for a reader that runs no judge: the accepted
         // contexts and the accepted relationships between them, which no
         // command of boom reads. First, each repository that an owner
@@ -817,6 +831,7 @@ mod tests {
                 )),
                 imported: None,
                 attach: None,
+                correlation: None,
             },
         };
         let made = crate::entry::Event::of(&entry.signed_part(), None, &[]);

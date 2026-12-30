@@ -157,6 +157,7 @@ fn a_repository_named_twice_by_hand_counts_for_nothing() {
                 repositories: vec!["shop".to_owned(), "shop".to_owned()],
                 contexts: Vec::new(),
             }),
+            correlation: None,
         },
     };
     place.append_by_hand(&entry, None);
@@ -252,6 +253,7 @@ fn the_same_words_for_another_repository_are_refused() {
                 repositories: vec!["ledger".to_owned()],
                 contexts: Vec::new(),
             }),
+            correlation: None,
         },
     };
     place.append_by_hand(&entry, None);

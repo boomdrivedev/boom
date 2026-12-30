@@ -4,16 +4,22 @@
 //! act closed with SQL alone (a-stores-materializers-write-what-a-view-reads).
 //! The rows are what `batch::waiting`, judged for no person, and
 //! `batch::closed` compute from the tables, which boom's commands do.
-
 //!
 //! A record writes only the batches that hold a claim that it changed,
 //! and of each only what it changed. The tables are read as they were
 //! before the record, and `state` holds each claim that it changed as it
 //! is after, so every read of a batch leaves those claims out.
+//!
+//! Where a version with a correlation id is near, the batches come from the
+//! judge's own grouping ([`Rows::write_by_the_judge`]): one more version of
+//! an id can make a batch of versions that waited in several. The record
+//! then reads the waiting versions that can share a batch with one that it
+//! changed, however many versions the id ever proposed, and writes only
+//! the rows that differ.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::batch::{self, Counts, Shape};
+use crate::batch::{self, Batch, Counts, Shape};
 use crate::binds;
 use crate::claim::Kind;
 use crate::db::{Bind, Db, Row, SqlValue, Writes};
@@ -54,7 +60,7 @@ pub(crate) fn write_closed(
     for (position, closed) in closed.into_iter().enumerate() {
         writes.exec(
             "INSERT INTO closed_batches (number, position, shape, claim, version, kind, title, \
-             act, person, at, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+             act, person, at, reason, correlation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             binds![
                 closed.number,
                 position,
@@ -66,7 +72,8 @@ pub(crate) fn write_closed(
                 closed.act,
                 closed.person,
                 closed.at,
-                closed.reason
+                closed.reason,
+                closed.correlation
             ],
         );
     }
@@ -89,8 +96,8 @@ fn decided(state: &State, number: u64) -> Vec<(&str, &Version)> {
         .collect()
 }
 
-/// A batch as its rows name it: its head, `<claim>@<version>`, and its
-/// shape.
+/// A batch as its rows name it: its head, `<claim>@<version>`, or the
+/// correlation id of an elaboration's, and its shape.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Key {
     batch: String,
@@ -219,7 +226,7 @@ impl Touched {
 }
 
 /// What a batch's row says of its head.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Head {
     kind: Kind,
     title: String,
@@ -227,6 +234,7 @@ struct Head {
     /// `versions` holds.
     proposer: String,
     repositories: String,
+    correlation: Option<String>,
 }
 
 /// The numbers of a batch's versions from which its own row comes.
@@ -342,6 +350,9 @@ pub(crate) fn write_waiting(
     rows.read_superseding()?;
     rows.read_related()?;
     rows.read_held()?;
+    if rows.near_a_correlation()? {
+        return rows.write_by_the_judge(writes);
+    }
     rows.follow_the_changed()?;
     rows.end_the_revisions()?;
     rows.free_the_versions()?;
@@ -972,7 +983,8 @@ impl Rows<'_> {
             &format!(
                 "SELECT {}, other.batch AS other_batch, other.shape AS other_shape, versions.statement, versions.proposer, \
                  versions.repositories, \
-                 EXISTS (SELECT 1 FROM notes WHERE notes.claim = held.claim) \
+                 EXISTS (SELECT 1 FROM notes WHERE notes.claim = held.claim) AS noted, \
+                 versions.correlation \
                  FROM waiting_batch_versions AS held \
                  JOIN versions ON versions.name = held.claim AND versions.version = held.version \
                  LEFT JOIN waiting_batch_versions AS other ON other.claim = held.claim \
@@ -1014,6 +1026,7 @@ impl Rows<'_> {
                 title: row.get(12)?,
                 proposer: row.get(13)?,
                 repositories: row.get(14)?,
+                correlation: row.get(16)?,
             };
             free.insert(ruling, (member, head));
         }
@@ -1036,16 +1049,7 @@ impl Rows<'_> {
             .iter()
             .filter(|(_, batch)| batch.fate == Fate::Ends)
         {
-            for table in [
-                "waiting_batches",
-                "waiting_batch_versions",
-                "waiting_batch_notes",
-            ] {
-                writes.exec(
-                    &format!("DELETE FROM {table} WHERE batch = ? AND shape = ?"),
-                    binds![&key.batch, key.shape.as_str()],
-                );
-            }
+            end(writes, key);
         }
         for (key, batch) in std::mem::take(&mut self.touched) {
             match batch.fate {
@@ -1069,23 +1073,15 @@ impl Rows<'_> {
         sums.add(&batch.now);
         let (since, counts, refused) = self.own(key, batch, &sums)?;
         let (claim, version) = key.head();
-        writes.exec(
-            "INSERT INTO waiting_batches (batch, shape, since, claim, version, kind, title, \
-             counts, proposer, repositories, refused) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            binds![
-                &key.batch,
-                key.shape.as_str(),
-                since,
-                claim,
-                version,
-                head.kind.as_str(),
-                head.title,
-                counts,
-                head.proposer,
-                head.repositories,
-                refused
-            ],
-        );
+        let own = Own {
+            since,
+            claim: claim.to_owned(),
+            version: version.to_owned(),
+            head,
+            counts,
+            refused,
+        };
+        own.insert(writes, key);
         for member in &batch.now {
             insert(writes, key, member);
         }
@@ -1148,11 +1144,7 @@ impl Rows<'_> {
             }
             for was in &batch.was {
                 if !batch.holds(&was.claim, &was.version) {
-                    writes.exec(
-                        "DELETE FROM waiting_batch_versions \
-                         WHERE batch = ? AND shape = ? AND claim = ? AND version = ?",
-                        binds![&key.batch, key.shape.as_str(), &was.claim, &was.version],
-                    );
+                    remove(writes, key, was);
                 }
             }
             let (since, counts, refused) = self.own(key, batch, &sums)?;
@@ -1215,18 +1207,7 @@ impl Rows<'_> {
             })
             .collect();
         for note in self.state.left_open(&rejected) {
-            writes.exec(
-                "INSERT INTO waiting_batch_notes (batch, shape, note, claim, entry, shown) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
-                binds![
-                    &key.batch,
-                    key.shape.as_str(),
-                    &note.name,
-                    &note.claim,
-                    note.noted_in,
-                    Shown::of(self.state, note).json().to_string()
-                ],
-            );
+            insert_note(writes, key, &Shown::of(self.state, note));
         }
     }
 
@@ -1247,6 +1228,7 @@ impl Rows<'_> {
                     title: found.proposal.statement.clone(),
                     proposer: tables::to_json(&found.proposer),
                     repositories: tables::to_json(&found.repositories),
+                    correlation: found.correlation.clone(),
                 });
             }
         }
@@ -1254,7 +1236,7 @@ impl Rows<'_> {
             .db
             .row(
                 "SELECT claims.kind, versions.statement, versions.proposer, \
-                 versions.repositories FROM versions JOIN claims ON claims.name = versions.name \
+                 versions.repositories, versions.correlation FROM versions JOIN claims ON claims.name = versions.name \
                  AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
                 &binds![name, version],
             )?
@@ -1269,6 +1251,7 @@ impl Rows<'_> {
             title: row.get(1)?,
             proposer: row.get(2)?,
             repositories: row.get(3)?,
+            correlation: row.get(4)?,
         })
     }
 
@@ -1287,6 +1270,7 @@ impl Rows<'_> {
         let counts = Counts {
             shape: key.shape,
             kind,
+            kinds: Vec::new(),
             head_waits: status == Status::Proposed,
             proposed: sums.proposed,
             accepted: sums.accepted - usize::from(status == Status::Accepted),
@@ -1451,6 +1435,698 @@ impl Rows<'_> {
             .map(Member::read)
             .collect()
     }
+
+    /// Whether the entry can change a batch in which a correlation id
+    /// counts: it touches an elaboration's batch, or it proposes, decides or
+    /// judges again a version with an id, or a version that shares a batch
+    /// with one, or with one that an elaboration's batch takes.
+    fn near_a_correlation(&self) -> Result<bool, Failure> {
+        if self
+            .touched
+            .keys()
+            .any(|key| key.shape == Shape::Elaboration)
+        {
+            return Ok(true);
+        }
+        let moved: BTreeSet<(String, String)> = self.moved().into_iter().collect();
+        let changed = self
+            .changed
+            .iter()
+            .flat_map(|name| self.state.named(name))
+            .flat_map(|claim| {
+                claim
+                    .versions
+                    .iter()
+                    .map(move |version| (claim.name.clone(), version))
+            })
+            .filter(|(_, version)| version.correlation.is_some());
+        for (name, version) in changed {
+            if version.status == Status::Proposed
+                || moved.contains(&(name, version.proposal.version.clone()))
+            {
+                return Ok(true);
+            }
+        }
+        let mut causes: BTreeSet<(String, String)> = BTreeSet::new();
+        for (name, version) in &moved {
+            let Some((_, found)) = self.found(name, version) else {
+                continue;
+            };
+            let includes_one = found
+                .proposal
+                .includes
+                .iter()
+                .filter_map(|stored| stored.split_once('@'))
+                .filter_map(|(included, meant)| self.found(included, meant))
+                .any(|(_, held)| held.status == Status::Proposed && held.correlation.is_some());
+            if includes_one {
+                return Ok(true);
+            }
+            causes.extend(found.proposal.cause.as_deref().and_then(tables::cited));
+        }
+        let causes: Vec<(String, String)> = causes.into_iter().collect();
+        for causes in causes.chunks(tables::NAMES) {
+            let (values, binds) = tables::pairs(causes);
+            let near = self.db.row(
+                &format!(
+                    "WITH wanted AS (VALUES {values}) \
+                     SELECT 1 FROM wanted CROSS JOIN versions ON versions.name = wanted.column1 \
+                     AND versions.version = wanted.column2 \
+                     WHERE versions.status = 'proposed' AND versions.correlation IS NOT NULL \
+                     UNION ALL \
+                     SELECT 1 FROM wanted CROSS JOIN waiting_batch_versions AS held \
+                     ON held.claim = wanted.column1 AND held.version = wanted.column2 \
+                     WHERE held.shape = 'elaboration' \
+                     UNION ALL \
+                     SELECT 1 FROM wanted CROSS JOIN edges ON edges.target_name = wanted.column1 \
+                     AND edges.target_version = wanted.column2 AND edges.edge = 'cause' \
+                     CROSS JOIN versions ON versions.name = edges.name \
+                     AND versions.version = edges.version \
+                     WHERE versions.status = 'proposed' AND versions.correlation IS NOT NULL \
+                     LIMIT 1"
+                ),
+                &binds,
+            )?;
+            if near.is_some() {
+                return Ok(true);
+            }
+        }
+        // A ruling whose own version changed holds no other, and its version
+        // has no id.
+        let held: Vec<(String, String)> = self
+            .touched
+            .iter()
+            .filter(|(key, batch)| {
+                key.shape != Shape::Ruling || batch.was.iter().all(|member| member.position > 0)
+            })
+            .map(|(key, _)| (key.batch.clone(), key.shape.as_str().to_owned()))
+            .collect();
+        for held in held.chunks(tables::NAMES) {
+            let (values, binds) = tables::pairs(held);
+            let near = self.db.row(
+                &format!(
+                    "SELECT 1 FROM (VALUES {values}) AS wanted \
+                     CROSS JOIN waiting_batch_versions AS held ON held.batch = wanted.column1 \
+                     AND held.shape = wanted.column2 \
+                     CROSS JOIN versions ON versions.name = held.claim \
+                     AND versions.version = held.version \
+                     WHERE held.status = 'proposed' AND (versions.correlation IS NOT NULL \
+                     OR EXISTS (SELECT 1 FROM waiting_batch_versions AS other \
+                     WHERE other.claim = held.claim AND other.version = held.version \
+                     AND other.shape = 'elaboration')) LIMIT 1"
+                ),
+                &binds,
+            )?;
+            if near.is_some() {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Writes the batches that the entry changes as the judge groups them:
+    /// it reads each waiting version that can share a batch with one that
+    /// the entry changed, has [`batch::batches`] group and judge them, and
+    /// writes each row that differs from the rows before the entry.
+    fn write_by_the_judge(mut self, writes: &mut Writes) -> Result<(), Failure> {
+        let near = self.read_near()?;
+        let was = self.rows_before(&near)?;
+        let now: BTreeMap<Key, Laid> = batch::batches(self.state, "")
+            .iter()
+            .filter(|batch| {
+                let versions = batch.takes.versions.iter();
+                versions
+                    .map(|named| (named.name.clone(), named.version.clone()))
+                    .any(|named| near.contains(&named))
+            })
+            .map(|batch| self.laid(batch))
+            .collect::<Result<_, _>>()?;
+        for key in was.keys().filter(|key| !now.contains_key(key)) {
+            end(writes, key);
+        }
+        for (key, laid) in &now {
+            match was.get(key) {
+                None => {
+                    laid.own.insert(writes, key);
+                    for member in &laid.members {
+                        insert(writes, key, member);
+                    }
+                    for shown in &laid.notes {
+                        insert_note(writes, key, shown);
+                    }
+                }
+                Some(before) => laid.write_over(writes, key, before),
+            }
+        }
+        Ok(())
+    }
+
+    /// Reads whole into the state each version that waits after the entry
+    /// and can share a batch with one that the entry changed, and gives
+    /// them: from each version, those of its correlation id, those that it
+    /// includes and the narratives that include it, and those that name one
+    /// cause with it or name it as theirs. It reads too what the judge reads
+    /// to judge their accepts, and their notes.
+    fn read_near(&mut self) -> Result<BTreeSet<(String, String)>, Failure> {
+        let mut next: BTreeSet<(String, String)> = self.moved().into_iter().collect();
+        for name in &self.changed {
+            for claim in self.state.named(name) {
+                next.extend(
+                    claim
+                        .versions
+                        .iter()
+                        .filter(|version| version.status == Status::Proposed)
+                        .map(|version| (claim.name.clone(), version.proposal.version.clone())),
+                );
+            }
+        }
+        let touched: BTreeSet<Key> = self.touched.keys().cloned().collect();
+        for (_, member) in self.members_of(&touched)? {
+            if member.waits() || member.position == 0 {
+                next.insert((member.claim, member.version));
+            }
+        }
+        let mut read: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut waiting: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut ids: BTreeSet<String> = BTreeSet::new();
+        loop {
+            let level: Vec<(String, String)> = next.difference(&read).cloned().collect();
+            next.clear();
+            if level.is_empty() {
+                break;
+            }
+            read.extend(level.iter().cloned());
+            let names: Vec<&String> = level.iter().map(|(name, _)| name).collect();
+            tables::load_whole(self.db, self.state, &names)?;
+            let mut carried: BTreeSet<String> = BTreeSet::new();
+            let mut included: tables::Cited = tables::Cited::new();
+            for (name, version) in &level {
+                let Some((_, found)) = self.found(name, version) else {
+                    continue;
+                };
+                if found.status == Status::Proposed {
+                    waiting.insert((name.clone(), version.clone()));
+                    carried.extend(found.correlation.clone());
+                    included.extend(
+                        found
+                            .proposal
+                            .includes
+                            .iter()
+                            .filter_map(|stored| tables::cited(stored)),
+                    );
+                    next.extend(found.proposal.cause.as_deref().and_then(tables::cited));
+                }
+            }
+            tables::load_cited(self.db, self.state, &included)?;
+            next.extend(included.into_iter().filter(|(name, version)| {
+                self.found(name, version)
+                    .is_some_and(|(_, found)| found.status == Status::Proposed)
+            }));
+            let carried: Vec<String> = carried.difference(&ids).cloned().collect();
+            next.extend(self.carrying(&carried)?);
+            ids.extend(carried);
+            next.extend(self.naming(&level, &waiting)?);
+        }
+        let claims: BTreeSet<&String> = waiting.iter().map(|(name, _)| name).collect();
+        let claims: Vec<&String> = claims.into_iter().collect();
+        let superseded: BTreeSet<String> = waiting
+            .iter()
+            .filter_map(|(name, version)| self.found(name, version))
+            .filter_map(|(_, found)| superseded(found))
+            .map(|(target, _)| target.to_owned())
+            .collect();
+        let superseded: Vec<String> = superseded.into_iter().collect();
+        tables::load_whole(self.db, self.state, &superseded)?;
+        tables::load_related(self.db, self.state, &claims)?;
+        // The state holds the notes of the claims that the entry names, as
+        // the entry leaves them.
+        let noted: Vec<&String> = claims
+            .into_iter()
+            .filter(|name| !self.named.contains(*name))
+            .collect();
+        tables::load_notes_on(self.db, self.state, &noted)?;
+        Ok(waiting)
+    }
+
+    /// Each waiting version that carries a correlation id of `ids`, after
+    /// the entry, through the index of `versions`.
+    fn carrying(&self, ids: &[String]) -> Result<Vec<(String, String)>, Failure> {
+        let mut found = Vec::new();
+        for ids in ids.chunks(tables::NAMES) {
+            for row in self.db.rows(
+                &format!(
+                    "SELECT name, version FROM versions \
+                     WHERE correlation IN ({}) AND status = 'proposed'",
+                    marks(ids.len())
+                ),
+                &texts(ids),
+            )? {
+                let name: String = row.get(0)?;
+                if !self.changed.contains(&name) {
+                    found.push((name, row.get(1)?));
+                }
+            }
+        }
+        // `changed` holds each version of the claims that the entry changed
+        // that waits, and [`Rows::read_near`] starts from them.
+        Ok(found)
+    }
+
+    /// Each waiting version, after the entry, of a claim that the entry did
+    /// not change, that names one of `level` as its cause, or that is a
+    /// narrative that includes one of `level` that is among `waiting`. An
+    /// accepted version that names a cause is read into the state too, since
+    /// the cause's batch gives it.
+    fn naming(
+        &mut self,
+        level: &[(String, String)],
+        waiting: &BTreeSet<(String, String)>,
+    ) -> Result<Vec<(String, String)>, Failure> {
+        let mut found = Vec::new();
+        let mut accepted: BTreeSet<String> = BTreeSet::new();
+        for level in level.chunks(tables::NAMES) {
+            let (values, binds) = tables::pairs(level);
+            for row in self.db.rows(
+                &format!(
+                    "SELECT edges.name, edges.version, edges.edge, versions.status, \
+                     edges.target_name, edges.target_version FROM (VALUES {values}) AS wanted \
+                     CROSS JOIN edges ON edges.target_name = wanted.column1 \
+                     AND edges.target_version = wanted.column2 \
+                     CROSS JOIN versions ON versions.name = edges.name \
+                     AND versions.version = edges.version \
+                     WHERE edges.edge = 'cause' AND versions.status IN ('proposed', 'accepted') \
+                     OR edges.edge = 'includes' AND versions.status = 'proposed'"
+                ),
+                &binds,
+            )? {
+                let name: String = row.get(0)?;
+                let edge: String = row.get(2)?;
+                let status: String = row.get(3)?;
+                if self.changed.contains(&name)
+                    || edge == "includes" && !waiting.contains(&(row.get(4)?, row.get(5)?))
+                {
+                    continue;
+                }
+                if status == Status::Proposed.as_str() {
+                    found.push((name, row.get(1)?));
+                } else {
+                    accepted.insert(name);
+                }
+            }
+        }
+        let accepted: Vec<String> = accepted.into_iter().collect();
+        tables::load_whole(self.db, self.state, &accepted)?;
+        Ok(found)
+    }
+
+    /// The rows of the versions of each batch of `keys`, before the entry.
+    fn members_of(&self, keys: &BTreeSet<Key>) -> Result<Vec<(Key, Member)>, Failure> {
+        let columns: Vec<String> = MEMBER
+            .split(", ")
+            .map(|column| format!("held.{column} AS {column}"))
+            .collect();
+        self.of_batches(
+            keys,
+            &format!(
+                "SELECT {} FROM wanted CROSS JOIN waiting_batch_versions AS held",
+                columns.join(", ")
+            ),
+        )?
+        .iter()
+        .map(|row| Ok((Key::read(row, 8)?, Member::read(row)?)))
+        .collect()
+    }
+
+    /// The rows that `read`, a read of a table of the batches as `held`
+    /// beside `wanted`, gives of the batches `keys`.
+    fn of_batches(&self, keys: &BTreeSet<Key>, read: &str) -> Result<Vec<Row>, Failure> {
+        let keys: Vec<(String, String)> = keys
+            .iter()
+            .map(|key| (key.batch.clone(), key.shape.as_str().to_owned()))
+            .collect();
+        let mut rows = Vec::new();
+        for keys in keys.chunks(tables::NAMES) {
+            let (values, binds) = tables::pairs(keys);
+            rows.extend(self.db.rows(
+                &format!(
+                    "WITH wanted AS (VALUES {values}) {read} \
+                     ON held.batch = wanted.column1 AND held.shape = wanted.column2"
+                ),
+                &binds,
+            )?);
+        }
+        Ok(rows)
+    }
+
+    /// The rows, before the entry, of each batch that it touches and of
+    /// each that holds a version of `near`.
+    fn rows_before(
+        &self,
+        near: &BTreeSet<(String, String)>,
+    ) -> Result<BTreeMap<Key, Was>, Failure> {
+        let mut keys: BTreeSet<Key> = self.touched.keys().cloned().collect();
+        let near: Vec<(String, String)> = near.iter().cloned().collect();
+        for near in near.chunks(tables::NAMES) {
+            let (values, binds) = tables::pairs(near);
+            for row in self.db.rows(
+                &format!(
+                    "SELECT DISTINCT held.batch, held.shape FROM (VALUES {values}) AS wanted \
+                     CROSS JOIN waiting_batch_versions AS held ON held.claim = wanted.column1 \
+                     AND held.version = wanted.column2"
+                ),
+                &binds,
+            )? {
+                keys.insert(Key::read(&row, 0)?);
+            }
+        }
+        let mut was: BTreeMap<Key, Was> = BTreeMap::new();
+        for row in self.of_batches(
+            &keys,
+            "SELECT held.batch, held.shape, held.since, held.claim, held.version, held.kind, \
+             held.title, held.counts, held.proposer, held.repositories, held.refused, \
+             held.correlation FROM wanted CROSS JOIN waiting_batches AS held",
+        )? {
+            let own = Own {
+                since: row.get(2)?,
+                claim: row.get(3)?,
+                version: row.get(4)?,
+                head: Head {
+                    kind: tables::kind_of(row.get(5)?)?,
+                    title: row.get(6)?,
+                    proposer: row.get(8)?,
+                    repositories: row.get(9)?,
+                    correlation: row.get(11)?,
+                },
+                counts: row.get(7)?,
+                refused: row.get(10)?,
+            };
+            was.insert(
+                Key::read(&row, 0)?,
+                Was {
+                    own,
+                    members: Vec::new(),
+                    notes: BTreeMap::new(),
+                },
+            );
+        }
+        for (key, member) in self.members_of(&keys)? {
+            if let Some(was) = was.get_mut(&key) {
+                was.members.push(member);
+            }
+        }
+        for row in self.of_batches(
+            &keys,
+            "SELECT held.batch, held.shape, held.note, held.shown \
+             FROM wanted CROSS JOIN waiting_batch_notes AS held",
+        )? {
+            if let Some(was) = was.get_mut(&Key::read(&row, 0)?) {
+                was.notes.insert(row.get(2)?, row.get(3)?);
+            }
+        }
+        Ok(was)
+    }
+
+    /// The rows of `batch`, as the judge gives it, by their key.
+    fn laid(&self, batch: &Batch) -> Result<(Key, Laid), Failure> {
+        let key = match batch.elaboration() {
+            Some(id) => Key {
+                batch: id.to_owned(),
+                shape: batch.shape,
+            },
+            None => Key::new(batch.shape, &batch.head.name, &batch.head.version),
+        };
+        let places = self.places(batch);
+        let mut members = Vec::new();
+        for named in batch
+            .takes
+            .versions
+            .iter()
+            .chain(&batch.takes.accepted)
+            .chain(&batch.takes.closed)
+        {
+            let (_, found) = self.found(&named.name, &named.version).ok_or_else(|| {
+                Failure::not_run(format!(
+                    "a view could not be read: it holds no version {}",
+                    named.target()
+                ))
+            })?;
+            let waits = named.status == Status::Proposed;
+            let alone = Named {
+                name: named.name.clone(),
+                version: named.version.clone(),
+            };
+            members.push(Member {
+                claim: named.name.clone(),
+                version: named.version.clone(),
+                position: places
+                    .get(&named.target())
+                    .copied()
+                    .unwrap_or(found.proposed_in),
+                kind: named.kind,
+                status: named.status,
+                proposed_in: found.proposed_in,
+                refused: if waits {
+                    judge::check_accepted(self.state, "", &[alone]).err()
+                } else {
+                    None
+                },
+                supersedes: superseded(found)
+                    .filter(|_| waits)
+                    .map(|(name, _)| name.to_owned()),
+            });
+        }
+        let own = Own {
+            since: batch.since,
+            claim: batch.head.name.clone(),
+            version: batch.head.version.clone(),
+            head: Head {
+                kind: batch.head.kind,
+                title: batch.title.clone(),
+                proposer: tables::to_json(&batch.proposer),
+                repositories: tables::to_json(&batch.repositories),
+                correlation: batch.correlation.clone(),
+            },
+            counts: batch.counts(),
+            refused: batch.refusal.clone(),
+        };
+        Ok((
+            key,
+            Laid {
+                own,
+                members,
+                notes: batch.notes.clone(),
+            },
+        ))
+    }
+
+    /// The position of each version of `batch`, by `<claim>@<version>`: 0
+    /// for its head, and for a claim that a narrative includes its place
+    /// among the includes; a revision's other versions have none here, since
+    /// they stand by their entries. Of an elaboration, each version that
+    /// carries the id stands by the entry that proposed it, and what a
+    /// narrative includes right after the narrative, so a version that
+    /// comes or goes moves no other row.
+    fn places(&self, batch: &Batch) -> BTreeMap<String, u64> {
+        let mut places = BTreeMap::new();
+        let mut follow = |named: &batch::Named, at: u64| {
+            places.entry(named.target()).or_insert(at);
+            if let Some((_, found)) = self.found(&named.name, &named.version) {
+                for (place, stored) in (1..PLACES).zip(&found.proposal.includes) {
+                    places.entry(stored.clone()).or_insert(at + place);
+                }
+            }
+        };
+        match batch.elaboration() {
+            None => follow(&batch.head, 0),
+            Some(id) => {
+                for named in &batch.takes.versions {
+                    let found = self.found(&named.name, &named.version);
+                    let own = found.filter(|(_, held)| held.correlation.as_deref() == Some(id));
+                    if let Some((_, held)) = own {
+                        follow(named, held.proposed_in * PLACES);
+                    }
+                }
+            }
+        }
+        places
+    }
+}
+
+/// The positions that an elaboration's batch keeps for one entry: its
+/// version's, then one for each claim that it includes.
+const PLACES: u64 = 1 << 16;
+
+/// The row of a batch in `waiting_batches`, less its key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Own {
+    since: u64,
+    /// The claim and the version of its head.
+    claim: String,
+    version: String,
+    head: Head,
+    counts: String,
+    refused: Option<String>,
+}
+
+impl Own {
+    fn insert(&self, writes: &mut Writes, key: &Key) {
+        writes.exec(
+            "INSERT INTO waiting_batches (batch, shape, since, claim, version, kind, title, \
+             counts, proposer, repositories, refused, correlation) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            binds![
+                &key.batch,
+                key.shape.as_str(),
+                self.since,
+                &self.claim,
+                &self.version,
+                self.head.kind.as_str(),
+                &self.head.title,
+                &self.counts,
+                &self.head.proposer,
+                &self.head.repositories,
+                &self.refused,
+                &self.head.correlation
+            ],
+        );
+    }
+
+    fn update(&self, writes: &mut Writes, key: &Key) {
+        writes.exec(
+            "UPDATE waiting_batches SET since = ?, claim = ?, version = ?, kind = ?, title = ?, \
+             counts = ?, proposer = ?, repositories = ?, refused = ?, correlation = ? \
+             WHERE batch = ? AND shape = ?",
+            binds![
+                self.since,
+                &self.claim,
+                &self.version,
+                self.head.kind.as_str(),
+                &self.head.title,
+                &self.counts,
+                &self.head.proposer,
+                &self.head.repositories,
+                &self.refused,
+                &self.head.correlation,
+                &key.batch,
+                key.shape.as_str()
+            ],
+        );
+    }
+}
+
+/// The rows of a batch before an entry: its own, those of its versions, and
+/// its notes by name, each as shown.
+#[derive(Debug)]
+struct Was {
+    own: Own,
+    members: Vec<Member>,
+    notes: BTreeMap<String, String>,
+}
+
+/// The rows of a batch as the judge gives it after an entry.
+#[derive(Debug)]
+struct Laid {
+    own: Own,
+    members: Vec<Member>,
+    notes: Vec<Shown>,
+}
+
+impl Laid {
+    /// Writes each row of the batch `key` that differs from `was`.
+    fn write_over(&self, writes: &mut Writes, key: &Key, was: &Was) {
+        if self.own != was.own {
+            self.own.update(writes, key);
+        }
+        for member in &self.members {
+            let held = was
+                .members
+                .iter()
+                .find(|held| held.is(&member.claim, &member.version));
+            if held == Some(member) {
+                continue;
+            }
+            if held.is_some() {
+                remove(writes, key, member);
+            }
+            insert(writes, key, member);
+        }
+        for held in &was.members {
+            if !self
+                .members
+                .iter()
+                .any(|member| member.is(&held.claim, &held.version))
+            {
+                remove(writes, key, held);
+            }
+        }
+        for shown in &self.notes {
+            let held = was.notes.get(&shown.note.name);
+            if held.is_some_and(|held| *held == shown.json().to_string()) {
+                continue;
+            }
+            if held.is_some() {
+                remove_note(writes, key, &shown.note.name);
+            }
+            insert_note(writes, key, shown);
+        }
+        for name in was.notes.keys() {
+            if !self.notes.iter().any(|shown| shown.note.name == *name) {
+                remove_note(writes, key, name);
+            }
+        }
+    }
+}
+
+/// Removes each row of the batch `key`, which waits no longer.
+fn end(writes: &mut Writes, key: &Key) {
+    for table in [
+        "waiting_batches",
+        "waiting_batch_versions",
+        "waiting_batch_notes",
+    ] {
+        writes.exec(
+            &format!("DELETE FROM {table} WHERE batch = ? AND shape = ?"),
+            binds![&key.batch, key.shape.as_str()],
+        );
+    }
+}
+
+/// Removes the row of `member` in the batch `key`.
+fn remove(writes: &mut Writes, key: &Key, member: &Member) {
+    writes.exec(
+        "DELETE FROM waiting_batch_versions \
+         WHERE batch = ? AND shape = ? AND claim = ? AND version = ?",
+        binds![
+            &key.batch,
+            key.shape.as_str(),
+            &member.claim,
+            &member.version
+        ],
+    );
+}
+
+/// Writes the row of the note `shown` in the batch `key`.
+fn insert_note(writes: &mut Writes, key: &Key, shown: &Shown) {
+    writes.exec(
+        "INSERT INTO waiting_batch_notes (batch, shape, note, claim, entry, shown) \
+         VALUES (?, ?, ?, ?, ?, ?)",
+        binds![
+            &key.batch,
+            key.shape.as_str(),
+            &shown.note.name,
+            &shown.note.claim,
+            shown.note.noted_in,
+            shown.json().to_string()
+        ],
+    );
+}
+
+/// Removes the row of the note `name` in the batch `key`.
+fn remove_note(writes: &mut Writes, key: &Key, name: &str) {
+    writes.exec(
+        "DELETE FROM waiting_batch_notes WHERE batch = ? AND shape = ? AND note = ?",
+        binds![&key.batch, key.shape.as_str(), name],
+    );
 }
 
 /// The judge's words on the first of `members`, in the order that a batch

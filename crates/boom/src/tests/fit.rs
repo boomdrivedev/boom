@@ -71,6 +71,7 @@ pub(super) fn proposal(name: &str, statement: &str, body: Option<&str>) -> Event
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let blobs: Vec<Blob> = body.iter().map(|body| Blob::of(body.as_bytes())).collect();

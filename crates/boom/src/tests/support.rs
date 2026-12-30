@@ -465,6 +465,7 @@ impl Place {
             cwd: Some(dir.path().to_owned()),
             boom_repository: None,
             boom_drive: None,
+            boom_correlation: None,
             start_host: boom::store::Starter::default(),
             store_wait: boom::store::Wait::default(),
             push_wait: boom::store::PushWait::default(),
@@ -1048,6 +1049,7 @@ pub fn proposal_of(name: &str, rules: u32) -> (&'static str, serde_json::Value) 
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     (

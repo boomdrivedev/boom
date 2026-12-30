@@ -224,6 +224,7 @@ pub fn accepted_together(place: &Place, key: &str, claims: Vec<(Proposal, Attach
                     claim: Box::new(claim),
                     imported: None,
                     attach: Some(attach),
+                    correlation: None,
                 },
             }
             .signed_part()

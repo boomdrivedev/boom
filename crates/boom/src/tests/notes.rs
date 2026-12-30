@@ -970,6 +970,7 @@ fn amended_by_hand(
                 claim: Box::new(amendment),
                 imported: None,
                 attach: None,
+                correlation: None,
             },
         },
         None,

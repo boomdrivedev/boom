@@ -2178,6 +2178,7 @@ fn old_proposal(name: &str, statement: &str, scenarios: &[&str], rules: u32) -> 
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -3048,6 +3049,7 @@ fn relationships(place: &Place) -> &'static str {
                 claim: Box::new(again),
                 imported: None,
                 attach: of_shop(),
+                correlation: None,
             },
         },
         None,
@@ -3215,6 +3217,7 @@ fn context_terms(place: &Place) -> &'static str {
                     repositories: Vec::new(),
                     contexts,
                 }),
+                correlation: None,
             },
         },
         None,

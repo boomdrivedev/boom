@@ -580,6 +580,7 @@ fn a_blob_that_does_not_hash() {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let forged = boom::entry::Blob {
@@ -629,6 +630,7 @@ fn a_blob_that_no_event_carries() {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])]);
@@ -679,6 +681,7 @@ pub(super) fn proposal_naming(body: Option<&[u8]>, files: &[&[u8]]) -> boom::ent
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -1442,6 +1445,7 @@ impl Seeded {
                     repositories: s.list(Self::kebab),
                     contexts: s.list(Self::edge),
                 }),
+                correlation: None,
             },
             2 => Act::Accepted {
                 versions: versions(self),
@@ -2271,6 +2275,7 @@ fn naming_intents(intents: &[String]) -> boom::entry::Entry {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -2383,6 +2388,7 @@ fn of_version_8(kind: boom::claim::Kind, name: &str) -> Value {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     serde_json::from_str(&entry.signed_part()).unwrap()
@@ -2428,6 +2434,7 @@ fn version_8_a_decision() {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let mut event = boom::entry::Event::of(&entry.signed_part(), None, &[body]);

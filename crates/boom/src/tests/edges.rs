@@ -860,6 +860,7 @@ fn two_elaborations_appended_by_hand_count_for_nothing() {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.append_by_hand(&entry, None);

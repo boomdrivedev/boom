@@ -43,6 +43,7 @@ fn proposals_for_other(place: &Place, from: usize, count: usize) {
                             repositories: vec!["other".to_owned()],
                             contexts: Vec::new(),
                         }),
+                        correlation: None,
                     },
                 }
                 .signed_part()
@@ -126,6 +127,7 @@ fn three_by_hand(place: &Place, from: usize, ada: &str) -> String {
                 repositories: vec!["shop".to_owned()],
                 contexts: Vec::new(),
             }),
+            correlation: None,
         },
     };
     place.append_by_hand(&proposal, None);

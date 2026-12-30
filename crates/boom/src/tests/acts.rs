@@ -698,7 +698,9 @@ fn one_of_two_batches_that_boom_refuses() {
     let place = Place::new();
     let (narrative, words) = refused_batch(&place);
     let money = place.proposed(MONEY, "Every amount names its currency.");
-    let story = narrative.batches[0].version.clone();
+    let Head::Version { version: story, .. } = narrative.batches[0].clone() else {
+        panic!("the narrative's batch is named by its head");
+    };
     let asked = asked_of(
         &place,
         Ending::Accept,
@@ -842,9 +844,10 @@ fn two_batches_of_one_head() {
     );
     let both = Asked {
         batches: [Shape::Narrative, Shape::Revision]
-            .map(|shape| Head {
+            .map(|shape| Head::Version {
+                claim: NAME.to_owned(),
+                version: story.clone(),
                 shape: Some(shape),
-                ..Head::of(NAME, story.as_str())
             })
             .to_vec(),
         ..asked_of(&place, Ending::Accept, &[], "chuck")

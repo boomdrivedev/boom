@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{
-    actor_words, binds, body_text, escape, markdown, no_form_hint, note_box, note_form,
+    actor_words, binds, body_text, escape, made_in, markdown, no_form_hint, note_box, note_form,
     note_writer, shell, time_words, Context, Shell, View, CLAIMS, DECISIONS, IMAGES, RULES, TERMS,
 };
 use crate::claim::{Kind, Origin};
@@ -896,6 +896,8 @@ pub fn claim_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    main.push_str(&made_in::made_in_html(base, shown));
+    let waiting = crate::batch::waiting(conn, context.signing.person())?;
     // The versions that count: the accepted and the proposed ones.
     let counted: Vec<String> = claim
         .versions
@@ -929,6 +931,12 @@ pub fn claim_page(
             "<div class=\"waiting frame\"><p><span class=\"mark\">proposed, binds nothing</span> A person accepts it or rejects it in a terminal, with their key:</p><pre class=\"command\">boom accept {at}{key}</pre><pre class=\"command\">boom reject {at} --reason \"&lt;why&gt;\"{key}</pre></div>",
             key = escape(context.signing.key_words())
         );
+        main.push_str(&made_in::batch_link_html(
+            base,
+            &waiting.batches,
+            name,
+            version,
+        ));
     }
     main.push_str(&no_form_hint(context));
     let of_context = claim.kind == Kind::Context;
@@ -1026,7 +1034,7 @@ pub fn claim_page(
         view: Some(CLAIMS),
         side: Some(levels_side(Of::Claims, &levels, &path, "", &filters)),
         query: "",
-        waiting: super::waiting_count(conn)?,
+        waiting: waiting.batches.len(),
         // It keeps the open note forms as a note is sent
         // (boom-pages-own-script-runs-on-a-narratives-page-a-claims-page-and-waiting-on-you).
         script: true,

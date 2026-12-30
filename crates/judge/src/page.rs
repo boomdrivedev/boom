@@ -50,6 +50,9 @@ pub struct Page {
     /// How the two contexts of a relationship relate; none for a claim of
     /// another kind.
     pub relationship: Option<Relationship>,
+    /// The correlation id of the version, where it has one: the run of work
+    /// that made it.
+    pub correlation: Option<String>,
 }
 
 /// A note on another version of the page's claim, with the words of its
@@ -133,6 +136,7 @@ impl Page {
             "claim": self.claim,
             "kind": self.kind.as_str(),
             "version": self.version,
+            "correlation": self.correlation,
             "paragraphs": self
                 .paragraphs
                 .iter()
@@ -283,6 +287,7 @@ pub fn page(
         unnamed,
         others,
         relationship: shown.proposal.relationship.clone(),
+        correlation: shown.correlation.clone(),
     }))
 }
 

@@ -686,12 +686,13 @@ pub(super) struct Served {
 }
 
 /// The server of `boom page <args>` on the place's store: a narrative,
-/// `--view <outline>` and `--drive <id>`, as `boom page` reads them.
+/// `--view <outline>`, `--correlation <id>` and `--drive <id>`, as `boom page` reads them.
 pub(super) fn served(place: &Place, args: &[&str]) -> Served {
     let mut location = place.location();
     let mut options = boom::page::Options {
         target: None,
         view: None,
+        correlation: None,
         port: PORT,
         open: false,
         idle: 60,
@@ -701,6 +702,7 @@ pub(super) fn served(place: &Place, args: &[&str]) -> Served {
     while let Some(arg) = args.next() {
         match *arg {
             "--view" => options.view = args.next().map(|view| view.to_string()),
+            "--correlation" => options.correlation = args.next().map(|id| id.to_string()),
             "--drive" => location.drive = args.next().unwrap().to_string(),
             target => options.target = Some(target.to_owned()),
         }
@@ -3174,6 +3176,7 @@ fn an_image_that_the_version_does_not_name() {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.files().keep([PARTS_SVG.as_bytes()]).unwrap();
@@ -3219,6 +3222,7 @@ fn an_image_that_the_machine_does_not_keep() {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.synced_by_hand(&[boom::entry::Event::of(

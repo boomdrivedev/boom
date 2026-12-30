@@ -52,6 +52,10 @@ pub struct Env {
     /// `BOOM_DRIVE`, the drive a launcher names for the session, where it
     /// is set (boom-takes-its-drive-from-drive-boom-drive-or-local).
     pub boom_drive: Option<String>,
+    /// `BOOM_CORRELATION`, the correlation id that a launcher hands over
+    /// for each version that the session proposes, as the process holds it
+    /// (a-version-carries-the-correlation-id-of-the-place-that-proposed-it).
+    pub boom_correlation: Option<OsString>,
     /// What starts `boom host` for a write to a drive that a `host.toml`
     /// names: this program as its own process.
     pub start_host: store::Starter,
@@ -97,7 +101,34 @@ impl Clock {
     }
 }
 
+/// The variable that gives the correlation id of each version that a
+/// command proposes.
+const CORRELATION: &str = "BOOM_CORRELATION";
+
 impl Env {
+    /// The correlation id of each version that a command proposes: what
+    /// `BOOM_CORRELATION` holds; none where it is unset or empty. Text that
+    /// is no Unicode or too long is refused and never dropped, since a
+    /// version keeps for good the id that it was proposed with.
+    fn correlation(&self) -> Result<Option<String>, Failure> {
+        let Some(given) = self
+            .boom_correlation
+            .as_ref()
+            .filter(|given| !given.is_empty())
+        else {
+            return Ok(None);
+        };
+        let id = given.to_str().ok_or_else(|| {
+            Failure::refused(format!(
+                "{CORRELATION} is no Unicode text: a correlation id has 1 to {} characters",
+                judge::LONGEST_CORRELATION
+            ))
+        })?;
+        judge::check_correlation(id)
+            .map_err(|why| Failure::refused(format!("{CORRELATION}: {why}")))?;
+        Ok(Some(id.to_owned()))
+    }
+
     /// The process's own.
     pub fn from_process() -> Self {
         let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
@@ -109,6 +140,7 @@ impl Env {
             cwd: std::env::current_dir().ok(),
             boom_repository: var(repository::LAUNCHER).and_then(|value| value.into_string().ok()),
             boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
+            boom_correlation: var(CORRELATION),
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
             push_wait: store::PushWait::default(),
@@ -404,6 +436,11 @@ enum Command {
         /// place of a narrative.
         #[arg(long, value_name = "OUTLINE", conflicts_with = "target")]
         view: Option<String>,
+        /// The page of a correlation id, in place of a narrative: each
+        /// version that carries it, and the acts on those that wait
+        /// together.
+        #[arg(long, value_name = "ID", conflicts_with_all = ["target", "view"])]
+        correlation: Option<String>,
         /// The port; by default a free one.
         #[arg(long, value_name = "PORT", default_value_t = 0)]
         port: u16,
@@ -454,13 +491,14 @@ enum Command {
     /// Accept one or more versions, as a person, in one entry that their
     /// security key signs one time: every version, or none. A narrative
     /// takes each proposed version it includes; `--cause` takes a cause
-    /// and each version that names it; `--waiting` lists what waits on a
+    /// and each version that names it; `--correlation` takes each version
+    /// of an elaboration; `--waiting` lists what waits on a
     /// person, and with `--key` takes each of it.
     Accept {
         /// The versions, each `<name>@<version>`.
         #[arg(
             value_name = "TARGET",
-            required_unless_present_any = ["cause", "waiting"],
+            required_unless_present_any = ["cause", "correlation", "waiting"],
             conflicts_with = "waiting"
         )]
         targets: Vec<String>,
@@ -469,6 +507,11 @@ enum Command {
         /// times.
         #[arg(long, value_name = "CAUSE", conflicts_with = "waiting")]
         cause: Vec<String>,
+        /// A correlation id: accept each proposed version that carries it,
+        /// and what each narrative among them includes; any number of
+        /// times.
+        #[arg(long, value_name = "ID", conflicts_with = "waiting")]
+        correlation: Vec<String>,
         /// List each batch that waits on a person; with `--key`, accept
         /// each batch that Boom does not refuse, in one entry.
         #[arg(long)]
@@ -501,7 +544,7 @@ enum Command {
         key: Option<PathBuf>,
     },
     /// Wait until the person's round on a version, or on each version of
-    /// one origin, ends, and give each act that ended it with each note
+    /// one origin or of one correlation id, ends, and give each act that ended it with each note
     /// that a send back names. Exit 0 on an accept, 3 on a send back, 4 on
     /// a drop, a reject or a withdrawal, and 5 where --timeout ends first.
     /// It writes nothing.
@@ -515,14 +558,18 @@ enum Command {
         /// `git:<repository>@<commit>:<path>`.
         #[arg(long, value_name = "ORIGIN")]
         origin: Option<String>,
+        /// The correlation id whose versions it waits on, in place of a
+        /// version.
+        #[arg(long, value_name = "ID")]
+        correlation: Option<String>,
         /// How long it waits: a whole number with `s`, `m` or `h`, as
         /// `30s`, `9m` or `1h`; by default until the round ends.
         #[arg(long, value_name = "TIME")]
         timeout: Option<String>,
     },
     /// Give each act after a reader's position that closed a version of an
-    /// origin, the oldest first, as `boom wait` gives an act, with its
-    /// notes whole; then the versions of the origin that wait now, and the
+    /// origin or of a correlation id, the oldest first, as `boom wait` gives
+    /// an act, with its notes whole; then the versions of it that wait now, and the
     /// log's last settled entry, which the reader saves as its next
     /// position. An act that the cloud does not hold yet comes once it does.
     /// It writes nothing and waits for nothing.
@@ -530,7 +577,10 @@ enum Command {
         /// The origin: `elaboration:<repository>/<name>` or
         /// `git:<repository>@<commit>:<path>`.
         #[arg(long, value_name = "ORIGIN")]
-        origin: String,
+        origin: Option<String>,
+        /// The correlation id, in place of an origin.
+        #[arg(long, value_name = "ID")]
+        correlation: Option<String>,
         /// The reader's position, the number of the last entry it read; 0
         /// by default, for every act.
         #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
@@ -693,6 +743,14 @@ enum Command {
         /// the versions that came from it, in place of the claims.
         #[arg(long, value_name = "ELABORATION")]
         elaboration: Option<String>,
+        /// A correlation id, for each version that carries it and is not
+        /// withdrawn, with the open notes on them, in place of the claims.
+        #[arg(long, value_name = "ID")]
+        correlation: Option<String>,
+        /// With --correlation: the number of an entry, for the versions
+        /// that a later entry proposed.
+        #[arg(long, value_name = "ENTRY", value_parser = entry_number)]
+        after: Option<u64>,
     },
     /// Print each accepted rule that binds a repository, one line each
     /// with its name and what it says, for an agent to start with: the
@@ -1287,6 +1345,7 @@ where
     if let Command::Page {
         target,
         view,
+        correlation,
         port,
         no_open,
         idle,
@@ -1312,6 +1371,7 @@ where
         let options = crate::page::Options {
             target: target.clone(),
             view: view.clone(),
+            correlation: correlation.clone(),
             port: *port,
             open: !*no_open,
             idle: *idle,
@@ -1365,17 +1425,17 @@ where
     if let Command::Wait {
         target,
         origin,
+        correlation,
         timeout,
     } = &cli.command
     {
-        return wait(
-            cli.json,
-            path,
+        let input = wait_input(
             target.as_deref(),
             origin.as_deref(),
+            correlation.as_deref(),
             timeout.as_deref(),
-            env,
         );
+        return wait(cli.json, path, input, env);
     }
     let answer = match cli.command {
         Command::Rules { repository } => {
@@ -1402,36 +1462,69 @@ where
     }
 }
 
+/// What `boom wait` waits on and the time it waits at most.
+type WaitInput = (crate::round::Target, Option<std::time::Duration>);
+
 /// What `boom wait` waits on, read from its arguments: one version, or
-/// the versions of one origin, and the time it waits at most.
+/// the versions of one origin or of one correlation id, and the time it
+/// waits at most.
 fn wait_input(
     target: Option<&str>,
     origin: Option<&str>,
+    correlation: Option<&str>,
     timeout: Option<&str>,
-) -> Result<(crate::round::Target, Option<std::time::Duration>), Failure> {
+) -> Result<WaitInput, Failure> {
     use crate::round::Target;
-    let target = match (target, origin) {
-        (Some(_), Some(_)) => {
+    let target = match (target, origin, correlation) {
+        (None, None, None) => {
             return Err(Failure::refused(
-                "boom wait waits on a version or on --origin, not both",
+                "boom wait names a version, <name>@<version>, --origin <origin> or --correlation <id>",
             ))
         }
-        (None, None) => {
-            return Err(Failure::refused(
-                "boom wait names a version, <name>@<version>, or --origin <origin>",
-            ))
-        }
-        (Some(target), None) => {
+        (Some(target), None, None) => {
             let (name, version) = version_target("wait", target)?;
             Target::Version(Named {
                 name: name.to_owned(),
                 version: version.to_owned(),
             })
         }
-        (None, Some(origin)) => Target::Origin(origin_input("wait", origin)?),
+        (None, Some(origin), None) => Target::Origin(origin_input("wait", origin)?),
+        (None, None, Some(id)) => Target::Correlation(correlation_input("wait", id)?),
+        _ => {
+            return Err(Failure::refused(
+                "boom wait waits on a version, on --origin or on --correlation: one, and not two of them",
+            ))
+        }
     };
     let timeout = timeout.map(wait_time).transpose()?;
     Ok((target, timeout))
+}
+
+/// What `boom acts` reads the acts on: the versions of one origin, or of one
+/// correlation id.
+fn acts_input(
+    origin: Option<&str>,
+    correlation: Option<&str>,
+) -> Result<crate::round::Target, Failure> {
+    use crate::round::Target;
+    match (origin, correlation) {
+        (Some(origin), None) => Ok(Target::Origin(origin_input("acts", origin)?)),
+        (None, Some(id)) => Ok(Target::Correlation(correlation_input("acts", id)?)),
+        (None, None) => Err(Failure::refused(
+            "boom acts names --origin <origin> or --correlation <id>",
+        )),
+        (Some(_), Some(_)) => Err(Failure::refused(
+            "boom acts takes --origin or --correlation, and not both",
+        )),
+    }
+}
+
+/// The correlation id `id` whose versions `boom <command> --correlation`
+/// reads.
+fn correlation_input(command: &str, id: &str) -> Result<String, Failure> {
+    judge::check_correlation(id)
+        .map_err(|why| Failure::refused(format!("boom {command} --correlation: {why}")))?;
+    Ok(id.to_owned())
 }
 
 /// The origin whose versions `boom <command> --origin` reads.
@@ -1473,11 +1566,13 @@ fn wait_time(given: &str) -> Result<std::time::Duration, Failure> {
         .ok_or_else(refused)
 }
 
-/// The target of a round in words: `<name>@<version>` or the origin's.
+/// The target of a round in words: `<name>@<version>`, the origin's or the
+/// correlation id.
 fn round_target_words(target: &crate::round::Target) -> String {
     match target {
         crate::round::Target::Version(named) => format!("{}@{}", named.name, named.version),
         crate::round::Target::Origin(origin) => origin.words(),
+        crate::round::Target::Correlation(id) => id.clone(),
     }
 }
 
@@ -1502,7 +1597,7 @@ fn round_act_words(act: &crate::round::RoundAct) -> String {
     for note in &act.notes {
         words.push_str(&format!(
             "  note {} on {}@{}, paragraph {}: {}\n",
-            note.name, note.claim, note.version, note.paragraph, note.words
+            note.note, note.claim, note.version, note.paragraph, note.words
         ));
         if let Some(selected) = &note.selected {
             words.push_str(&format!("  {}", selected_line(selected)));
@@ -1537,11 +1632,11 @@ fn named_words(versions: &[Named]) -> Vec<String> {
 /// or 4 from the end of the round, or 5 where it waits still.
 fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::Round) -> Outcome {
     use crate::round::{End, Round, Target};
-    let (version, origin) = match target {
-        Target::Version(_) => (Some(round_target_words(target)), None),
-        Target::Origin(_) => (None, Some(round_target_words(target))),
-    };
     let target_words = round_target_words(target);
+    let named = |is: bool| is.then_some(target_words.as_str());
+    let version = named(matches!(target, Target::Version(_)));
+    let origin = named(matches!(target, Target::Origin(_)));
+    let correlation = named(matches!(target, Target::Correlation(_)));
     let (code, ended, acts, waiting, words) = match round {
         Round::Ended { ended, acts } => {
             let code = match ended {
@@ -1578,6 +1673,7 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
         "format": "boom-wait/1",
         "version": version,
         "origin": origin,
+        "correlation": correlation,
         "ended": ended,
         "acts": acts,
         "waiting": waiting,
@@ -1600,7 +1696,8 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
 }
 
 /// `boom wait`: reads the store until the person's round on a version,
-/// or on each version of an origin, ends, and gives what ended it
+/// or on each version of an origin or of a correlation id, ends, and gives
+/// what ended it
 /// (boom-wait-returns-when-the-persons-round-ends@c621cf291eae). It holds the store
 /// only while it reads, and computes the round again only where the log
 /// moved; a read that cannot run, after its first, is tried again at the
@@ -1608,12 +1705,10 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
 fn wait(
     json: bool,
     path: Result<Location, Failure>,
-    target: Option<&str>,
-    origin: Option<&str>,
-    timeout: Option<&str>,
+    input: Result<WaitInput, Failure>,
     env: &Env,
 ) -> Outcome {
-    let (target, timeout) = match wait_input(target, origin, timeout) {
+    let (target, timeout) = match input {
         Ok(input) => input,
         Err(failure) => return failed(json, failure),
     };
@@ -2012,9 +2107,13 @@ fn execute(
             )?))
         }
         Command::Sends { after } => sends(&path?, after),
-        Command::Acts { origin, after } => {
-            let origin = origin_input("acts", &origin)?;
-            acts(&path?, &origin, after)
+        Command::Acts {
+            origin,
+            correlation,
+            after,
+        } => {
+            let target = acts_input(origin.as_deref(), correlation.as_deref())?;
+            acts(&path?, &target, after)
         }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
         Command::Sign { .. } => unreachable!("boom sign answers before a command answers"),
@@ -2023,6 +2122,7 @@ fn execute(
         Command::Accept {
             targets,
             cause,
+            correlation,
             waiting,
             key,
         } => {
@@ -2032,8 +2132,11 @@ fn execute(
             } else {
                 accept(
                     &path?,
-                    &targets,
-                    &cause,
+                    &Accepting {
+                        targets: &targets,
+                        causes: &cause,
+                        correlations: &correlation,
+                    },
                     person_key(key.as_deref(), env)?.as_ref(),
                     keys,
                     env,
@@ -2141,14 +2244,27 @@ fn execute(
             repository,
             if_declared,
             paths,
-            elaboration: Some(elaboration),
-        } => elaboration_notes(path, &elaboration, repository.is_some(), if_declared, &paths),
-        Command::Query {
-            repository,
-            if_declared,
-            paths,
-            elaboration: None,
-        } => query(path, repository.as_deref(), if_declared, &paths, env),
+            elaboration,
+            correlation,
+            after,
+        } => {
+            let beside = [
+                (elaboration.is_some(), "--elaboration"),
+                (repository.is_some(), "--repository"),
+                (!paths.is_empty(), "--path"),
+                (if_declared, "--if-declared"),
+            ];
+            match (correlation, elaboration) {
+                (Some(id), _) => correlated(path, &id, after, &beside),
+                (None, _) if after.is_some() => Err(Failure::refused(
+                    "boom query takes --after with --correlation alone: --after keeps the versions of a correlation id that a later entry proposed",
+                )),
+                (None, Some(elaboration)) => {
+                    elaboration_notes(path, &elaboration, repository.is_some(), if_declared, &paths)
+                }
+                (None, None) => query(path, repository.as_deref(), if_declared, &paths, env),
+            }
+        }
         Command::Rules { .. } => unreachable!("boom rules answers before a command answers"),
         Command::Search {
             words,
@@ -4401,6 +4517,18 @@ fn propose(
         .iter()
         .map(|given| crate::claim::Answer::parse(given).map_err(Failure::Refused))
         .collect::<Result<Vec<_>, _>>()?;
+    let correlation = env.correlation()?;
+    if correlation.is_some() {
+        if let Some(named) = proposed
+            .origin
+            .iter()
+            .find(|origin| origin.starts_with(crate::claim::ELABORATION))
+        {
+            return Err(Failure::refused(format!(
+                "the correlation id of {CORRELATION} names the elaboration of this version: propose it without --origin {named}"
+            )));
+        }
+    }
     let (origin, files) = origins(&proposed.origin)?;
     let crossings = proposed.relating.crossings()?;
     let terms_given: Vec<String> = crossings.iter().map(|(term, _)| term.clone()).collect();
@@ -4610,6 +4738,7 @@ fn propose(
                 claim: Box::new(proposal),
                 imported: None,
                 attach,
+                correlation: correlation.clone(),
             },
         })
     })?;
@@ -5208,14 +5337,25 @@ fn version_target<'a>(command: &str, target: &'a str) -> Result<(&'a str, &'a st
         })
 }
 
+/// What `boom accept` names: versions, causes and correlation ids.
+struct Accepting<'a> {
+    targets: &'a [String],
+    causes: &'a [String],
+    correlations: &'a [String],
+}
+
 fn accept(
     path: &Location,
-    targets: &[String],
-    causes: &[String],
+    accepting: &Accepting<'_>,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
+    let Accepting {
+        targets,
+        causes,
+        correlations,
+    } = accepting;
     if let Some(change) = targets.iter().find(|target| target.contains(':')) {
         return Err(Failure::refused(format!(
             "no person accepts a change record: an agent records {change}, and no one accepts it"
@@ -5229,28 +5369,35 @@ fn accept(
         .iter()
         .map(|cause| version_target("accept --cause", cause))
         .collect::<Result<Vec<_>, _>>()?;
+    let ids = correlations
+        .iter()
+        .map(|id| correlation_input("accept", id))
+        .collect::<Result<Vec<_>, _>>()?;
     let Some(key) = key else {
         return Err(Failure::refused(
             "only a person accepts: boom accept takes the person's --key, or the key in Boom's settings",
         ));
     };
     let mut store = Store::open_to_write(path)?;
-    let taken = store.read(|conn| accept_takes(conn, &versions, &causes))?;
+    let taken = store.read(|conn| accept_takes(conn, &versions, &causes, &ids))?;
     let (accepted, words) = accept_versions(&mut store, &taken, key, keys, env)?;
     Ok(accepted_answer(accepted, words, serde_json::Map::new()))
 }
 
-/// The versions that an accept of `targets` and of `causes` takes, in
-/// the order of its entry, each one time: each target, after a proposed
-/// narrative each proposed version it includes, and each cause with each
-/// proposed version that names it, as its batch takes them
+/// The versions that an accept of `targets`, of `causes` and of the
+/// correlation ids `ids` takes, in the order of its entry, each one time:
+/// each target, after a proposed narrative each proposed version it
+/// includes, each cause with each proposed version that names it, and each
+/// proposed version of each id, as its batch takes them
 /// (the-accept-of-a-narrative-accepts-the-claims-it-includes;
 /// proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision).
-/// A closed include or cause refuses it.
+/// A closed include or cause refuses it, and an id that no proposed version
+/// carries.
 pub(crate) fn accept_takes(
     conn: &dyn Db,
     targets: &[(&str, &str)],
     causes: &[(&str, &str)],
+    ids: &[String],
 ) -> Result<Vec<(String, String)>, Failure> {
     let mut naming = Vec::new();
     for &(name, version) in causes {
@@ -5262,8 +5409,21 @@ pub(crate) fn accept_takes(
         .map(|(name, _)| (*name).to_owned())
         .chain(naming.iter().map(|(name, _)| name.clone()))
         .collect();
+    let mut carrying = Vec::new();
+    for id in ids {
+        carrying.extend(
+            store::versions_of_correlation(conn, id)?
+                .into_iter()
+                .filter(|found| found.status == judge::Status::Proposed.as_str())
+                .map(|found| (found.name, found.version)),
+        );
+    }
+    names.extend(carrying.iter().map(|(name, _)| name.clone()));
     let first = store::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
-    for &(name, version) in targets {
+    let carrying = carrying
+        .iter()
+        .map(|(name, version)| (name.as_str(), version.as_str()));
+    for (name, version) in targets.iter().copied().chain(carrying) {
         if let Some(found) = first
             .holding(name, version)
             .and_then(|c| c.version(version))
@@ -5340,6 +5500,18 @@ pub(crate) fn accept_takes(
             && !takes.versions.iter().any(|named| named.name == name)
         {
             push(name, version);
+        }
+    }
+    for id in ids {
+        let takes = batch::of_correlation(&state, id);
+        if takes.versions.is_empty() {
+            return Err(Failure::refused(format!(
+                "no proposed version carries the correlation id {id}"
+            )));
+        }
+        closed.extend(takes.closed);
+        for named in &takes.versions {
+            push(&named.name, &named.version);
         }
     }
     if !closed.is_empty() {
@@ -5586,7 +5758,7 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
     let mut words = format!(
         "{} {}: {}\n  {}\n",
         batch.shape.as_str(),
-        batch.head.target(),
+        batch.name(),
         batch.title,
         batch.counts()
     );
@@ -5656,7 +5828,7 @@ fn accept_waiting(
             words.push_str(&format!(
                 "  left out of it: {} {}: {why}\n",
                 batch.shape.as_str(),
-                batch.head.target()
+                batch.name()
             ));
         }
         for batch in batches {
@@ -5686,7 +5858,7 @@ fn accept_waiting(
         words.push_str(&format!(
             "left out: {} {}: {why}\n",
             batch.shape.as_str(),
-            batch.head.target()
+            batch.name()
         ));
     }
     let mut more = serde_json::Map::new();
@@ -5838,12 +6010,24 @@ pub fn write_act(
     signer: &dyn Signer,
     asked: &act::Asked,
 ) -> Result<(Written, State), Failure> {
-    write_act_seen(store, signer, asked, |_| true)
-        .map(|written| written.expect("an act whose notes are all seen is written"))
+    match write_act_seen(store, signer, asked, |_| Ok(()))? {
+        Ok(written) => Ok(written),
+        Err(_) => unreachable!("the person saw all that the act names"),
+    }
 }
 
-/// [`write_act`], where `seen` says whether the person saw each note that a
-/// send back names. None where they did not: no key signs it then, and
+/// What an act names that its person did not see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unseen {
+    /// A note that a send back names.
+    Note,
+    /// A version that the act takes.
+    Version,
+}
+
+/// [`write_act`], where `seen` says of the act as the judge writes it
+/// whether the person saw each version that it takes and each note that it
+/// names. Its [`Unseen`] where they did not: no key signs it then, and
 /// nothing is appended, so no signature covers words that the person never
 /// saw (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It asks
 /// again before a second signature.
@@ -5851,15 +6035,15 @@ pub fn write_act_seen(
     store: &mut Store,
     signer: &dyn Signer,
     asked: &act::Asked,
-    seen: impl Fn(&[judge::Note]) -> bool,
-) -> Result<Option<(Written, State)>, Failure> {
+    seen: impl Fn(&act::Written) -> Result<(), Unseen>,
+) -> Result<Result<(Written, State), Unseen>, Failure> {
     let mut asked = asked.clone();
     let written = once_pushed(store.location().push_wait, || {
         asked.fixed = store.fixed()?;
         store.read(|db| act::written(db, &asked))
     })?;
-    if !seen(&written.notes) {
-        return Ok(None);
+    if let Err(unseen) = seen(&written) {
+        return Ok(Err(unseen));
     }
     let told = match (asked.ending, &written.entry.act) {
         (act::Ending::Accept, Act::Accepted { versions }) => {
@@ -5879,15 +6063,15 @@ pub fn write_act_seen(
                 ..asked.clone()
             };
             let written = store.read(|db| act::written(db, &again))?;
-            if !seen(&written.notes) {
-                return Ok(None);
+            if let Err(unseen) = seen(&written) {
+                return Ok(Err(unseen));
             }
             let signature = store.sign(signer, "", &written.signed, &[])?;
             store.append(&written.signed, Some(&signature), &[])
         }
         appended => appended,
     }
-    .map(Some)
+    .map(Ok)
 }
 
 /// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`,
@@ -5904,13 +6088,14 @@ pub fn note_words(note: &judge::Note) -> String {
     words
 }
 
-/// A note as an answer gives it: `note`, `claim`, `version`, `paragraph`,
-/// `selected` and `words`.
-pub fn note_json(note: &judge::Note) -> Value {
+/// A note as an answer gives it: `note`, `claim`, `version`, `correlation`,
+/// `paragraph`, `selected` and `words`.
+pub fn note_json(note: &crate::sends::SentNote) -> Value {
     json!({
-        "note": note.name,
+        "note": note.note,
         "claim": note.claim,
         "version": note.version,
+        "correlation": note.correlation,
         "paragraph": note.paragraph,
         "selected": selected_json(note.selected.as_ref()),
         "words": note.words,
@@ -5930,7 +6115,11 @@ fn rejected_answer(versions: &[Named], ending: Ending, rejected: &Rejected) -> A
         answer.json["reason"] = Value::Null;
     }
     answer.json["round"] = json!(round);
-    answer.json["notes"] = Value::Array(rejected.notes.iter().map(note_json).collect());
+    answer.json["notes"] = rejected
+        .notes
+        .iter()
+        .map(|note| note_json(&crate::sends::SentNote::of(&rejected.state, note)))
+        .collect();
     if ending != Ending::Neither {
         let by = answer.json["by"].as_str().unwrap_or_default().to_owned();
         let mut words: String = answer
@@ -6178,16 +6367,16 @@ fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
 }
 
 /// `boom acts`: each act after the entry `after` that closed a version of
-/// `origin`, the oldest first, the versions of the origin that wait, and
-/// the log's last settled entry, which the reader saves as its next position
+/// `target`, an origin or a correlation id, the oldest first, the versions
+/// of it that wait, and the log's last settled entry, which the reader saves as its next position
 /// (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position),
 /// `boom-acts/1`. It writes nothing, and refuses a position after that
 /// entry.
-fn acts(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure> {
+fn acts(path: &Location, target: &crate::round::Target, after: u64) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     let settled = store.settled()?;
     store.read(|conn| {
-        let read = crate::round::acts(conn, origin, after, settled)?;
+        let read = crate::round::acts(conn, target, after, settled)?;
         let head = read.head;
         if after > head {
             let last = crate::store::head_entry(conn)?.0;
@@ -6199,10 +6388,11 @@ fn acts(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure>
                 ))
             });
         }
-        let origin = origin.words();
+        let named = round_target_words(target);
+        let correlation = matches!(target, crate::round::Target::Correlation(_));
         let mut words: String = read.acts.iter().map(round_act_words).collect();
         if read.acts.is_empty() {
-            words.push_str(&format!("No act on {origin} after entry {after}.\n"));
+            words.push_str(&format!("No act on {named} after entry {after}.\n"));
         }
         let waits = named_words(&read.waits);
         if !waits.is_empty() {
@@ -6212,7 +6402,8 @@ fn acts(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure>
         Ok(Answer {
             json: json!({
                 "format": "boom-acts/1",
-                "origin": origin,
+                "origin": (!correlation).then_some(&named),
+                "correlation": correlation.then_some(&named),
                 "after": after,
                 "head": head,
                 "stopped": conn.stopped()?,
@@ -6322,6 +6513,7 @@ fn version_json(view: &store::VersionView) -> serde_json::Map<String, Value> {
     object.insert("paths".into(), json!(view.paths));
     object.insert("proposer".into(), json!(view.proposer));
     object.insert("proposed_in".into(), json!(view.proposed_in));
+    object.insert("correlation".into(), json!(view.correlation));
     object.insert(
         "accepted_by".into(),
         json!(view.decided_by.as_ref().filter(|_| accepted)),
@@ -6349,6 +6541,9 @@ fn version_words(view: &store::VersionView) -> String {
         actor_words(&view.proposer),
         view.proposed_in
     ));
+    if let Some(id) = &view.correlation {
+        words.push_str(&format!(" with the correlation id {id}"));
+    }
     if view.status == judge::Status::Withdrawn.as_str() {
         let by = view.decided_by.as_deref().unwrap_or("its author");
         if let Some(seq) = view.decided_in {
@@ -7160,7 +7355,7 @@ fn notes_shown(state: &State, name: &str, versions: &[&str]) -> (Value, String) 
 
 /// One note as `boom show` and `boom query --elaboration` give it: its
 /// claim, its version, its paragraph, its selected words, its person, its
-/// words and its elaboration, and `open` or the version that answers it
+/// words, its elaboration and its correlation id, and `open` or the version that answers it
 /// with its answer, its JSON in the judge's one form of a note.
 fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     let shown = Shown::of(state, note);
@@ -7174,6 +7369,9 @@ fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     }
     if let Some(elaboration) = &shown.elaboration {
         words.push_str(&format!("  elaboration: {}\n", elaboration.words()));
+    }
+    if let Some(id) = &shown.correlation {
+        words.push_str(&format!("  correlation: {id}\n"));
     }
     match &shown.answer {
         Some(answer) => words.push_str(&format!(
@@ -8519,6 +8717,92 @@ fn elaboration_notes(
     })
 }
 
+/// Each version that carries the correlation id `id` and is not withdrawn,
+/// in the order proposed, those alone that an entry after `after` proposed
+/// where it is given, and each open note on a version of the id, in the
+/// order written, read as [`elaboration_notes`] reads its notes. Refused
+/// beside an argument of `beside` that was given, and with an `after` past
+/// the log.
+fn correlated(
+    path: Result<Location, Failure>,
+    id: &str,
+    after: Option<u64>,
+    beside: &[(bool, &str)],
+) -> Result<Answer, Failure> {
+    if let Some((_, flag)) = beside.iter().find(|(given, _)| *given) {
+        return Err(Failure::refused(format!(
+            "boom query takes --correlation or {flag}, and not both: a correlation id names versions, whatever they bind"
+        )));
+    }
+    let id = correlation_input("query", id)?;
+    let mut store = Store::open(&path?)?;
+    store.read(|conn| {
+        let (number, hash) = store::head_entry(conn)?;
+        if let Some(after) = after.filter(|after| *after > number) {
+            return Err(past_the_end(after, number, conn.stopped()?.as_ref()));
+        }
+        let versions: Vec<store::Correlated> = store::versions_of_correlation(conn, &id)?
+            .into_iter()
+            .filter(|found| found.status != judge::Status::Withdrawn.as_str())
+            .filter(|found| found.proposed_in > after.unwrap_or(0))
+            .collect();
+        let state = store::notes_state(conn)?;
+        let mut notes: Vec<&crate::judge::Note> = state
+            .notes
+            .values()
+            .filter(|note| state.correlation_of(note) == Some(id.as_str()))
+            .filter(|note| state.answer_of(note).is_none())
+            .collect();
+        notes.sort_by_key(|note| note.noted_in);
+        let mut words = format!(
+            "Boom: {} and {} of the correlation id {id}, at entry {number}\n",
+            plural(versions.len(), "version", "versions"),
+            plural(notes.len(), "open note", "open notes"),
+        );
+        for found in &versions {
+            words.push_str(&format!(
+                "{} {}@{} {}, proposed in entry {}: {}\n",
+                found.kind.as_str(),
+                found.name,
+                found.version,
+                found.status,
+                found.proposed_in,
+                found.statement
+            ));
+        }
+        let mut shown = Vec::with_capacity(notes.len());
+        for note in &notes {
+            let (json, note_words) = note_shown(&state, note);
+            shown.push(json);
+            words.push_str(&note_words);
+        }
+        Ok(Answer {
+            json: json!({
+                "format": "boom-query/3",
+                "repository": null,
+                "correlation": id,
+                "after": after,
+                "head": {"number": number, "hash": hash},
+                "stopped": conn.stopped()?,
+                "claims": [],
+                "versions": versions
+                    .iter()
+                    .map(|found| json!({
+                        "name": found.name,
+                        "version": found.version,
+                        "kind": found.kind.as_str(),
+                        "statement": found.statement,
+                        "status": found.status,
+                        "entry": found.proposed_in,
+                    }))
+                    .collect::<Vec<_>>(),
+                "notes": shown,
+            }),
+            words,
+        })
+    })
+}
+
 /// The claims that stand whose words hold every word of `given`, for
 /// the repository `named`, or else the one the working folder declares,
 /// or with `all` every claim
@@ -8723,6 +9007,7 @@ fn import(
         )));
     }
     import::check_names(&read.records)?;
+    let correlation = env.correlation()?;
     let provenance = provenance.unwrap_or_default();
     let mut store = Store::open_to_write(path)?;
     let scope = Scope {
@@ -8757,6 +9042,7 @@ fn import(
                     repositories: vec![repository.clone()],
                     contexts: Vec::new(),
                 }),
+                correlation: correlation.clone(),
             },
         };
         let signed = entry.signed_part();
