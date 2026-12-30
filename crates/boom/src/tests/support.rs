@@ -517,6 +517,34 @@ impl Place {
         self.run_with(&self.keys, args)
     }
 
+    /// The environment of the place with `BOOM_CORRELATION` holding `id`, as
+    /// a launcher hands it over.
+    pub fn env_under(&self, id: &str) -> boom::cli::Env {
+        boom::cli::Env {
+            boom_correlation: Some(id.into()),
+            ..self.env.clone()
+        }
+    }
+
+    /// Runs `args` on the place's store with `BOOM_CORRELATION` holding
+    /// `id`.
+    pub fn run_under(&self, id: &str, args: &[&str]) -> boom::cli::Outcome {
+        let store = self.store_arg();
+        let mut all: Vec<&str> = args.to_vec();
+        all.extend(["--store", &store]);
+        boom::cli::run_with_input(all, &self.keys, &self.env_under(id), &mut std::io::empty())
+    }
+
+    /// The answer of `args` with `--json` and with `BOOM_CORRELATION`
+    /// holding `id`.
+    pub fn json_under(&self, id: &str, args: &[&str]) -> serde_json::Value {
+        let mut all: Vec<&str> = args.to_vec();
+        all.push("--json");
+        let outcome = self.run_under(id, &all);
+        assert_eq!(outcome.code, 0, "{args:?}: {outcome:?}");
+        serde_json::from_str(&outcome.stdout).unwrap()
+    }
+
     /// Runs `args` with `--json`, asserting it answers, and gives its
     /// answer.
     pub fn json(&self, args: &[&str]) -> serde_json::Value {
@@ -1575,7 +1603,7 @@ pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<ser
     let parsed = |text: &Value| -> Value { serde_json::from_str(text.as_str().unwrap()).unwrap() };
     let waiting = read(
         "SELECT batch, shape, claim, version, kind, title, counts, proposer, repositories, \
-         refused FROM waiting_batches ORDER BY since, batch, shape",
+         refused, correlation FROM waiting_batches ORDER BY since, batch, shape",
         &[],
     )
     .into_iter()
@@ -1615,6 +1643,7 @@ pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<ser
             "proposer": parsed(&row[7]),
             "repositories": parsed(&row[8]),
             "refused": row[9],
+            "correlation": row[10],
             "versions": named("= 'proposed'"),
             "accepted": named("= 'accepted'"),
             "closed": named("NOT IN ('proposed', 'accepted')"),
@@ -1623,7 +1652,7 @@ pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<ser
     })
     .collect();
     let closed = read(
-        "SELECT shape, claim, version, kind, title, act, number, person, at, reason \
+        "SELECT shape, claim, version, kind, title, act, number, person, at, reason, correlation \
          FROM closed_batches ORDER BY number, position",
         &[],
     )
@@ -1640,6 +1669,7 @@ pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<ser
             "person": row[7],
             "at": row[8],
             "reason": row[9],
+            "correlation": row[10],
         })
     })
     .collect();
@@ -1863,17 +1893,18 @@ pub fn page_by_sql(db: &dyn boom::db::Db, claim: &str, version: &str) -> serde_j
         .filter(|(of, _, _)| of != version)
         .map(|(_, _, shown)| shown)
         .collect();
-    let kind = &read_rows(
+    let of_claim = &read_rows(
         db,
-        "SELECT claims.kind FROM versions \
+        "SELECT claims.kind, versions.correlation FROM versions \
          JOIN claims ON claims.name = versions.name AND claims.term = versions.term \
          WHERE versions.name = ? AND versions.version = ?",
         &of_version,
-    )[0][0];
+    )[0];
     let mut page = json!({
         "claim": claim,
-        "kind": kind,
+        "kind": of_claim[0],
         "version": version,
+        "correlation": of_claim[1],
         "paragraphs": paragraphs,
         "unnamed": named_at(&Value::Null),
         "others": others,

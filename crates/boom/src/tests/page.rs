@@ -680,7 +680,7 @@ pub(super) const TOKEN: &str = "5eedc0de5eedc0de5eedc0de5eedc0de";
 /// The server of `boom page <args>` on the place's store.
 pub(super) struct Served {
     server: boom::page::Server,
-    url: String,
+    pub(super) url: String,
     port: u16,
     pub(super) token: String,
 }

@@ -2663,6 +2663,71 @@ mod tests {
         assert_eq!(one.intents.keys().collect::<Vec<_>>(), ["a-done-one"]);
     }
 
+    /// A version with a correlation id and one with none, each written by
+    /// the materializer, keep it whether the judge reads the claim whole or
+    /// short.
+    #[test]
+    fn a_version_keeps_its_correlation_id() {
+        let db = Memory::new();
+        let mut cited = Cited::new();
+        let written = [
+            ("money-has-currency", Some("Refunds, round 2")),
+            ("prices-in-cents", None),
+        ];
+        for (number, (name, correlation)) in (1..).zip(written) {
+            let claim = Proposal::new(
+                Kind::Invariant,
+                name,
+                "An amount names its currency.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            );
+            cited.insert((name.to_owned(), claim.version.clone()));
+            let entry = Entry {
+                at: 1_763_424_600,
+                rules: crate::judge::RULES,
+                actor: agent(),
+                read: None,
+                act: Act::Proposed {
+                    claim: Box::new(claim),
+                    imported: None,
+                    attach: None,
+                    correlation: correlation.map(str::to_owned),
+                },
+            };
+            let made = Event::of(&entry.signed_part(), None, &[]);
+            let event = Logged {
+                number,
+                parent: number - 1,
+                name: made.name.clone(),
+                client: "a-client".to_owned(),
+                session: "a-session".to_owned(),
+                args: made.args(),
+            };
+            db.run(&crate::ledger::materialize(&event, &db).unwrap());
+        }
+        let mut whole = State::default();
+        load_claims(&db, &mut whole, "", &[]).unwrap();
+        let mut short = State::default();
+        load_cited(&db, &mut short, &cited).unwrap();
+        for state in [&whole, &short] {
+            for (name, correlation) in written {
+                let claims = state.named(name);
+                assert_eq!(claims.len(), 1, "{name}");
+                assert_eq!(claims[0].versions.len(), 1, "{name}");
+                assert_eq!(
+                    claims[0].versions[0].correlation.as_deref(),
+                    correlation,
+                    "{name}"
+                );
+            }
+        }
+        assert!(whole.named("prices-in-cents")[0].whole);
+        assert!(!short.named("prices-in-cents")[0].whole);
+    }
+
     /// Two events with one signed part of another tool, which holds a field
     /// that the judge does not know: the first counts, and the second is
     /// found as its repeat by the bytes that the log holds.
