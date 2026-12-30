@@ -153,12 +153,12 @@ Each entry that boom writes SHALL name its rule set, `rules`, in its signed part
 #### Scenario: A new entry names its rule set
 
 - **WHEN** a store is made and an agent proposes a claim
-- **THEN** `boom log --json` gives `rules` 14 for each entry, and each signed part holds `"rules":14` before `actor`
+- **THEN** `boom log --json` gives `rules` 15 for each entry, and each signed part holds `"rules":15` before `actor`
 
 #### Scenario: A rule set that this boom does not hold
 
-- **WHEN** the sync brings an entry of rule set 15 to a store of one entry
-- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 15}`, and its standard error says that a newer boom judges entry 2
+- **WHEN** the sync brings an entry of rule set 16 to a store of one entry
+- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 16}`, and its standard error says that a newer boom judges entry 2
 
 ### Requirement: An entry is judged by the rules it was written under
 
@@ -301,7 +301,7 @@ Rule set 11 SHALL bring one rule: a person's note carries the person's name and 
 #### Scenario: A note that boom writes
 
 - **WHEN** ada writes a note with `boom note`
-- **THEN** `boom log --json` gives the entry `rules` 14 and `signature` null, and its signed part holds neither `read_up_to` nor `signers_last_act`
+- **THEN** `boom log --json` gives the entry `rules` 15 and `signature` null, and its signed part holds neither `read_up_to` nor `signers_last_act`
 
 ### Requirement: Rule set 12 brings the relationship between two contexts
 

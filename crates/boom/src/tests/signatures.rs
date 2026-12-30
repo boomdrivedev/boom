@@ -330,7 +330,7 @@ fn a_rule_set_that_this_boom_does_not_hold() {
     assert_eq!(answer["entries"].as_array().unwrap().len(), 1, "{answer}");
     assert_eq!(
         answer["stopped"],
-        serde_json::json!({"number": 2, "event": "v1.Proposed", "rules": 15})
+        serde_json::json!({"number": 2, "event": "v1.Proposed", "rules": 16})
     );
 }
 
