@@ -608,11 +608,23 @@ A narrative binds one level: the whole system, one repository or one
 context. An outline is a claim of the kind `outline` that holds the
 order of a view, `--view book`, with `--narrative`, each at the version
 it meant; it binds the whole system, a person accepts it with the key,
-and a store has one book. Boom computes the design book from the log:
+and a store has one book. From rule set 15 its body, `--body`, is its
+layout, one TOML text that the judge's `layout.rs` alone reads: named
+templates of headings, the template of the drive and of a repository,
+instructions for an agent, and `[pages]`, the narratives under each
+heading's title, which `boom propose` adds to `narratives` after those of
+`--narrative`. A chapter takes its repository's template, else the
+drive's, else Boom's own, `boom`, and Boom refuses a fault with its line.
+The table `book` keeps each narrative's heading, and `book_headings` the
+headings. `boom outline [--repository <name>]` gives a writer the level's
+headings, their accepted pages, the sections that no page covers and the
+instructions, Boom's own first
+(`a-views-outline-is-a-claim-and-its-levels-come-from-the-view`). Boom computes the design book from the log:
 Part I the narratives of the whole system and the contexts of two
 repositories or more, Part II a chapter for each repository with its
-contexts, each in the outline's order, then the narratives that it does
-not hold, marked. `boom show <outline>` gives the book, `boom page` with
+contexts, each under its template's headings in the outline's order, then
+the narratives whose heading it lacks and those that the outline does not
+hold, marked. `boom show <outline>` gives the book, `boom page` with
 no name serves it, and `boom page --view <outline>` serves the view of
 an outline.
 Boom records the acts of the lineage on what it owns. Each entry has an

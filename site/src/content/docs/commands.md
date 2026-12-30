@@ -59,6 +59,7 @@ the event fills the tables from the whole log and goes on.
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
+| [`boom outline`](#boom-outline) | Prints the headings of the design book for a repository, with the pages and the sections that each has, for an agent that writes a page. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
 | [`boom render`](#boom-render) | Computes a view: the design book, the rules, the ADRs or the map. |
 | [`boom sync`](#boom-sync) | Writes each repository's slice, rules and ADRs, on one pull request. |
@@ -186,6 +187,48 @@ catalog -> checkout: open host service; catalog offers a published language; che
 `boom show <context>` gives each accepted relationship of the context,
 one line each, and so does the stop of a session's first edit in that
 context.
+
+An outline holds the narratives of the design book in order, and its body
+is one TOML text that lays them out under headings:
+
+```text
+boom propose outline <name> <title> --view book [--body <file>]
+             [--narrative <name>]... [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+```toml
+template = "house"
+instructions = "Name each price."
+
+[repositories]
+till = { template = "command-line", instructions = "Show the till." }
+
+[[templates.house.headings]]
+title = "Overview"
+description = "What it is, and who uses it"
+
+[templates.command-line]
+instructions = "Show each command with what it prints."
+
+[[templates.command-line.headings]]
+title = "Commands"
+description = "What a person types"
+sections = ["Every command", "When it says no"]
+
+[pages]
+Overview = ["what-the-shop-sells"]
+Commands = ["selling-a-thing"]
+```
+
+A template is a named list of headings, each with a title and a
+description, and with the sections that its pages cover together. A
+repository's chapter takes the template that `[repositories]` names for it,
+else the drive's, `template`, else Boom's own, `boom`, whose headings are
+Overview, Conceptual design, Logical design and Physical design. `[pages]`
+lists each narrative by its name under a heading's title. A narrative given
+with `--narrative` stands under no heading, before the first one. Boom
+refuses a fault in the text and names its line.
 
 ## `boom accept`
 
@@ -1287,6 +1330,49 @@ last, by its name alone. With `--json`, the answer is `boom-work-rules/1`.
 
 ```console
 $ echo '{"entry": {"of": "work", "kinds": ["invariant"]}, "rules": ["refund-within-payment@5e8c210"]}' | boom rules
+```
+
+## `boom outline`
+
+```text
+boom outline [--repository <name>]
+```
+
+Prints what an agent reads before it writes a page of the design book: the
+headings of the repository's template, each with what belongs under it, the
+accepted pages of the repository there, and its sections. It marks each
+heading with no accepted page, and each section that no page has as a
+heading of the same words. The instructions come first: Boom's own, then
+those of the outline, the template and the repository. With no
+`--repository`, it answers for the whole system. Where the store has no
+outline, it gives Boom's own template.
+
+```console
+$ boom outline --repository till
+```
+
+With `--json`, the answer is `boom-outline/1`:
+
+```json
+{
+  "format": "boom-outline/1",
+  "outline": "the-design-book@83cecde8685e",
+  "level": { "repository": "till" },
+  "template": "command-line",
+  "instructions": ["…", "Name each price.", "Show each command with what it prints.", "Show the till."],
+  "headings": [
+    {
+      "title": "Commands",
+      "description": "What a person types",
+      "sections": [
+        { "title": "Every command", "covered": true },
+        { "title": "When it says no", "covered": false }
+      ],
+      "pages": ["selling-a-thing@5e8c2107b1d4"]
+    }
+  ],
+  "stopped": null
+}
 ```
 
 ## `boom check`
