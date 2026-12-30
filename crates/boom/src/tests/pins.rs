@@ -1,6 +1,6 @@
-//! Which gates hold the pinned set to its branch: main's requires
-//! `root:pins`, and no bolt's does
-//! (each-pin-on-main-is-on-its-dependency-channel).
+//! The pin of the published schemas: one commit, which every build reads,
+//! and one branch that its updates come from, which
+//! `.config/headwater.toml` alone names and no gate holds the pin to.
 
 use std::path::Path;
 
@@ -13,7 +13,7 @@ fn of_the_tree(path: &str) -> String {
         .unwrap_or_else(|error| panic!("reading {}: {error}", path.display()))
 }
 
-/// The task that holds main's pins to their branches.
+/// The task that asks whether each pin's branch held it.
 const PINS: &str = "root:pins";
 
 /// Each tag of the task `pins` in `moon`, the text of the root's
@@ -49,19 +49,32 @@ fn asks_for_pins(policy: &toml::Value, branch: &str, tags: &[String]) -> Vec<Str
         .collect()
 }
 
-/// main's gate requires `root:pins` on a host with the network, and holds
-/// `boomdrivedev/schemas` to the branch `stable`
-/// (each-pin-on-main-is-on-its-dependency-channel).
+/// `devenv.yaml` and `devenv.lock` name the same whole commit of
+/// `boomdrivedev/schemas`, and neither names a branch
+/// (a-tool-builds-each-schema-only-from-its-pinned-set).
 #[test]
-#[ignore = "boomdrivedev/schemas has no stable branch yet"]
-fn main_pins_a_set_of_the_stable_branch_alone() {
-    let policy: toml::Value = toml::from_str(&of_the_tree(".config/sluice.toml")).unwrap();
-    assert!(required(&policy, "main").contains(&PINS.to_owned()));
-    assert_eq!(
-        policy["place"][PINS],
-        toml::Value::Array(vec!["hosts".into()])
+fn the_pin_is_one_commit_and_no_branch() {
+    let inputs = yaml_rust2::YamlLoader::load_from_str(&of_the_tree("devenv.yaml")).unwrap();
+    let url = inputs[0]["inputs"]["schemas"]["url"].as_str().unwrap();
+    let commit = url
+        .strip_prefix("github:boomdrivedev/schemas/")
+        .unwrap_or_else(|| panic!("the input schemas names no commit: {url}"));
+    assert!(
+        commit.len() == 40 && commit.bytes().all(|byte| byte.is_ascii_hexdigit()),
+        "the input schemas names no whole commit: {url}"
     );
-    assert_eq!(policy["executor"]["network"], toml::Value::Boolean(true));
+    let lock: serde_json::Value = serde_json::from_str(&of_the_tree("devenv.lock")).unwrap();
+    let node = &lock["nodes"]["schemas"];
+    for part in ["locked", "original"] {
+        assert_eq!(node[part]["rev"].as_str(), Some(commit), "{part}");
+        assert!(node[part].get("ref").is_none(), "{part} names a branch");
+    }
+}
+
+/// `.config/headwater.toml` binds `boomdrivedev/schemas` in one entry, to
+/// one branch. Which one stands in that file alone, so no test names it.
+#[test]
+fn headwater_names_one_branch_for_updates() {
     let bound: toml::Value = toml::from_str(&of_the_tree(".config/headwater.toml")).unwrap();
     let [entry] = &bound["git"].as_array().unwrap()[..] else {
         panic!("one entry binds a branch: {bound}");
@@ -70,19 +83,23 @@ fn main_pins_a_set_of_the_stable_branch_alone() {
         entry["identities"],
         toml::Value::Array(vec!["pkg:github/boomdrivedev/schemas".into()])
     );
-    assert_eq!(entry["branch"].as_str(), Some("stable"));
+    assert!(!entry["branch"].as_str().unwrap().is_empty());
 }
 
-/// No bolt's gate requires `root:pins`, by its name or by a tag that it
-/// has, so a bolt may pin a set of the branch `beta`.
+/// Neither main's gate nor a bolt's requires `root:pins`, by its name or by
+/// a tag that it has
+/// (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
 #[test]
-fn a_bolt_may_pin_a_beta_set() {
+fn no_gate_requires_the_pins() {
     let policy: toml::Value = toml::from_str(&of_the_tree(".config/sluice.toml")).unwrap();
     let tags = tags_of_pins(&of_the_tree("moon.yml"));
-    assert_eq!(
-        asks_for_pins(&policy, "bolt/*", &tags),
-        Vec::<String>::new()
-    );
+    for branch in ["main", "bolt/*"] {
+        assert_eq!(
+            asks_for_pins(&policy, branch, &tags),
+            Vec::<String>::new(),
+            "{branch}"
+        );
+    }
 }
 
 /// A policy whose bolts require the task by its name, and one whose bolts

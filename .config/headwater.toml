@@ -1,7 +1,7 @@
-# The branch whose commits main may pin of each producer
+# The branch that the updates of each producer's pin come from, which this file
+# alone names
 # (dependency-channels-are-named-in-headwater-and-checked-in-the-merge-gate).
-# root:pins runs `headwater check`, which refuses a commit that the branch
-# never held.
+# No build reads it: devenv.yaml pins one commit.
 [[git]]
 identities = ["pkg:github/boomdrivedev/schemas"]
-branch = "stable"
+branch = "main"

@@ -721,19 +721,16 @@ runs in GitHub's jobs. No slow tier is in any gate (the user,
 | `check-fast` | the engine's and the program's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), `root:schemas`, toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
 
-`root:pins` is off until `boomdrivedev/schemas` has a branch `stable`: its
-line in main's `require` and `network = true`, both in
-`.config/sluice.toml`, are commented out, and the test of both is ignored.
-Until then no gate holds the pin to a branch, and the gate reaches
-`localhost` alone. Once `stable` is there and the three are on again, main
-alone requires `root:pins`, which has no layer's tag. It runs
-`headwater check`, which asks GitHub whether the branch `stable` of
-`boomdrivedev/schemas`, as `.config/headwater.toml` names it, ever held
-the commit that `devenv.lock` pins. The gate of every branch then reaches
-the network for it, since sluice sets the network for the whole gate. A
-bolt may pin a set that `stable` never held, and it then waits to land on
-main until `stable` holds that set
-(`each-pin-on-main-is-on-its-dependency-channel`).
+`.config/headwater.toml` alone names the branch of `boomdrivedev/schemas`
+that updates of the pin come from. No build reads it. `root:pins` runs
+`headwater check`, which asks GitHub whether that branch ever held the
+commit that `devenv.lock` pins. It has no layer's tag and is in no gate
+until an outside account holds data
+(`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`):
+its line in main's `require` and `network = true`, both in
+`.config/sluice.toml`, are commented out, so the gate reaches `localhost`
+alone. sluice sets the network for the whole gate, so with both on again
+the gate of every branch reaches the network.
 
 Run checks through sluice, so the agents on this host take turns under
 its bound, each check as "When to run tests" says. The queue runs the

@@ -8,7 +8,7 @@ kind = "sandbox"
 # commit. sluice sets the network for the whole gate and never for one check,
 # so this opens it to every check: no other check may ask anything outside,
 # and a package or a file from outside comes from the shell's pins.
-# Off, with root:pins: boomdrivedev/schemas has no stable branch yet.
+# Off, with root:pins.
 # network = true
 network = "localhost"
 
@@ -81,8 +81,6 @@ remote = "origin"
 "program:dist-aarch64-linux" = ["linux-arm64"]
 "program:dist-aarch64-darwin" = ["pool-macos-arm64"]
 
-# root:pins on main alone, so a bolt may pin a set that schemas' stable branch
-# does not hold yet.
 [branches.main]
 require = [
   "#check-static",
@@ -94,7 +92,7 @@ require = [
   # "program:dist-x86_64-linux",
   # "program:dist-aarch64-linux",
   # "program:dist-aarch64-darwin",
-  # boomdrivedev/schemas has no stable branch yet.
+  # Off until an outside account holds data (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
   # "root:pins",
 ]
 systems = ["macos-arm64"]
