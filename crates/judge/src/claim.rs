@@ -1030,8 +1030,9 @@ fn check_images(images: &[String]) -> Result<(), String> {
 
 impl Proposal {
     /// What only an outline has: the view it computes, `book`, and the
-    /// narratives it holds, one at least, each `<name>@<version>` of
-    /// another claim and each narrative one time.
+    /// narratives it holds, each `<name>@<version>` of another claim and
+    /// each narrative one time. Whether it may hold none is the judge's, by
+    /// its rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
     fn check_outline(&self) -> Result<(), String> {
         if self.kind != Kind::Outline {
             if !self.narratives.is_empty() {
@@ -1068,12 +1069,6 @@ impl Proposal {
                     "the view of an outline is {BOOK}: boom computes no view {other}"
                 ))
             }
-        }
-        if self.narratives.is_empty() {
-            return Err(format!(
-                "an outline holds one narrative at least, with --narrative: {} holds none",
-                self.name
-            ));
         }
         let mut held: Vec<&str> = Vec::with_capacity(self.narratives.len());
         for stored in &self.narratives {

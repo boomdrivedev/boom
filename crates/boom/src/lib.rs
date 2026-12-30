@@ -15,7 +15,7 @@
 // The judge's modules, which build as WebAssembly too, at their paths in
 // boom.
 pub use boom_judge::{
-    act, binds, checkers, claim, context, entry, events, intent, judge, narrative, notes,
+    act, binds, checkers, claim, context, entry, events, intent, judge, layout, narrative, notes,
     relationship, round, sends, tree, view,
 };
 pub(crate) use boom_judge::{grouped, hex};
@@ -38,6 +38,7 @@ pub mod ledger;
 pub mod ledger_file;
 pub mod lineage;
 pub mod mcp;
+pub mod outline;
 pub mod page;
 pub mod repository;
 pub mod rules;

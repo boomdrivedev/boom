@@ -22,6 +22,7 @@ use serde::Serialize;
 use crate::claim::{self, Kind};
 use crate::db::Db;
 use crate::judge::{Claim, State, Status, Version};
+use crate::layout::{Heading, Layout};
 use crate::tables;
 use crate::Failure;
 
@@ -56,6 +57,49 @@ pub struct Entry {
     pub open_notes: usize,
     /// Whether the outline holds it.
     pub held: bool,
+    /// The heading of its level's template that it stands under.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    /// The heading that the outline lists it under and that its level's
+    /// template lacks.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lacks: Option<String>,
+}
+
+impl Entry {
+    /// The entry with `heading`, the title that the outline lists it under,
+    /// which its level's template has where `there`.
+    fn under(mut self, heading: Option<String>, there: bool) -> Entry {
+        if there {
+            self.heading = heading;
+        } else {
+            self.lacks = heading;
+        }
+        self
+    }
+
+    /// Why it stands last in its level, in words: the outline does not hold
+    /// it, or its level has no heading of the title that the outline lists
+    /// it under.
+    pub fn mark(&self) -> Option<String> {
+        match &self.lacks {
+            _ if !self.held => Some("not in the outline".to_owned()),
+            Some(title) => Some(format!("no heading {title} here")),
+            None => None,
+        }
+    }
+}
+
+/// `entries`, a level's in order, by the heading that they stand under:
+/// first those under none, then a group for each heading that has one, and
+/// last those that are marked. No group is empty.
+pub fn by_heading(entries: &[Entry]) -> Vec<(Option<&str>, &[Entry])> {
+    entries
+        .chunk_by(|one, next| {
+            one.heading == next.heading && one.mark().is_some() == next.mark().is_some()
+        })
+        .map(|group| (group[0].heading.as_deref(), group))
+        .collect()
 }
 
 /// A section: a context and the narratives that bind it.
@@ -143,6 +187,17 @@ enum BookLevel {
 }
 
 impl BookLevel {
+    /// The repository whose chapter it is in, whose template it takes; none
+    /// in Part I.
+    fn repository(&self) -> Option<&str> {
+        match self {
+            BookLevel::System | BookLevel::SystemSection(_) => None,
+            BookLevel::Repository(repository) | BookLevel::RepositorySection(repository, _) => {
+                Some(repository)
+            }
+        }
+    }
+
     /// The part, the chapter and the section of a row of the table `book`.
     fn columns(self) -> [String; 3] {
         let (part, chapter, section) = match self {
@@ -234,6 +289,53 @@ pub(crate) fn closed(claim: &Claim) -> bool {
         .all(|version| matches!(version.status, Status::Rejected | Status::Withdrawn))
 }
 
+/// The headings of the book that `layout` says, as the rows of the table
+/// `book_headings`: those of Part I and of each repository that the outline
+/// names no template for, whose repository is empty, then those of each
+/// other repository.
+pub(crate) fn headings(layout: &Layout) -> Vec<(&str, usize, &Heading)> {
+    std::iter::once(None)
+        .chain(
+            layout
+                .repositories
+                .iter()
+                .filter(|(_, of)| of.template.is_some())
+                .map(|(name, _)| Some(name.as_str())),
+        )
+        .flat_map(|repository| {
+            let (_, template) = layout.template_of(repository);
+            template
+                .headings
+                .iter()
+                .enumerate()
+                .map(move |(at, heading)| (repository.unwrap_or_default(), at, heading))
+        })
+        .collect()
+}
+
+/// The place of a narrative in its level: those that the outline holds
+/// under no heading, those under a heading by the heading's place, `under`,
+/// those whose heading the level lacks, and those that the outline does not
+/// hold; and in each by the outline's place, `at`, then by name.
+fn entry_key(
+    at: Option<usize>,
+    under: Option<usize>,
+    entry: &Entry,
+) -> (bool, u8, usize, usize, String) {
+    let part = match (&entry.heading, &entry.lacks) {
+        (None, None) => 0,
+        (Some(_), _) => 1,
+        (None, Some(_)) => 2,
+    };
+    (
+        at.is_none(),
+        part,
+        under.unwrap_or(0),
+        at.unwrap_or(0),
+        entry.narrative.clone(),
+    )
+}
+
 /// The order of a group: by the outline's first narrative in it, then by
 /// its name.
 fn group_key(first: Option<usize>, name: &str) -> (bool, usize, String) {
@@ -258,7 +360,12 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
     });
     let positions: BTreeMap<String, usize> =
         head.map(|(_, version)| places(version)).unwrap_or_default();
-    let mut placed: BTreeMap<BookLevel, Vec<(Option<usize>, Entry)>> = BTreeMap::new();
+    let layout = head.and_then(|(_, version)| state.layout(version));
+    let titles = layout.map(Layout::titles).unwrap_or_default();
+    // Each narrative with its place in the outline and the place of its
+    // heading in its level's template.
+    type InLevel = (Option<usize>, Option<usize>, Entry);
+    let mut placed: BTreeMap<BookLevel, Vec<InLevel>> = BTreeMap::new();
     for claim in state
         .claims
         .values()
@@ -278,20 +385,34 @@ pub fn book(state: &State, outline: Option<&str>) -> Book {
             status: version.status.as_str(),
             open_notes: state.open_notes(&claim.name).len(),
             held: position.is_some(),
+            heading: None,
+            lacks: None,
         };
+        let level = level(state, version);
+        let title = titles
+            .get(claim.name.as_str())
+            .filter(|_| position.is_some());
+        let under = title
+            .zip(layout)
+            .and_then(|(title, layout)| layout.template_of(level.repository()).1.place(title));
+        let entry = entry.under(title.map(|title| (*title).to_owned()), under.is_some());
         placed
-            .entry(level(state, version))
+            .entry(level)
             .or_default()
-            .push((position, entry));
+            .push((position, under, entry));
     }
-    // Inside a level, the narratives the outline holds in its order, then
-    // the others by name.
     let mut first: BTreeMap<BookLevel, Option<usize>> = BTreeMap::new();
     let mut levels: BTreeMap<BookLevel, Vec<Entry>> = BTreeMap::new();
     for (level, mut entries) in placed {
-        entries.sort_by_key(|(at, entry)| group_key(*at, &entry.narrative));
-        first.insert(level.clone(), entries.iter().find_map(|(at, _)| *at));
-        levels.insert(level, entries.into_iter().map(|(_, entry)| entry).collect());
+        entries.sort_by_key(|(at, under, entry)| entry_key(*at, *under, entry));
+        first.insert(
+            level.clone(),
+            entries.iter().filter_map(|(at, _, _)| *at).min(),
+        );
+        levels.insert(
+            level,
+            entries.into_iter().map(|(_, _, entry)| entry).collect(),
+        );
     }
     let earliest = |a: Option<usize>, b: Option<usize>| match (a, b) {
         (Some(a), Some(b)) => Some(a.min(b)),
@@ -403,24 +524,46 @@ pub fn kept(db: &dyn Db) -> Result<Book, Failure> {
     Ok(Book::of_rows(kept_rows(db)?))
 }
 
+/// The place of the heading of a row of `book` in the template of its
+/// chapter: null where the outline lists the narrative under none, or under
+/// one that the template lacks.
+macro_rules! under {
+    () => {
+        "(SELECT headings.position FROM book_headings AS headings \
+         WHERE headings.title = book.heading AND headings.repository = \
+         CASE WHEN EXISTS (SELECT 1 FROM book_headings AS own \
+         WHERE own.repository = book.chapter) THEN book.chapter ELSE '' END)"
+    };
+}
+
 /// The order of the book over the rows of the table `book`, for any reader
 /// of them: the outline's row, Part I and then Part II; the chapters, and
 /// inside each the narratives of no section and then the sections, each by
 /// the first place that the outline gives a narrative in it, then by name,
-/// those with no such place last; and the narratives the same way.
-pub const BOOK_ORDER: &str = "part <> 'outline', part <> 'system', \
+/// those with no such place last. Inside a level, the narratives under no
+/// heading, then those under each heading in the order of the level's
+/// template, then those whose heading the template lacks, each by its place,
+/// and last by name those that the outline does not hold.
+pub const BOOK_ORDER: &str = concat!(
+    "part <> 'outline', part <> 'system', \
      MIN(place) OVER (PARTITION BY part, chapter) IS NULL, \
      MIN(place) OVER (PARTITION BY part, chapter), chapter, section <> '', \
      MIN(place) OVER (PARTITION BY part, chapter, section) IS NULL, \
      MIN(place) OVER (PARTITION BY part, chapter, section), section, \
-     place IS NULL, place, name";
+     place IS NULL, heading IS NOT NULL, ",
+    under!(),
+    " IS NULL, ",
+    under!(),
+    ", place, name"
+);
 
 /// The rows that the table `book` of `db` holds, in the book's order.
 fn kept_rows(db: &dyn Db) -> Result<Vec<Placed>, Failure> {
     let rows = db.rows(
         &format!(
             "SELECT part, chapter, section, name, version, title, status, open_notes, place, \
-             body FROM book ORDER BY {BOOK_ORDER}"
+             body, heading, {} IS NOT NULL AS under FROM book ORDER BY {BOOK_ORDER}",
+            under!()
         ),
         &[],
     )?;
@@ -440,6 +583,8 @@ fn kept_rows(db: &dyn Db) -> Result<Vec<Placed>, Failure> {
             open_notes: usize::try_from(row.get::<u64>(7)?).unwrap_or(0),
             place: row.get::<Option<u64>>(8)?.map(|place| place as usize),
             body: row.get(9)?,
+            heading: row.get(10)?,
+            there: row.get(11)?,
         });
     }
     Ok(placed)
@@ -491,6 +636,10 @@ pub struct Placed {
     pub place: Option<usize>,
     /// The fingerprint of the outline's body.
     pub body: Option<String>,
+    /// The heading that the outline lists the narrative under.
+    pub heading: Option<String>,
+    /// Whether the template of its level has that heading.
+    pub there: bool,
 }
 
 /// The part of the outline's row of the book.
@@ -529,6 +678,8 @@ impl Book {
             open_notes: entry.open_notes,
             place: places.get(&entry.narrative).copied(),
             body: None,
+            heading: entry.heading.clone().or_else(|| entry.lacks.clone()),
+            there: entry.heading.is_some(),
         };
         let mut rows = Vec::new();
         if let Some(head) = &self.outline {
@@ -543,6 +694,8 @@ impl Book {
                 open_notes: 0,
                 place: None,
                 body: head.body.clone(),
+                heading: None,
+                there: false,
             });
         }
         for narrative in &self.system.narratives {
@@ -586,7 +739,10 @@ impl Book {
                 status: row.status,
                 open_notes: row.open_notes,
                 held: row.place.is_some(),
-            };
+                heading: None,
+                lacks: None,
+            }
+            .under(row.heading, row.there);
             match row.part.as_str() {
                 OUTLINE => {
                     book.outline = Some(Head {
@@ -637,6 +793,19 @@ impl Book {
         order
     }
 
+    /// The narratives that bind the whole system, or `repository`, in the
+    /// book's order, with none of a context's.
+    pub fn level(&self, repository: Option<&str>) -> &[Entry] {
+        match repository {
+            None => &self.system.narratives,
+            Some(name) => self
+                .repositories
+                .iter()
+                .find(|chapter| chapter.repository == name)
+                .map_or(&[], |chapter| &chapter.narratives),
+        }
+    }
+
     /// Each narrative of the book that the outline does not hold, in the
     /// book's order.
     pub fn unheld(&self) -> Vec<&Entry> {
@@ -657,15 +826,22 @@ impl Book {
             None => "book: no outline of the view book; propose one with boom propose outline <name> \"<title>\" --view book --narrative <name>\n".to_owned(),
         };
         let entries = |words: &mut String, entries: &[Entry], indent: &str| {
-            for entry in entries {
-                words.push_str(&format!(
-                    "{indent}{}@{} {}",
-                    entry.narrative, entry.version, entry.status
-                ));
-                if !entry.held {
-                    words.push_str(", not in the outline");
+            for (heading, group) in by_heading(entries) {
+                let mut indent = indent.to_owned();
+                if let Some(title) = heading {
+                    words.push_str(&format!("{indent}{title}:\n"));
+                    indent.push_str("  ");
                 }
-                words.push('\n');
+                for entry in group {
+                    words.push_str(&format!(
+                        "{indent}{}@{} {}",
+                        entry.narrative, entry.version, entry.status
+                    ));
+                    if let Some(mark) = entry.mark() {
+                        words.push_str(&format!(", {mark}"));
+                    }
+                    words.push('\n');
+                }
             }
         };
         words.push_str(PART_I);

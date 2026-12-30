@@ -200,7 +200,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         // The design book: the row of its outline, and a row for each
         // narrative, by its name, with its part, its chapter, its section
         // and its place among the narratives that the outline holds, null
-        // where the outline does not hold it. A row says nothing of
+        // where the outline does not hold it, and the heading that the
+        // outline lists it under. A row says nothing of
         // another, so an entry writes the rows of its own narratives
         // alone, and a reader puts them in the book's order
         // (`view::BOOK_ORDER`).
@@ -210,12 +211,24 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("chapter"))
             .column(text("section"))
             .column(int("place").nullable())
+            .column(text("heading").nullable())
             .column(text("version"))
             .column(text("title"))
             .column(text("status"))
             .column(int("open_notes"))
             .column(text("body").nullable())
             .index("book_section", &["section"]),
+        // The headings of the book, where its outline says a layout: those
+        // of Part I and of each chapter that the outline names no template
+        // for, whose `repository` is empty, and those of each repository
+        // that it names one for. `sections` is a list, as JSON. An event
+        // writes them only where they change.
+        Table::new("book_headings")
+            .column(text("repository").primary_key())
+            .column(int("position").primary_key())
+            .column(text("title"))
+            .column(text("description"))
+            .column(text("sections")),
         // Each level of the store, by its id: `system`, `<repository>` or
         // `<repository>/<context>`, with its repository, and the context
         // at its shown version, its accepted version or else its newest.

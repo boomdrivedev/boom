@@ -537,7 +537,7 @@ fn a_note_hands_the_judge_no_proposal_of_another_narrative() {
         .iter()
         .find(|row| row[0] == "the-noted-narrative")
         .unwrap();
-    assert_eq!(noted_row[8], 1, "its open note: {noted_row}");
+    assert_eq!(noted_row[9], 1, "its open note: {noted_row}");
 }
 
 #[test]

@@ -308,12 +308,17 @@ enum Command {
         #[arg(long = "answers", value_name = "NOTE=WORDS")]
         answers: Vec<String>,
         /// For an outline, the view it computes: `book`, the design book.
+        /// Its `--body` is one TOML text that says its layout: the templates
+        /// of headings, the template of the drive and of a repository, and
+        /// the narratives under each heading.
         #[arg(long, value_name = "VIEW")]
         view: Option<String>,
         /// For an outline, a narrative it holds, `<name>` or
         /// `<name>@<version>` of a narrative of the store; any number of
         /// times, in the view's order. A name stores its accepted version,
-        /// or its newest where none is accepted.
+        /// or its newest where none is accepted. The narratives that
+        /// `[pages]` of `--body` lists come after these, and are not given
+        /// here again.
         #[arg(long = "narrative", value_name = "NARRATIVE")]
         narratives: Vec<String>,
         /// The claim whose change forced this version, `<name>` or
@@ -764,6 +769,15 @@ enum Command {
         /// The repository; by default the repository of the session:
         /// the one `BOOM_REPOSITORY` names, else the registered one whose
         /// remote matches the working folder's git remote.
+        #[arg(long, value_name = "NAME")]
+        repository: Option<String>,
+    },
+    /// Print what an agent reads before it writes a page of the design
+    /// book: the headings of the whole system, or of a repository, with
+    /// their descriptions, the accepted pages under each, the sections that
+    /// no page covers, and the instructions.
+    Outline {
+        /// The repository; the whole system where none is named.
         #[arg(long, value_name = "NAME")]
         repository: Option<String>,
     },
@@ -2265,6 +2279,7 @@ fn execute(
                 (None, None) => query(path, repository.as_deref(), if_declared, &paths, env),
             }
         }
+        Command::Outline { repository } => outline(&path?, repository.as_deref()),
         Command::Rules { .. } => unreachable!("boom rules answers before a command answers"),
         Command::Search {
             words,
@@ -2454,13 +2469,14 @@ fn write_told(
     if signer.is_some() {
         read_now(store, &mut state, &mut entry)?;
     }
-    let judged = |state: &State, entry: &Entry| {
+    let judged = |state: &mut State, entry: &Entry| {
+        state.read_layout(entry, blobs);
         let proof = signer.map_or(Proof::Unsigned, |signer| {
             Proof::ToBeSigned(signer.public_key())
         });
         judge::judge(state, entry, &entry.signed_part(), proof)
     };
-    match judged(&state, &entry) {
+    match judged(&mut state, &entry) {
         Verdict::Counts => {}
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
         Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
@@ -2469,7 +2485,7 @@ fn write_told(
         // The cloud may have ordered other entries before the proposal, so
         // the judge judges the act again where it now stands.
         (state, entry) = read_by_its_person(store, scope, state, entry)?;
-        match judged(&state, &entry) {
+        match judged(&mut state, &entry) {
             Verdict::Counts => {}
             Verdict::Refused(why) => return Err(Failure::Refused(why)),
             Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
@@ -4333,7 +4349,7 @@ fn attachment(
 
 fn propose(
     path: &Location,
-    proposed: Proposed,
+    mut proposed: Proposed,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
@@ -4373,6 +4389,16 @@ fn propose(
         }
         None => None,
     };
+    // An outline's body is its layout, and the narratives that it lists
+    // under its headings follow those given with --narrative, in the order
+    // of the text.
+    if let (Kind::Outline, Some(bytes)) = (proposed.kind, &body) {
+        let text = std::str::from_utf8(bytes).expect("the body is UTF-8");
+        let layout = crate::layout::Layout::read(text).map_err(Failure::Refused)?;
+        proposed
+            .narratives
+            .extend(layout.pages.into_iter().map(|page| page.name));
+    }
     // A narrative's images are read beside its body, and the body that
     // boom keeps names each by its blob
     // (a-narratives-images-are-blobs-signed-with-its-body).
@@ -4488,7 +4514,7 @@ fn propose(
                 .map_or(given.as_str(), |(name, _)| name);
             if held.contains(&name) {
                 return Err(Failure::refused(format!(
-                    "the outline holds {name} two times: --narrative names each narrative one time"
+                    "the outline holds {name} two times: --narrative and the headings of --body name each narrative one time"
                 )));
             }
             held.push(name);
@@ -8590,6 +8616,25 @@ fn query(
             json,
             words: format!("Boom: {count} for {repository}, at entry {number}\n{lines}"),
         })
+    })
+}
+
+/// The outline of the whole system, or of the repository `named`, from one
+/// read of the store's tables, appending nothing
+/// (a-views-outline-is-a-claim-and-its-levels-come-from-the-view).
+fn outline(path: &Location, named: Option<&str>) -> Result<Answer, Failure> {
+    if let Some(name) = named {
+        repository::check_name(name).map_err(Failure::Refused)?;
+    }
+    Store::open(path)?.read(|conn| {
+        let outline = crate::outline::read(conn, named)?;
+        with_stopped(
+            conn,
+            Answer {
+                json: outline.json(),
+                words: outline.words(),
+            },
+        )
     })
 }
 

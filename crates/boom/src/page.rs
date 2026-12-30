@@ -537,6 +537,7 @@ nav.side .in li a,nav.side li.in>a{padding-left:1.2rem}
 nav.side li a:hover{background:var(--card)}
 nav.side li a[aria-current]{background:var(--claim);box-shadow:inset 3px 0 0 var(--claim-edge);font-weight:600}
 nav.side .unheld{display:block;font-size:11px}
+nav.side p.heading{margin:.5rem 0 .1rem;font:600 12px/1.4 system-ui,sans-serif;color:var(--soft)}
 nav.side li a .n{float:right;margin-left:.5rem;color:var(--soft);font-size:12px}
 main{max-width:46rem;margin:0 auto;padding:1.5rem 1rem 4rem;min-width:0}
 @media (min-width:60rem){
@@ -591,6 +592,8 @@ ul.list .title{font:600 1.05rem system-ui,sans-serif}
 .unheld{color:#b4452c;font:12px/1.5 system-ui,sans-serif}
 h3{font:600 .98rem/1.3 system-ui,sans-serif;margin:1.6rem 0 .3rem}
 h4{font:600 .9rem/1.3 system-ui,sans-serif;margin:1.2rem 0 .2rem;color:var(--soft)}
+h3.heading,h4.heading,h5.heading{font:italic 600 .9rem/1.3 system-ui,sans-serif;margin:1.1rem 0 .2rem;color:var(--soft)}
+ul.list.rest{margin-top:1.6rem}
 nav.book{display:flex;justify-content:space-between;gap:1rem;margin:2.4rem 0 0;padding-top:1rem;border-top:1px solid var(--line);font:13px/1.5 system-ui,sans-serif}
 .quote{border-left:2px solid var(--line);padding-left:.6rem;color:var(--soft)}
 .found .quote{margin:.3rem 0 0;font:14px/1.5 system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -973,33 +976,36 @@ fn book_of(conn: &dyn Db, outline: Option<&str>) -> Result<(State, Book), Failur
 /// narratives and a section for each of its contexts, then Part II with
 /// a chapter for each repository and a section for each of its
 /// contexts. Each narrative is a link to its page with its title, in the
-/// book's order; `current` has `aria-current="page"`, and each narrative
-/// that the outline does not hold is marked.
+/// book's order, under its heading; `current` has `aria-current="page"`,
+/// and each narrative that stands last in its level is marked.
 fn book_side(book: &Book, base: &str, home: &str, current: Option<&str>) -> String {
     let entries = |html: &mut String, entries: &[crate::view::Entry], class: &str| {
         if entries.is_empty() {
             return;
         }
-        let _ = writeln!(html, "<ul{class}>");
-        for entry in entries {
-            let here = if current == Some(entry.narrative.as_str()) {
-                " aria-current=\"page\""
-            } else {
-                ""
-            };
-            let unheld = if entry.held {
-                ""
-            } else {
-                "<span class=\"unheld\">not in the outline</span>"
-            };
-            let _ = writeln!(
-                html,
-                "<li><a href=\"{base}/n/{}\"{here}>{}{unheld}</a></li>",
-                escape(&entry.narrative),
-                escape(&entry.title)
-            );
+        for (heading, group) in crate::view::by_heading(entries) {
+            if let Some(title) = heading {
+                let _ = writeln!(html, "<p class=\"heading\">{}</p>", escape(title));
+            }
+            let _ = writeln!(html, "<ul{class}>");
+            for entry in group {
+                let here = if current == Some(entry.narrative.as_str()) {
+                    " aria-current=\"page\""
+                } else {
+                    ""
+                };
+                let unheld = entry.mark().map_or_else(String::new, |mark| {
+                    format!("<span class=\"unheld\">{}</span>", escape(&mark))
+                });
+                let _ = writeln!(
+                    html,
+                    "<li><a href=\"{base}/n/{}\"{here}>{}{unheld}</a></li>",
+                    escape(&entry.narrative),
+                    escape(&entry.title)
+                );
+            }
+            html.push_str("</ul>\n");
         }
-        html.push_str("</ul>\n");
     };
     let title = book
         .outline
@@ -1210,18 +1216,32 @@ fn open_words(open: usize) -> String {
 
 /// The entries of a level of the book, each a link to its narrative's
 /// page with its title, `<name>@<version>`, status, open notes and mark.
-fn entries_html(entries: &[crate::view::Entry], base: &str) -> String {
-    if entries.is_empty() {
-        return String::new();
-    }
-    let mut html = String::from("<ul class=\"list\">\n");
-    for entry in entries {
-        let unheld = if entry.held {
-            String::new()
+/// Each heading of the level that holds one is a heading of the page, of
+/// the rank `rank`.
+fn entries_html(entries: &[crate::view::Entry], base: &str, rank: u8) -> String {
+    let mut html = String::new();
+    let mut under = false;
+    for (heading, group) in crate::view::by_heading(entries) {
+        if let Some(title) = heading {
+            let _ = writeln!(
+                html,
+                "<h{rank} class=\"heading\">{}</h{rank}>",
+                escape(title)
+            );
+        }
+        // What stands last is not under the heading before it.
+        let class = if under && heading.is_none() {
+            "list rest"
         } else {
-            " · <span class=\"unheld\">not in the outline</span>".to_owned()
+            "list"
         };
-        let _ = writeln!(
+        under |= heading.is_some();
+        let _ = writeln!(html, "<ul class=\"{class}\">");
+        for entry in group {
+            let unheld = entry.mark().map_or_else(String::new, |mark| {
+                format!(" · <span class=\"unheld\">{}</span>", escape(&mark))
+            });
+            let _ = writeln!(
             html,
             "<li data-narrative=\"{name}\"><a class=\"title\" href=\"{base}/n/{name}\">{title}</a><div class=\"meta\"><code>{name}@{version}</code> · <span class=\"status\">{status}</span> · <span class=\"open\" data-open=\"{open}\">{open_words}</span>{unheld}</div></li>",
             name = escape(&entry.narrative),
@@ -1231,8 +1251,9 @@ fn entries_html(entries: &[crate::view::Entry], base: &str) -> String {
             open = entry.open_notes,
             open_words = open_words(entry.open_notes),
         );
+        }
+        html.push_str("</ul>\n");
     }
-    html.push_str("</ul>\n");
     html
 }
 
@@ -1265,7 +1286,18 @@ pub fn book_page(
                 head.status
             );
             if head.body.is_some() {
-                main.push_str(&markdown(&body_text(conn, head.body.as_deref())?));
+                // A layout is shown as written; an older outline's body is
+                // Markdown.
+                let body = body_text(conn, head.body.as_deref())?;
+                if crate::layout::Layout::read(&body).is_ok() {
+                    let _ = writeln!(
+                        main,
+                        "<details><summary>The outline's text</summary><pre><code>{}</code></pre></details>",
+                        escape(&body)
+                    );
+                } else {
+                    main.push_str(&markdown(&body));
+                }
             }
             head.title.clone()
         }
@@ -1275,10 +1307,10 @@ pub fn book_page(
         }
     };
     let _ = writeln!(main, "<h2>{}</h2>", crate::view::PART_I);
-    main.push_str(&entries_html(&book.system.narratives, base));
+    main.push_str(&entries_html(&book.system.narratives, base, 3));
     for section in &book.system.sections {
         let _ = writeln!(main, "<h3>{}</h3>", escape(&section.context));
-        main.push_str(&entries_html(&section.narratives, base));
+        main.push_str(&entries_html(&section.narratives, base, 4));
     }
     if book.system.narratives.is_empty() && book.system.sections.is_empty() {
         main.push_str("<p class=\"hint\">No narrative binds the whole system.</p>\n");
@@ -1286,10 +1318,10 @@ pub fn book_page(
     let _ = writeln!(main, "<h2>{}</h2>", crate::view::PART_II);
     for chapter in &book.repositories {
         let _ = writeln!(main, "<h3>{}</h3>", escape(&chapter.repository));
-        main.push_str(&entries_html(&chapter.narratives, base));
+        main.push_str(&entries_html(&chapter.narratives, base, 4));
         for section in &chapter.sections {
             let _ = writeln!(main, "<h4>{}</h4>", escape(&section.context));
-            main.push_str(&entries_html(&section.narratives, base));
+            main.push_str(&entries_html(&section.narratives, base, 5));
         }
     }
     if book.repositories.is_empty() {

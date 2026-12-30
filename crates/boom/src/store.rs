@@ -42,8 +42,8 @@ pub use boom_judge::context::accepted_globs;
 pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob, held_to,
     last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_scope,
-    notes_state, proposed_names, read_body_of, record_of, repositories, rows_read, versions_read,
-    view_state, Scope,
+    notes_state, proposed_names, read_body_of, read_layout, record_of, repositories, rows_read,
+    versions_read, view_state, Scope,
 };
 
 use crate::arrival::{Arrived, Lacks};
@@ -2141,6 +2141,7 @@ impl Store {
             state.next = seq + 1;
             let signer = judge::signed_by(&state, entry, append.signed, append.signature);
             let proof = to_sign.map_or(Proof::of(append.signature), Proof::ToBeSigned);
+            read_layout(&db, &mut state, entry, append.blobs);
             match judge::judge(&state, entry, append.signed, proof) {
                 Verdict::Counts => {
                     boom_judge::act::had_read(&state, entry).map_err(Failure::Refused)?;

@@ -13,7 +13,7 @@ view, so many views can hold it
 
 ### Requirement: An outline holds the narratives of a view
 
-`boom propose outline <name> "<title>" --view <view> --narrative <name>` SHALL propose a version of an outline. The statement SHALL be the title. `--view` SHALL be required, and Boom SHALL refuse each view but `book`. Boom SHALL refuse an outline with no `--narrative`. A body MAY be given with `--body`.
+`boom propose outline <name> "<title>" --view <view> --narrative <name>` SHALL propose a version of an outline. The statement SHALL be the title. `--view` SHALL be required, and Boom SHALL refuse each view but `book`. Boom SHALL refuse an outline with neither `--narrative` nor `--body`, whose text is its layout.
 
 #### Scenario: An outline proposed
 
@@ -32,8 +32,68 @@ view, so many views can hold it
 
 #### Scenario: No narrative
 
-- **WHEN** an agent proposes an outline with `--view book` and no `--narrative`
+- **WHEN** an agent proposes an outline with `--view book`, no `--narrative` and no `--body`
 - **THEN** boom exits 2 and says that an outline holds one narrative at least, and boom appends nothing
+
+### Requirement: An outline's body is its layout
+
+From rule set 15 the body of an outline SHALL be one TOML text with the keys `template`, `instructions`, `repositories`, `templates` and `pages`, each of which it may leave out. A template SHALL hold one heading at least, and each heading a `title`, a `description` and, where it has them, its `sections`. The body SHALL be kept as written, and an outline with no body SHALL give no heading.
+
+#### Scenario: The outline of the tools' chapters
+
+- **WHEN** seven repositories are registered, and an agent proposes an outline whose text names the template `tool` for each, defines it with seven headings and names no page
+- **THEN** boom exits 0, and `boom outline --repository boom` gives the template `tool` and its seven headings in order
+
+#### Scenario: An outline with no body
+
+- **WHEN** an agent proposes an outline with two `--narrative` and no `--body`
+- **THEN** `book` gives the two in the outline's order, each with no heading
+
+### Requirement: The text of an outline gives its pages
+
+`[pages]` SHALL list narratives by name under the title of a heading. `boom propose outline` SHALL add them to the version's `narratives` after those given with `--narrative`, in the order of the text, title by title, each resolved as `--narrative` resolves it. Boom SHALL refuse a narrative given in both. A narrative that `[pages]` does not name stands under no heading.
+
+#### Scenario: Pages after a page given by name
+
+- **WHEN** `[pages]` gives `"Physical design" = ["the-shops-machines"]`, then `Overview = ["what-the-shop-sells"]`, and the proposal gives `--narrative how-to-read-this-book`
+- **THEN** the outline's narratives are `how-to-read-this-book`, `the-shops-machines` and `what-the-shop-sells`, in that order
+
+#### Scenario: A page given two times
+
+- **WHEN** `[pages]` names `selling-a-thing`, and the proposal gives `--narrative selling-a-thing`
+- **THEN** boom exits 2 and says that the outline holds `selling-a-thing` two times, and boom appends nothing
+
+### Requirement: Boom refuses a fault in an outline's text
+
+Boom SHALL refuse, naming the line and what is at fault: a text that is no TOML, a key that it does not know, a template that nobody defined or that is named `boom`, a template with no heading, a heading with no title or no description, two headings of one title in a template, a title that no template has, and a narrative given two times or under two headings.
+
+#### Scenario: A template that nobody defined
+
+- **WHEN** the first line of the text is `template = "home"`, and it defines no template `home`
+- **THEN** boom exits 2 and says that line 1 of the outline's text names a template that nobody defined, `home`, and boom appends nothing
+
+### Requirement: Boom holds an outline's text to the store and the entry
+
+Boom SHALL refuse an outline whose text names a repository that is not registered at the proposal, or a page that the version's `narratives` lack. A later change of the repositories SHALL make no counted outline wrong. Where the judge is not given the body, it SHALL judge what the entry alone holds.
+
+#### Scenario: A repository that nobody registered
+
+- **WHEN** `[repositories]` names `shelf`, and no owner registered `shelf`
+- **THEN** boom exits 2 and says that the repository `shelf` is not registered, and boom appends nothing
+
+#### Scenario: A page that the narratives lack
+
+- **WHEN** another program commits an outline whose text names `what-the-shop-sells`, and whose `narratives` do not hold it
+- **THEN** the entry counts for nothing, and the reason names `what-the-shop-sells`
+
+### Requirement: The nearest template holds
+
+A repository's chapter, with its sections, SHALL take the template that the outline names for the repository, else the one that it names for the drive, else Boom's own, each whole. Part I SHALL take the drive's, else Boom's own. Boom's own template, `boom`, SHALL have the headings Overview, Conceptual design, Logical design and Physical design.
+
+#### Scenario: A repository with no template of its own
+
+- **WHEN** the outline names the template `house` for the drive and `command-line` for `till`
+- **THEN** `boom outline --repository till` gives `command-line`, and `boom outline --repository stock` gives `house`
 
 ### Requirement: An outline names each narrative at the version it meant
 
@@ -141,12 +201,22 @@ A narrative's level SHALL be what its accepted version binds, or its newest vers
 
 ### Requirement: The order of the design book
 
-Inside a level, the book SHALL give the narratives that the outline holds in the outline's order, then each other narrative of that level by name. The chapters of Part II, and the sections of a part or a chapter, SHALL come in the order of the outline's first narrative in each, then by name.
+Inside a level, the book SHALL give the narratives that the outline holds under no heading, then each heading of the level's template that has one, in the template's order, with its narratives, then those whose heading the template lacks, marked, then those that the outline does not hold, by name. The outline's order SHALL hold in each. The chapters of Part II, and the sections of a part or a chapter, SHALL come in the order of the outline's first narrative in each, then by name.
 
 #### Scenario: The outline's order
 
 - **WHEN** `boom-end-to-end` and `change-records` bind `boom`, and the outline holds `change-records`, then `boom-end-to-end`
 - **THEN** the chapter `boom` gives `change-records` first, then `boom-end-to-end`
+
+#### Scenario: The headings of a chapter
+
+- **WHEN** the template of `till` has the headings Commands, Overview and Terminal, and the outline holds `what-the-till-is` under Overview, `selling-a-thing` under Commands and `zero-things-to-know` under none
+- **THEN** the chapter `till` gives `zero-things-to-know`, then Commands with `selling-a-thing`, then Overview with `what-the-till-is`, and does not show Terminal
+
+#### Scenario: A heading that the level lacks
+
+- **WHEN** the outline holds `counting-the-stock`, which binds `stock`, under Commands, and the template of `stock` has no heading Commands
+- **THEN** the chapter `stock` gives `counting-the-stock` after its headings, marked as listed under Commands
 
 #### Scenario: The order of the chapters
 
@@ -185,3 +255,26 @@ The book SHALL give a narrative that the outline does not hold at the end of its
 
 - **WHEN** `boom show boomdrive-design-book` runs on the store of "Three levels"
 - **THEN** boom gives `Part I. The system` with `the-drives-log`, and `Part II. The repositories` with `boom` and `sluice`, each narrative as `<name>@<version>` with its status
+
+### Requirement: boom outline gives what a writer reads first
+
+`boom outline [--repository <name>]` SHALL print the headings of the template of that repository, or of the whole system, each with its description, the accepted narratives that bind that level under it, and each section, marked where none of them has a Markdown heading of the same words. It SHALL give the instructions of Boom, the outline, the template and the repository, in that order. It SHALL write nothing.
+
+#### Scenario: A repository's outline
+
+- **WHEN** `selling-a-thing` binds `till`, is accepted, stands under Commands and has the Markdown heading `Every command`, and the sections of Commands are `Every command` and `When it says no`
+- **THEN** `boom outline --repository till` gives `selling-a-thing` under Commands, `Every command` as covered and `When it says no` as not covered, and says of each other heading that it has no accepted page
+
+#### Scenario: A store with no outline
+
+- **WHEN** the store holds no outline, and `boom outline` runs
+- **THEN** boom exits 0 and gives Boom's own template with its four headings, and Boom's own instructions alone
+
+### Requirement: The JSON of boom outline
+
+With `--json`, `boom outline` SHALL give `format`, `boom-outline/1`; `outline`, `<name>@<version>` or null; `level`, `{"repository": "<name>"}` or `{"system": true}`; `template`; `instructions`, a list of texts; and `headings`, each with `title`, `description`, `sections`, each with `title` and `covered`, and `pages`, each `<name>@<version>`. It SHALL give `stopped` as each read does.
+
+#### Scenario: A heading with no page
+
+- **WHEN** no accepted narrative of the level stands under a heading, and `boom outline --json` runs
+- **THEN** the heading gives `pages` as an empty list

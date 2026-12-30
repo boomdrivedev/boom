@@ -668,6 +668,69 @@ fn the_book_page_and_the_page_of_a_search() {
     }
 }
 
+/// Each heading of a level that has a page is a heading of the book's page,
+/// what stands last in its level is marked, and the outline's text is shown
+/// as written.
+#[test]
+fn the_headings_of_the_book_on_the_page() {
+    let place = Place::new();
+    one_narrative(&place, &[]);
+    place.narrative(LOG, "The drive's log", "One log.\n", &["--system"]);
+    let boom = &["--repository", "boom"];
+    place.narrative(RECORDS, "Boom's change record", "A record.\n", boom);
+    let text = format!(
+        r#"[[templates.house.headings]]
+title = "What it <is>"
+description = "What a reader learns first"
+
+[pages]
+"What it <is>" = ["{LOG}"]
+"Physical design" = ["{RECORDS}"]
+"Logical design" = ["{NAME}"]
+"#
+    );
+    let body = place.file("outline.toml", &text);
+    place.json(&[
+        "propose",
+        "outline",
+        BOOK,
+        "The design book of Boomdrive",
+        "--view",
+        "book",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]);
+    let html = book_html(&place, None);
+    // Boom's own template has no heading of the first title.
+    assert!(
+        item(&html, LOG).contains("no heading What it &lt;is&gt; here"),
+        "{html}"
+    );
+    let at = |text: &str| {
+        html.find(text)
+            .unwrap_or_else(|| panic!("no {text}: {html}"))
+    };
+    let logical = at("<h4 class=\"heading\">Logical design</h4>");
+    let physical = at("<h4 class=\"heading\">Physical design</h4>");
+    assert!(logical < at(&format!("<li data-narrative=\"{NAME}\">")));
+    assert!(at(&format!("<li data-narrative=\"{NAME}\">")) < physical);
+    assert!(physical < at(&format!("<li data-narrative=\"{RECORDS}\">")));
+    // A heading with no page is not shown.
+    assert!(!html.contains(">Overview</h4>"), "{html}");
+    assert!(
+        html.contains("title = &quot;What it &lt;is&gt;&quot;")
+            || html.contains("title = \"What it &lt;is&gt;\""),
+        "{html}"
+    );
+    // The list of the book beside the page gives the same headings.
+    assert!(
+        html.contains("<p class=\"heading\">Logical design</p>"),
+        "{html}"
+    );
+}
+
 // The server, in the test's process: each request goes to the server's
 // answer, as `boom page` gives it each request it reads from its port.
 

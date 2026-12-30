@@ -46,6 +46,7 @@ mod intents;
 mod judge_levels;
 mod judge_notes;
 mod keys;
+mod layouts;
 mod ledger;
 mod lineage;
 mod links;

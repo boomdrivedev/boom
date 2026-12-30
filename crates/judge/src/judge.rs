@@ -24,6 +24,7 @@ use ssh_key::PublicKey;
 
 use crate::claim::{self, Binding, Kind, Proposal};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round, Selected};
+use crate::layout::Layout;
 use crate::relationship::Relationship;
 use crate::{repository, sign};
 
@@ -31,7 +32,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 14;
+pub const RULES: u32 = 15;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -124,6 +125,14 @@ pub const RELATIONSHIPS: u32 = 12;
 /// are a new rule set
 /// (an-entry-is-judged-by-the-rules-it-was-written-under).
 pub const CONTEXT_TERMS: u32 = 13;
+
+/// The rule set from which the body of an outline is its layout, one TOML
+/// text that [`Layout`] reads, and from which an outline with a body may
+/// hold no narrative
+/// (a-views-outline-is-a-claim-and-its-levels-come-from-the-view). Before
+/// it, an outline's body was any text, so its rules are a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under).
+pub const LAYOUTS: u32 = 15;
 
 /// The rule set from which a proposal names the correlation id of the run
 /// of work that made it
@@ -557,6 +566,11 @@ pub struct State {
     /// claim, by the fingerprint of the body: what the store read from
     /// its blobs, for the judge to check a note against.
     pub paragraphs: BTreeMap<String, Vec<crate::narrative::Held>>,
+    /// The layout that the body of an outline's version says, or why it
+    /// says none, by the fingerprint of the body: of each body that the
+    /// judge or a view is given. A replay with no bodies has none, and the
+    /// judge then checks what the entry alone holds.
+    pub layouts: BTreeMap<String, Result<Layout, String>>,
     /// The counted entries, by their act hash: the first counted entry
     /// of each act hash.
     pub acts: BTreeMap<String, Acted>,
@@ -581,6 +595,35 @@ pub struct State {
 }
 
 impl State {
+    /// Reads the layout of `entry`, the proposal of an outline, from
+    /// `bodies`, the bytes given with it, where one of them is its body.
+    pub fn read_layout(&mut self, entry: &Entry, bodies: &[&[u8]]) {
+        let Some(body) = body_of_outline(entry) else {
+            return;
+        };
+        if let Some(bytes) = bodies.iter().find(|bytes| crate::sha256_hex(bytes) == body) {
+            self.keep_layout(body, bytes);
+        }
+    }
+
+    /// Keeps the layout that `bytes`, the body `fingerprint` of an outline,
+    /// say.
+    pub fn keep_layout(&mut self, fingerprint: &str, bytes: &[u8]) {
+        let layout = std::str::from_utf8(bytes)
+            .map_err(|_| "the outline's text is not UTF-8".to_owned())
+            .and_then(Layout::read);
+        self.layouts.insert(fingerprint.to_owned(), layout);
+    }
+
+    /// The layout of `version`, of an outline. None where it has no body, or
+    /// a body of an earlier rule set that says no layout.
+    pub fn layout(&self, version: &Version) -> Option<&Layout> {
+        self.layouts
+            .get(version.proposal.body.as_ref()?)?
+            .as_ref()
+            .ok()
+    }
+
     /// The notes on the versions of the claim `name`, in the order
     /// written.
     pub fn notes_of(&self, name: &str) -> Vec<&Note> {
@@ -1020,6 +1063,7 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
     check_context_terms_rule_set(entry)?;
     check_correlation_of(entry)?;
     check_form(&entry.act)?;
+    check_outline_holds(entry)?;
     if let Act::Other { act, .. } = &entry.act {
         // Only a person's accept, reject, registration and setting carry
         // a signature; another tool's entry is judged by its form, its
@@ -1113,6 +1157,38 @@ fn check_context_terms_rule_set(entry: &Entry) -> Result<(), String> {
         }
         _ => Ok(()),
     }
+}
+
+/// The body of the version that `entry` proposes, where it is an outline's.
+pub(crate) fn body_of_outline(entry: &Entry) -> Option<&str> {
+    match &entry.act {
+        Act::Proposed { claim, .. } if claim.kind == Kind::Outline => claim.body.as_deref(),
+        _ => None,
+    }
+}
+
+/// An outline holds one narrative at least, or, from rule set [`LAYOUTS`],
+/// a body, which says its templates.
+fn check_outline_holds(entry: &Entry) -> Result<(), String> {
+    let Act::Proposed { claim, .. } = &entry.act else {
+        return Ok(());
+    };
+    if claim.kind != Kind::Outline || !claim.narratives.is_empty() {
+        return Ok(());
+    }
+    if entry.rules < LAYOUTS {
+        return Err(format!(
+            "an outline holds one narrative at least, with --narrative: {} holds none",
+            claim.name
+        ));
+    }
+    if claim.body.is_none() {
+        return Err(format!(
+            "an outline holds one narrative at least, with --narrative, or a text that says its layout, with --body: {} has neither",
+            claim.name
+        ));
+    }
+    Ok(())
 }
 
 /// A correlation id comes with rule set [`CORRELATIONS`], and has its form.
@@ -2544,7 +2620,7 @@ fn check_proposal(
         ));
     }
     if proposal.kind == Kind::Outline {
-        check_outline(state, proposal, attach)?;
+        check_outline(state, proposal, attach, rules)?;
     }
     if let Some(relationship) = &proposal.relationship {
         check_relationship(state, name, relationship, attach, rules)?;
@@ -2759,11 +2835,13 @@ fn check_level(proposal: &Proposal, attach: Option<&Attach>) -> Result<(), Strin
 /// An outline: it binds the whole system, each narrative it holds is a
 /// narrative of the store, and a first version of a book's outline waits
 /// until no other outline of the view `book` has a version that is not
-/// rejected, so a store has one book.
+/// rejected, so a store has one book. From rule set [`LAYOUTS`] its body is
+/// its layout, which the judge checks where it is given the body.
 fn check_outline(
     state: &State,
     proposal: &Proposal,
     attach: Option<&Attach>,
+    rules: u32,
 ) -> Result<(), String> {
     if let Some(attach) = attach {
         return Err(format!(
@@ -2798,6 +2876,18 @@ fn check_outline(
                 other.name
             ));
         }
+    }
+    let layout = proposal
+        .body
+        .as_ref()
+        .and_then(|body| state.layouts.get(body));
+    if let (Some(layout), true) = (layout, rules >= LAYOUTS) {
+        layout
+            .as_ref()
+            .map_err(Clone::clone)?
+            .check(&proposal.narratives, |name| {
+                state.repositories.contains_key(name)
+            })?;
     }
     Ok(())
 }

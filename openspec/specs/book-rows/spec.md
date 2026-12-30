@@ -212,16 +212,25 @@ An event SHALL write the row of a narrative in `book` only where what the book s
 
 ### Requirement: The table book holds one row for each narrative by its name
 
-The table `book` SHALL hold a row for the outline that the design book shows and one for each narrative of the book, by its name, with its part, chapter and section, the place that the outline gives it, or null, its shown version, that version's title and status, and its open notes.
+The table `book` SHALL hold a row for the outline that the design book shows and one for each narrative of the book, by its name, with its part, chapter and section, the place that the outline gives it and the heading that it lists it under, each or null, its shown version, that version's title and status, and its open notes.
 
 #### Scenario: The rows of an outline's narratives
 
 - **WHEN** boom's test folds four narratives and an outline that holds three of them
 - **THEN** the row of each of the three gives its place in the outline, and the row of the fourth gives null
 
+### Requirement: The headings of the book are rows
+
+The table `book_headings` SHALL hold each heading of the template of Part I, with an empty `repository`, and of each repository that the shown outline names a template for, with its `position`, `title`, `description` and `sections`. An event SHALL write them only where they change. Where the shown outline has no layout, the table SHALL hold no row.
+
+#### Scenario: The headings of two templates
+
+- **WHEN** a store holds an outline that names a template of two headings for the drive and one of three for `till`, and then its next version with no body
+- **THEN** the table holds the five headings after the first version, and none after the second
+
 ### Requirement: A context and the outline write rows of narratives that they do not name
 
-An event that changes the repositories of a context's shown version SHALL move the rows of the context's section, in one statement. An event that changes the outline that the book shows SHALL write the place of each narrative that it puts elsewhere, and SHALL add or delete the row of a narrative that it takes in or leaves out where each version of that narrative is closed.
+An event that changes the repositories of a context's shown version SHALL move the rows of the context's section, in one statement. An event that changes the outline that the book shows SHALL write the place and the heading of each narrative that it puts elsewhere, and SHALL add or delete the row of a narrative that it takes in or leaves out where each version of that narrative is closed.
 
 #### Scenario: The next version of an outline
 
@@ -230,7 +239,7 @@ An event that changes the repositories of a context's shown version SHALL move t
 
 ### Requirement: The rows of the book give its order by SQL
 
-A reader of the table `book` SHALL get the rows in the book's order by an `ORDER BY` alone, which the judge gives as `view::BOOK_ORDER` and reads the table with: the outline's row, Part I, then Part II with its chapters, and in each the narratives of no section, then the sections. Chapters, sections and narratives SHALL come by the first place that the outline gives them, then by name, those with none last.
+A reader of the table `book` SHALL get the rows in the book's order by an `ORDER BY` alone, which the judge gives as `view::BOOK_ORDER` and reads the table with: the outline's row, Part I, then Part II with its chapters, and in each the narratives of no section, then the sections. Chapters and sections SHALL come by the first place that the outline gives them, then by name, and the narratives of each by their headings, as `book_headings` places them.
 
 #### Scenario: The book read back from its rows
 

@@ -53,7 +53,7 @@ Together, Boom's examples SHALL hold each event that boom reads, an entry of eac
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 14, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 15, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -418,6 +418,15 @@ Boom SHALL give, beside its examples, a command that writes a made-up log of a g
 
 - **WHEN** boom's test makes a log of 200 entries twice
 - **THEN** both are the same, byte for byte
+
+### Requirement: The examples hold an outline with a layout
+
+Boom's examples SHALL hold an example, `layouts`, with an accepted outline whose text names a template for the drive and one for a repository, a page under a heading, one under none, one whose heading its level lacks and one that the outline does not hold, an outline of rule set 13 whose body is any text, and an outline whose text names an unregistered repository, which counts for nothing.
+
+#### Scenario: The rows of the example
+
+- **WHEN** boom's tests read the example `layouts`
+- **THEN** its tables hold rows of `book_headings`, and its `book` gives narratives with `heading` and one with `lacks`
 
 ### Requirement: The examples hold versions with a correlation id
 

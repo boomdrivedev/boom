@@ -195,6 +195,11 @@ The page SHALL give each raw HTML of a body as text. Each response but an image'
 
 The page of the design book SHALL give the outline's title, body, `<name>@<version>` and status. It SHALL give each part, chapter and section of the book as a heading, in the book's order. Under each heading, it SHALL give each narrative with its title, `<name>@<version>`, status and count of open notes, as a link to its page. It SHALL mark each narrative that the outline does not hold. With no outline of the view `book`, it SHALL say how to propose one.
 
+#### Scenario: The headings of a chapter on the page
+
+- **WHEN** the outline holds `boom-end-to-end` under Logical design and `change-records` under Physical design, both of which bind `boom`, and the page with no name is asked for
+- **THEN** the chapter `boom` gives each of the two headings with its narrative, gives no heading Overview, and the page gives the outline's text as written
+
 #### Scenario: The book on the page
 
 - **WHEN** the outline holds `the-drives-log`, which binds the whole system, and `boom-end-to-end`, which binds `boom` and has two open notes, and the page with no name is asked for

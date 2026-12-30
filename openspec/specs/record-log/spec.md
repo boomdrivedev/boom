@@ -339,3 +339,17 @@ Boom SHALL count a `proposed` entry that names a `correlation` only from rule se
 
 - **WHEN** a log holds counted entries of rule sets 1 to 13, and this boom builds its tables again
 - **THEN** each entry counts or not as it did, and each version is as it was
+
+### Requirement: Rule set 15 brings the layout of an outline
+
+Boom SHALL hold the body of an outline to the form of a layout only from rule set 15, and SHALL let an outline with a body hold no narrative only from it. Boom SHALL judge an outline of an earlier rule set by the rules that it was written under, whatever its body.
+
+#### Scenario: An outline of rule set 13
+
+- **WHEN** a log holds an outline of rule set 13 whose body is no TOML, and this boom builds its tables again
+- **THEN** the outline counts as it did, and its book gives its narratives in its order, with no heading
+
+#### Scenario: An outline of rule set 14 with no narrative
+
+- **WHEN** another program commits an outline of rule set 14 with a body and no narrative
+- **THEN** the entry counts for nothing, and `boom log --json` says that an outline holds one narrative at least

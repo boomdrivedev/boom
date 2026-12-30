@@ -168,7 +168,7 @@ A write SHALL judge its entries against those rows.
 
 ### Requirement: The design book, search and what waits are tables
 
-The store SHALL keep three tables of its own: `book`, each narrative of the design book by its name, with its part, its chapter and the place that the outline gives it, which give the book's order; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
+The store SHALL keep three tables of its own: `book`, each narrative of the design book by its name, with its part, its chapter, its place and its heading, which give the book's order; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
 
 #### Scenario: The book read from its table
 

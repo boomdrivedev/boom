@@ -362,6 +362,15 @@ The judge SHALL give a book as JSON: `outline`, its `name`, `version`, `status`,
 - **WHEN** ada writes two notes on a narrative of the book and no version answers them, and boom's test reads the judge's design book as JSON
 - **THEN** the narrative gives `open_notes` 2
 
+### Requirement: A narrative's heading in the book as JSON
+
+Where the outline lists a narrative of the book under a heading, the narrative SHALL give `heading`, the title that it stands under, or `lacks`, the title that its level's template does not have. A narrative listed under none SHALL give neither.
+
+#### Scenario: A heading that one of two levels has
+
+- **WHEN** the outline lists `selling-a-thing` of `till` and `counting-the-stock` of `stock` under Commands, and only the template of `till` has that heading
+- **THEN** `selling-a-thing` gives `heading` `Commands`, and `counting-the-stock` gives `lacks` `Commands`
+
 ### Requirement: The WebAssembly module gives the design book
 
 The WebAssembly module SHALL export the design book, read through the host's function: the book of the outline that its caller names, or of the view `book` where the name is empty, as JSON text in the form of an example's `book`, and `null` where the judge gives no book.
@@ -958,7 +967,7 @@ The reads that the materializer makes for an event, the rows that they give, the
 
 ### Requirement: An event reads persons, repositories and bodies only where its act needs them
 
-The materializer SHALL read the persons and their keys only for a person's act, the repositories only for a repository that an owner sets, the outlines only for a version of an outline, and the versions that came in from a file only for an import. It SHALL read a body's paragraphs only for a note on one, and only those of the version noted.
+The materializer SHALL read the persons and their keys only for a person's act, the repositories only for a repository that an owner sets or an outline with a body, the outlines only for a version of an outline, and the versions that came in from a file only for an import. It SHALL read a body's paragraphs only for a note on one, and only those of the version noted.
 
 #### Scenario: An agent's proposal
 

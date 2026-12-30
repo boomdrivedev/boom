@@ -2013,6 +2013,7 @@ pub fn book_rows(state: &boom::judge::State) -> Vec<serde_json::Value> {
                 row.chapter,
                 row.section,
                 row.place,
+                row.heading,
                 row.version,
                 row.title,
                 row.status,

@@ -1243,6 +1243,11 @@ pub fn scenarios() -> Vec<Scenario> {
         run: correlation_ids,
     },
     Scenario {
+        name: "layouts",
+        description: "An outline whose text is its layout: a template for the drive and one for a repository, with pages of the whole system, of that repository and of another under their headings, a page under no heading, one whose heading its level lacks and one that the outline does not hold; an outline of rule set 13 whose body is any text, which a person rejected; and an outline of another program whose text names a repository that nobody registered, which counts for nothing.",
+        run: layouts,
+    },
+    Scenario {
         name: "stopped-by-rule-set",
         description: "A log whose tables stop before an entry of a rule set that boom does not know: a person registered and an agent's invariant, then an agent's invariant of rule set 99, and another invariant after it. Each table and each other part is that of the events before the entry of rule set 99.",
         run: stopped_by_rule_set,
@@ -2922,6 +2927,126 @@ fn correlation_ids(place: &Place) -> &'static str {
         2,
         "Say what a refund is.",
     );
+    "ada"
+}
+
+/// The example `layouts`: an outline whose text is its layout.
+fn layouts(place: &Place) -> &'static str {
+    let ada = place.made();
+    for name in ["till", "stock"] {
+        place.repo_added(&ada, name, &format!("https://example.com/{name}.git"));
+    }
+    for (name, title, binds) in [
+        (
+            "what-the-shop-sells",
+            "What the shop sells",
+            &["--system"][..],
+        ),
+        (
+            "how-to-read-this-book",
+            "How to read this book",
+            &["--system"],
+        ),
+        (
+            "what-the-till-is",
+            "What the till is",
+            &["--repository", "till"],
+        ),
+        (
+            "selling-a-thing",
+            "Selling a thing",
+            &["--repository", "till"],
+        ),
+        ("a-late-page", "A late page", &["--repository", "till"]),
+        (
+            "counting-the-stock",
+            "Counting the stock",
+            &["--repository", "stock"],
+        ),
+    ] {
+        let text = "## Every command\n\nWhat it prints.\n";
+        version(&place.narrative(name, title, text, binds));
+    }
+    let held = place.show("how-to-read-this-book")["newest"]["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let held = format!("how-to-read-this-book@{held}");
+    // Another program's, whose text names a repository that nobody
+    // registered.
+    let unknown = "[repositories]\nshelf = { template = \"boom\" }\n";
+    let wrong = super::layouts::by_hand(boom::judge::RULES, &[&held], unknown);
+    super::layouts::committed(place, &wrong, unknown);
+    // An outline of rule set 13, whose body is any text.
+    let words = "The book, in words.\n";
+    let early = super::layouts::by_hand(13, &[&held], words);
+    super::layouts::committed(place, &early, words);
+    let first = place.show("the-design-book")["newest"]["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let of_the_first = format!("the-design-book@{first}");
+    ran(
+        place,
+        &[
+            "reject",
+            &of_the_first,
+            "--reason",
+            "The book has no headings.",
+            "--key",
+            &ada,
+        ],
+    );
+    let text = body(
+        place,
+        "outline.toml",
+        r#"template = "house"
+instructions = "Name each price."
+
+[repositories]
+till = { template = "command-line", instructions = "Show the till." }
+
+[[templates.house.headings]]
+title = "Overview"
+description = "What it is, and who uses it"
+
+[templates.command-line]
+instructions = "Show each command with what it prints."
+
+[[templates.command-line.headings]]
+title = "Commands"
+description = "What a person types"
+sections = ["Every command", "When it says no"]
+
+[[templates.command-line.headings]]
+title = "Overview"
+description = "What the tool is"
+
+[pages]
+Overview = ["what-the-shop-sells", "what-the-till-is"]
+Commands = ["selling-a-thing", "counting-the-stock"]
+"#,
+    );
+    let outline = version(&ran(
+        place,
+        &[
+            "propose",
+            "outline",
+            "the-design-book",
+            "The design book",
+            "--view",
+            "book",
+            "--narrative",
+            "how-to-read-this-book",
+            "--body",
+            &text,
+            "--amends",
+            &first,
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.accepted("the-design-book", &outline, &ada);
     "ada"
 }
 
@@ -4699,7 +4824,7 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 }
 
 /// Together, the examples hold each of the twenty-three events that boom
-/// reads, an entry of each rule set from 0 to 14, an intent in each of its six states, with
+/// reads, an entry of each rule set from 0 to 15, an intent in each of its six states, with
 /// a reopen that counts, each of the six acts on an intent as the judge
 /// writes it, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -4730,7 +4855,7 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 #[test]
 fn what_the_examples_hold() {
     assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
-    assert_eq!(boom::judge::RULES, 14);
+    assert_eq!(boom::judge::RULES, 15);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(

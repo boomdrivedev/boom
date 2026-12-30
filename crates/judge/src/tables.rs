@@ -443,6 +443,8 @@ pub fn materialize_entry(
         );
     }
     let mut state = load_judged(db, &entry, &read.signed)?;
+    let carried: Vec<&[u8]> = read.blobs.iter().map(|blob| &blob.bytes[..]).collect();
+    read_layout(db, &mut state, &entry, &carried);
     let signer = judge::signed_by(&state, &entry, &read.signed, signature);
     let before = before(&state);
     let mut judgment = judge::step(&mut state, seq, &read.signed, signature);
@@ -1038,6 +1040,41 @@ pub fn read_body_of(
             .insert(fingerprint.clone(), crate::narrative::held_of(&paragraphs));
     }
     Some(Written { body, paragraphs })
+}
+
+/// Where `entry` proposes an outline with a body, reads the body's layout
+/// into `state`, for the judge to check: from `carried`, the bodies given
+/// with the entry, or else from the store.
+pub fn read_layout(db: &dyn Db, state: &mut State, entry: &Entry, carried: &[&[u8]]) {
+    state.read_layout(entry, carried);
+    if let Some(body) = judge::body_of_outline(entry) {
+        load_layout(db, state, body);
+    }
+}
+
+/// Reads the layout of the body `fingerprint` into `state`, where the store
+/// holds the body.
+fn load_layout(db: &dyn Db, state: &mut State, fingerprint: &str) {
+    if state.layouts.contains_key(fingerprint) {
+        return;
+    }
+    if let Ok(bytes) = blob(db, fingerprint) {
+        state.keep_layout(fingerprint, &bytes);
+    }
+}
+
+/// Reads into `state` the layout of the shown version of each outline that
+/// it holds.
+pub(crate) fn load_layouts(db: &dyn Db, state: &mut State) {
+    let bodies: Vec<String> = state
+        .claims
+        .values()
+        .filter(|claim| claim.kind == Kind::Outline)
+        .filter_map(|claim| crate::view::shown(claim)?.proposal.body.clone())
+        .collect();
+    for body in bodies {
+        load_layout(db, state, &body);
+    }
 }
 
 /// Reads the paragraphs of the body `fingerprint` into `state`, where the
@@ -1674,6 +1711,7 @@ pub fn load_state(db: &dyn Db) -> Result<State, Failure> {
         load_change(db, &mut state, &repository, &name)?;
     }
     read_all_paragraphs(db, &mut state);
+    load_layouts(db, &mut state);
     Ok(state)
 }
 
@@ -1697,14 +1735,15 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
 /// What the materializer reads to judge `entry`, whose signed part as
 /// stored is `signed`: the part of the state that it names, and no more.
 /// The judge reads the persons and their keys for an act of a person alone,
-/// and the repositories for a repository that an owner sets; the number
-/// that the entry takes is its event's.
+/// and the repositories for a repository that an owner sets and for an
+/// outline with a body, whose text names repositories; the number that the
+/// entry takes is its event's.
 fn load_judged(db: &dyn Db, entry: &Entry, signed: &str) -> Result<State, Failure> {
     let mut state = State::default();
     if let Actor::Person(_) = &entry.actor {
         load_persons(db, &mut state)?;
     }
-    if let Act::Repository { .. } = &entry.act {
+    if matches!(entry.act, Act::Repository { .. }) || judge::body_of_outline(entry).is_some() {
         load_repositories(db, &mut state)?;
     }
     load_scope(db, &mut state, &Scope::of([(entry, signed)]))?;
@@ -2041,7 +2080,8 @@ pub fn notes_scope(db: &dyn Db) -> Result<Scope, Failure> {
 }
 
 /// What the views of a store read: each narrative, each context and each
-/// outline with their versions, and every note; no other claim.
+/// outline with their versions, the layout of each outline's shown version,
+/// and every note; no other claim.
 pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
     load_claims(
@@ -2050,6 +2090,7 @@ pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
         "WHERE kind IN ('narrative', 'context', 'outline')",
         &[],
     )?;
+    load_layouts(db, &mut state);
     load_notes(db, &mut state, "", &[])?;
     Ok(state)
 }
