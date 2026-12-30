@@ -408,7 +408,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"a-store-keeps-one-log\",\"kind\":\"invariant\",\"version\":\"907bde00f366\",\"base\":null,\"statement\":\"A store keeps one log.\",\"body\":null}"
+        "proposal": "{\"name\":\"a-store-keeps-one-log\",\"kind\":\"invariant\",\"version\":\"907bde00f366\",\"base\":null,\"statement\":\"A store keeps one log.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "a-till-prints-each-receipt",
@@ -427,7 +428,8 @@
         "repositories": "[\"till\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"a-till-prints-each-receipt\",\"kind\":\"invariant\",\"version\":\"817a3800eecd\",\"base\":null,\"statement\":\"A till prints a receipt for each sale.\",\"body\":null}"
+        "proposal": "{\"name\":\"a-till-prints-each-receipt\",\"kind\":\"invariant\",\"version\":\"817a3800eecd\",\"base\":null,\"statement\":\"A till prints a receipt for each sale.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "basket",
@@ -446,7 +448,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"basket\",\"kind\":\"term\",\"version\":\"3700409dd812\",\"base\":null,\"statement\":\"The goods that a customer picks before paying.\",\"body\":null}"
+        "proposal": "{\"name\":\"basket\",\"kind\":\"term\",\"version\":\"3700409dd812\",\"base\":null,\"statement\":\"The goods that a customer picks before paying.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "billing",
@@ -465,7 +468,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"6814419a3b8b\",\"base\":null,\"statement\":\"Billing issues the invoices.\",\"body\":null,\"paths\":[\"shop:src/billing/**\"]}"
+        "proposal": "{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"6814419a3b8b\",\"base\":null,\"statement\":\"Billing issues the invoices.\",\"body\":null,\"paths\":[\"shop:src/billing/**\"]}",
+        "correlation": null
       },
       {
         "name": "each-sale-has-one-price",
@@ -484,7 +488,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"each-sale-has-one-price\",\"kind\":\"assumption\",\"version\":\"790218f1aeb1\",\"base\":null,\"statement\":\"Each sale has one price.\",\"body\":null}"
+        "proposal": "{\"name\":\"each-sale-has-one-price\",\"kind\":\"assumption\",\"version\":\"790218f1aeb1\",\"base\":null,\"statement\":\"Each sale has one price.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "entries-balance",
@@ -503,7 +508,8 @@
         "repositories": "[]",
         "contexts": "[\"ledger@37d1fd0d971a\"]",
         "imported": null,
-        "proposal": "{\"name\":\"entries-balance\",\"kind\":\"invariant\",\"version\":\"a754ea5798cf\",\"base\":null,\"statement\":\"The entries of a sale balance.\",\"body\":null}"
+        "proposal": "{\"name\":\"entries-balance\",\"kind\":\"invariant\",\"version\":\"a754ea5798cf\",\"base\":null,\"statement\":\"The entries of a sale balance.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "invoices-never-change",
@@ -522,7 +528,8 @@
         "repositories": "[]",
         "contexts": "[\"billing@6814419a3b8b\"]",
         "imported": null,
-        "proposal": "{\"name\":\"invoices-never-change\",\"kind\":\"invariant\",\"version\":\"e69744c50ec1\",\"base\":null,\"statement\":\"An invoice never changes once issued.\",\"body\":null}"
+        "proposal": "{\"name\":\"invoices-never-change\",\"kind\":\"invariant\",\"version\":\"e69744c50ec1\",\"base\":null,\"statement\":\"An invoice never changes once issued.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "ledger",
@@ -541,7 +548,8 @@
         "repositories": "[\"shop\",\"till\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"ledger\",\"kind\":\"context\",\"version\":\"37d1fd0d971a\",\"base\":null,\"statement\":\"The ledger keeps the entries of each sale.\",\"body\":null,\"paths\":[\"shop:src/ledger/**\",\"till:src/ledger/**\"]}"
+        "proposal": "{\"name\":\"ledger\",\"kind\":\"context\",\"version\":\"37d1fd0d971a\",\"base\":null,\"statement\":\"The ledger keeps the entries of each sale.\",\"body\":null,\"paths\":[\"shop:src/ledger/**\",\"till:src/ledger/**\"]}",
+        "correlation": null
       },
       {
         "name": "prices-are-shown-with-tax",
@@ -560,7 +568,8 @@
         "repositories": "[\"shop\",\"till\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"prices-are-shown-with-tax\",\"kind\":\"decision\",\"version\":\"9e9599ce125d\",\"base\":null,\"statement\":\"Prices are shown with their tax.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}"
+        "proposal": "{\"name\":\"prices-are-shown-with-tax\",\"kind\":\"decision\",\"version\":\"9e9599ce125d\",\"base\":null,\"statement\":\"Prices are shown with their tax.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}",
+        "correlation": null
       },
       {
         "name": "the-shop-end-to-end",
@@ -579,7 +588,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"the-shop-end-to-end\",\"kind\":\"narrative\",\"version\":\"927b61996e00\",\"base\":null,\"statement\":\"The shop, end to end\",\"body\":\"d8c65003770dddfd591eb83ef90ed64a6006ccaa95c7dd81428d95fe1cf8f9b2\",\"includes\":[\"a-store-keeps-one-log@907bde00f366\"]}"
+        "proposal": "{\"name\":\"the-shop-end-to-end\",\"kind\":\"narrative\",\"version\":\"927b61996e00\",\"base\":null,\"statement\":\"The shop, end to end\",\"body\":\"d8c65003770dddfd591eb83ef90ed64a6006ccaa95c7dd81428d95fe1cf8f9b2\",\"includes\":[\"a-store-keeps-one-log@907bde00f366\"]}",
+        "correlation": null
       }
     ],
     "repositories": [
@@ -1298,7 +1308,7 @@
         "paragraph": 0,
         "entry": 22,
         "open": 1,
-        "shown": "{\"note\":\"909c87a1de0f\",\"claim\":\"prices-are-shown-with-tax\",\"version\":\"9e9599ce125d\",\"paragraph\":0,\"fingerprint\":\"22395517260a\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say which tax.\",\"at\":1763424000,\"entry\":22,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+        "shown": "{\"note\":\"909c87a1de0f\",\"claim\":\"prices-are-shown-with-tax\",\"version\":\"9e9599ce125d\",\"paragraph\":0,\"fingerprint\":\"22395517260a\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say which tax.\",\"at\":1763424000,\"entry\":22,\"elaboration\":null,\"correlation\":null,\"status\":\"open\",\"answer\":null}"
       }
     ],
     "page_relationships": [],
@@ -1415,7 +1425,8 @@
         "counts": "1 invariant",
         "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
         "repositories": "[\"till\"]",
-        "refused": null
+        "refused": null,
+        "correlation": null
       }
     ],
     "waiting_batch_versions": [
@@ -1445,7 +1456,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 7,
@@ -1458,7 +1470,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 9,
@@ -1471,7 +1484,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 11,
@@ -1484,7 +1498,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 13,
@@ -1497,7 +1512,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 15,
@@ -1510,7 +1526,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 17,
@@ -1523,7 +1540,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 19,
@@ -1536,7 +1554,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 21,
@@ -1549,7 +1568,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [
@@ -1739,6 +1759,7 @@
       "claim": "a-till-prints-each-receipt",
       "version": "817a3800eecd",
       "kind": "invariant",
+      "correlation": null,
       "title": "A till prints a receipt for each sale.",
       "counts": "1 invariant",
       "proposer": {
@@ -1767,6 +1788,7 @@
       "claim": "a-store-keeps-one-log",
       "version": "907bde00f366",
       "kind": "invariant",
+      "correlation": null,
       "title": "A store keeps one log.",
       "act": "accepted",
       "number": 5,
@@ -1779,6 +1801,7 @@
       "claim": "each-sale-has-one-price",
       "version": "790218f1aeb1",
       "kind": "assumption",
+      "correlation": null,
       "title": "Each sale has one price.",
       "act": "accepted",
       "number": 7,
@@ -1791,6 +1814,7 @@
       "claim": "prices-are-shown-with-tax",
       "version": "9e9599ce125d",
       "kind": "decision",
+      "correlation": null,
       "title": "Prices are shown with their tax.",
       "act": "accepted",
       "number": 9,
@@ -1803,6 +1827,7 @@
       "claim": "basket",
       "version": "3700409dd812",
       "kind": "term",
+      "correlation": null,
       "title": "The goods that a customer picks before paying.",
       "act": "accepted",
       "number": 11,
@@ -1815,6 +1840,7 @@
       "claim": "billing",
       "version": "6814419a3b8b",
       "kind": "context",
+      "correlation": null,
       "title": "Billing issues the invoices.",
       "act": "accepted",
       "number": 13,
@@ -1827,6 +1853,7 @@
       "claim": "invoices-never-change",
       "version": "e69744c50ec1",
       "kind": "invariant",
+      "correlation": null,
       "title": "An invoice never changes once issued.",
       "act": "accepted",
       "number": 15,
@@ -1839,6 +1866,7 @@
       "claim": "ledger",
       "version": "37d1fd0d971a",
       "kind": "context",
+      "correlation": null,
       "title": "The ledger keeps the entries of each sale.",
       "act": "accepted",
       "number": 17,
@@ -1851,6 +1879,7 @@
       "claim": "entries-balance",
       "version": "a754ea5798cf",
       "kind": "invariant",
+      "correlation": null,
       "title": "The entries of a sale balance.",
       "act": "accepted",
       "number": 19,
@@ -1863,6 +1892,7 @@
       "claim": "the-shop-end-to-end",
       "version": "927b61996e00",
       "kind": "narrative",
+      "correlation": null,
       "title": "The shop, end to end",
       "act": "accepted",
       "number": 21,
@@ -1876,6 +1906,7 @@
       "claim": "prices-are-shown-with-tax",
       "kind": "decision",
       "version": "9e9599ce125d",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1897,6 +1928,7 @@
               "at": 1763424000,
               "entry": 22,
               "elaboration": null,
+              "correlation": null,
               "status": "open",
               "answer": null
             }
@@ -1991,6 +2023,7 @@
       "claim": "the-shop-end-to-end",
       "kind": "narrative",
       "version": "927b61996e00",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -2041,7 +2074,8 @@
       "selected": null,
       "words": "Say which tax.",
       "person": "ada",
-      "elaboration": null
+      "elaboration": null,
+      "correlation": null
     }
   ],
   "sends": [],
@@ -2214,8 +2248,8 @@
         "fixed": 23,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"919778e5b170535a59e1189d1c3e32daebe1c55add22f948f15a7fc5b210d37e\"},\"signers_last_act\":\"70c16d7bf7acaf796c1bb10e565e3549587022634fa6a5133e8f23c265afefd4\",\"name\":\"a-till-prints-each-receipt\",\"version\":\"817a3800eecd\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB3P0VjCRcmX5uUYX0x84IGsdKdfHbEhIU_5Gl5ZOxMafnPwXyAEMbAuoNoKbwa1deaGHVx1z-mqiX30kbsfUY5",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"919778e5b170535a59e1189d1c3e32daebe1c55add22f948f15a7fc5b210d37e\"},\"signers_last_act\":\"70c16d7bf7acaf796c1bb10e565e3549587022634fa6a5133e8f23c265afefd4\",\"name\":\"a-till-prints-each-receipt\",\"version\":\"817a3800eecd\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBcgFQW9BZT03RW_jRdC7gVPct83Cv-iJltU_SmekbPoJpE8MsYOQCdNmdwC_Tdfw2O08UP5IyzzvsYVbYz4i6l",
       "authors": {
         "person": "ada",
         "versions": [
@@ -2242,8 +2276,8 @@
         "fixed": 23,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"919778e5b170535a59e1189d1c3e32daebe1c55add22f948f15a7fc5b210d37e\"},\"signers_last_act\":\"70c16d7bf7acaf796c1bb10e565e3549587022634fa6a5133e8f23c265afefd4\",\"name\":\"a-till-prints-each-receipt\",\"version\":\"817a3800eecd\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBYE8FaGqEKoQ6KHvZVc41Gk4rvsSzpFql1ZXWUuXNosckoNHNP3kHDhjxSO4qxq-_yA16UUKXuqyKTYvy7hMjG",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"919778e5b170535a59e1189d1c3e32daebe1c55add22f948f15a7fc5b210d37e\"},\"signers_last_act\":\"70c16d7bf7acaf796c1bb10e565e3549587022634fa6a5133e8f23c265afefd4\",\"name\":\"a-till-prints-each-receipt\",\"version\":\"817a3800eecd\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAEzE2xKx3H9Qvv8rs2Jxz29WUgDTfbtFhltv4xB6aB_jap9uOyGrMUhThu4vQeEkJWLZWKC1h4YeidYUB69JZS",
       "authors": {
         "person": "ada",
         "versions": [
@@ -2270,8 +2304,8 @@
         "fixed": 23,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"919778e5b170535a59e1189d1c3e32daebe1c55add22f948f15a7fc5b210d37e\"},\"signers_last_act\":\"70c16d7bf7acaf796c1bb10e565e3549587022634fa6a5133e8f23c265afefd4\",\"name\":\"a-till-prints-each-receipt\",\"version\":\"817a3800eecd\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBDVeUPQ6sHndbQj5DYgWAzCNbMXUZQnuEugxeNfAcUzjCqZoxaNwe1UjswhzIdh2BmE7xucqoZr9X86uKEYf4B",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":23,\"head\":\"919778e5b170535a59e1189d1c3e32daebe1c55add22f948f15a7fc5b210d37e\"},\"signers_last_act\":\"70c16d7bf7acaf796c1bb10e565e3549587022634fa6a5133e8f23c265afefd4\",\"name\":\"a-till-prints-each-receipt\",\"version\":\"817a3800eecd\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAFWKLCyKH0UO3axY2yC9XHmqtQcZ-EJ51Nb0ixvPUjI0JnTltZTK0DFkg14CP7k9fRdFvDQ9N9lROb0hBwPFsC",
       "authors": {
         "person": "ada",
         "versions": [

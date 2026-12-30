@@ -2086,6 +2086,7 @@ mod tests {
                 claim: Box::new(proposal),
                 imported: None,
                 attach: None,
+                correlation: None,
             }
         };
         assert_eq!(

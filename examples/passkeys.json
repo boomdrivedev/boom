@@ -108,7 +108,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}"
+        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -239,7 +240,8 @@
         "act": "accepted",
         "person": "bo",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [],
@@ -287,6 +289,7 @@
       "claim": "money-has-currency",
       "version": "c9eb54c4520d",
       "kind": "invariant",
+      "correlation": null,
       "title": "Every amount names its currency.",
       "act": "accepted",
       "number": 4,

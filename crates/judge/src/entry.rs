@@ -245,6 +245,11 @@ pub enum Act {
         /// What it binds: the repositories and the contexts it names,
         /// or, where it is `None`, the whole system.
         attach: Option<Attach>,
+        /// The id of the run of work that proposed it, an elaboration's or
+        /// a place's, from rule set 14: one opaque value, no part of the
+        /// version's fingerprint
+        /// (a-version-carries-the-correlation-id-of-the-place-that-proposed-it).
+        correlation: Option<String>,
     },
     /// One or more versions accepted, by one act of a person that one
     /// signature covers, which names each version.
@@ -762,6 +767,12 @@ struct ProposedPart {
     imported: Option<Box<Imported>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     attach: Option<Attach>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
+    correlation: Option<String>,
 }
 
 /// An accept of one version keeps the form it always had, `name` and
@@ -1083,8 +1094,8 @@ impl Entry {
     /// The entry's signed part: one JSON object, its fields `format`,
     /// `act`, `at`, `rules` where it is not 0, `actor` and then the act's
     /// own, in that order, so a signature covers the rule set; a proposal's
-    /// `imported` after its `claim` and its `attach` after that, each only
-    /// where present.
+    /// `imported` after its `claim`, its `attach` after that and its
+    /// `correlation` last, each only where present.
     pub fn signed_part(&self) -> String {
         let format = FORMAT.to_owned();
         let act = self.act.name().to_owned();
@@ -1123,6 +1134,7 @@ impl Entry {
                 claim,
                 imported,
                 attach,
+                correlation,
             } => serde_json::to_string(&ProposedPart {
                 format,
                 act,
@@ -1134,6 +1146,7 @@ impl Entry {
                 claim: claim.clone(),
                 imported: imported.clone(),
                 attach: attach.clone(),
+                correlation: correlation.clone(),
             }),
             Act::Accepted { versions } => serde_json::to_string(&match versions.as_slice() {
                 [one] => AcceptedPart {
@@ -1400,7 +1413,7 @@ impl Entry {
                     act: Act::Proposed {
                         claim: part.claim,
                         imported: part.imported,
-                        attach: part.attach,
+                        attach: part.attach, correlation: part.correlation,
                     },
                 })
             }
@@ -1627,7 +1640,7 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 
 /// Each part of the proposal `value` that a published version of the
 /// store's schema holds and this boom does not, in words: the form that
-/// version 5 gives a relationship, an example, a correlation, a context's
+/// version 5 gives a relationship, an example, a context's
 /// tiers and a list of superseded claims. Passed over in silence, each
 /// would say less here than its author wrote.
 fn not_held_of(value: &serde_json::Value) -> Vec<String> {
@@ -1644,9 +1657,6 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
             parts.push("it proposes an example, and this boom holds no example".to_owned());
         }
         _ => {}
-    }
-    if value.get("correlation").is_some() {
-        parts.push("it holds a correlation, and this boom reads no correlation id".to_owned());
     }
     for (field, words) in [
         ("testing_tier", "testing tier"),
@@ -1678,9 +1688,10 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
 /// intent's version is version 7's
 /// (a-person-accepts-rejects-or-splits-an-intents-version); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
-/// [`Event::of`] writes a relationship as a `v8.Proposed` and any other
-/// whose claim names its intents as a `v5.Proposed`. boom writes a person's accept and reject as version 1,
-/// which their host reports; the cloud writes a member's as version 2,
+/// [`Event::of`] writes a relationship as a `v8.Proposed`, any other that
+/// names a correlation id as a `v7.Proposed` and any other whose claim names
+/// its intents as a `v5.Proposed`. boom writes a person's accept and reject
+/// as version 1, which their host reports; the cloud writes a member's as version 2,
 /// which [`events_of`] names too.
 pub fn event_name(act: &str) -> &'static str {
     match act {
@@ -1708,8 +1719,8 @@ pub fn event_name(act: &str) -> &'static str {
 /// The events that an entry of the act `act` may be, the one that boom
 /// writes first: an accept is `v1.Accepted` or `v2.Accepted`, a reject
 /// `v1.Rejected` or `v2.Rejected`, one act in two events, a proposal
-/// `v1.Proposed`, `v5.Proposed` or `v8.Proposed`, and each other act is
-/// the one event of [`event_name`]. Version 2's accept and reject
+/// `v1.Proposed`, `v5.Proposed`, `v7.Proposed` or `v8.Proposed`, and each
+/// other act is the one event of [`event_name`]. Version 2's accept and reject
 /// are a member's act that the cloud writes under the member's own
 /// permission
 /// (a-members-act-on-a-batch-is-written-by-a-typed-method-under-their-own-permission).
@@ -1720,7 +1731,12 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         "registered" => &[v1::Registered::NAME],
         "key_added" => &[v2::KeyAdded::NAME],
         "key_removed" => &[v2::KeyRemoved::NAME],
-        "proposed" => &[v1::Proposed::NAME, v5::Proposed::NAME, v8::Proposed::NAME],
+        "proposed" => &[
+            v1::Proposed::NAME,
+            v5::Proposed::NAME,
+            v7::Proposed::NAME,
+            v8::Proposed::NAME,
+        ],
         "repository" => &[v1::RepositorySet::NAME],
         "withdrawn" => &[v1::Withdrawn::NAME],
         "noted" => &[v1::Noted::NAME],
@@ -1778,12 +1794,13 @@ const fn reading<E: livestore_schema::Event>() -> Reading {
 }
 
 /// Each event that the judge reads, in the order of the acts.
-const READINGS: [Reading; 22] = [
+const READINGS: [Reading; 23] = [
     reading::<v1::Registered>(),
     reading::<v2::KeyAdded>(),
     reading::<v2::KeyRemoved>(),
     reading::<v1::Proposed>(),
     reading::<v5::Proposed>(),
+    reading::<v7::Proposed>(),
     reading::<v8::Proposed>(),
     reading::<v1::Accepted>(),
     reading::<v2::Accepted>(),
@@ -1815,8 +1832,8 @@ fn reading_of(name: &str) -> Result<Reading, String> {
 
 /// The name of each event of boom's store that the judge reads, in the
 /// order of the acts.
-pub const EVENT_NAMES: [&str; 22] = {
-    let mut names = [""; 22];
+pub const EVENT_NAMES: [&str; 23] = {
+    let mut names = [""; 23];
     let mut at = 0;
     while at < READINGS.len() {
         names[at] = READINGS[at].name;
@@ -2256,9 +2273,9 @@ impl Event {
             .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
-        // A relationship is a `v8.Proposed`, any other version that names
-        // its intents a `v5.Proposed`, and one that names none a
-        // `v1.Proposed`.
+        // A relationship is a `v8.Proposed`, any other version with a
+        // correlation id a `v7.Proposed`, any other that names its intents a
+        // `v5.Proposed`, and any other a `v1.Proposed`.
         let claim = value.as_ref().and_then(|value| value.get("claim"));
         let relates = claim
             .and_then(|claim| claim.get("kind")?.as_str())
@@ -2266,8 +2283,13 @@ impl Event {
         let names_intents = claim
             .and_then(|claim| claim.get("intents")?.as_array())
             .is_some_and(|intents| !intents.is_empty());
+        let correlated = value
+            .as_ref()
+            .is_some_and(|value| value.get("correlation").is_some());
         let name = if act == "proposed" && relates {
             v8::Proposed::NAME
+        } else if act == "proposed" && correlated {
+            v7::Proposed::NAME
         } else if act == "proposed" && names_intents {
             v5::Proposed::NAME
         } else {
@@ -2402,8 +2424,9 @@ impl Event {
 
     /// Checks the event against the entry its signed part gives: its
     /// name is one of the entry's act's, a relationship a `v8.Proposed`, a
-    /// version that names its intents no `v1.Proposed`, each blob it carries hashes to
-    /// its fingerprint, and, where it lists its files, each blob is a
+    /// version with a correlation id a `v7.Proposed` or a `v8.Proposed`, a
+    /// version that names its intents no `v1.Proposed`, each blob it carries
+    /// hashes to its fingerprint, and, where it lists its files, each blob is a
     /// body of its version of [`LARGEST_BODY`] bytes or less and each
     /// file it lists is one its entry names, listed once. An event that
     /// fails any of these counts for nothing.
@@ -2417,7 +2440,10 @@ impl Event {
                 named.join(" or ")
             ));
         }
-        if let Act::Proposed { claim, .. } = &entry.act {
+        if let Act::Proposed {
+            claim, correlation, ..
+        } = &entry.act
+        {
             if self.name != v8::Proposed::NAME && claim.kind == Kind::Relationship {
                 return Err(format!(
                     "it is a {} of a relationship: a relationship is a {}",
@@ -2429,6 +2455,16 @@ impl Event {
                 return Err(format!(
                     "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
                     self.name
+                ));
+            }
+            if correlation.is_some()
+                && ![v7::Proposed::NAME, v8::Proposed::NAME].contains(&self.name.as_str())
+            {
+                return Err(format!(
+                    "it is a {} that names a correlation id: a version with a correlation id is a {} or a {}",
+                    self.name,
+                    v7::Proposed::NAME,
+                    v8::Proposed::NAME
                 ));
             }
             if self.name == v1::Proposed::NAME && !claim.intents.is_empty() {
@@ -2599,6 +2635,7 @@ mod tests {
                 )),
                 imported: None,
                 attach,
+                correlation: None,
             },
         }
     }
@@ -3091,7 +3128,6 @@ mod tests {
             [
                 crate::events::v3::Recorded::NAME,
                 v6::IntentAnswered::NAME,
-                v7::Proposed::NAME,
                 v7::RepositorySet::NAME,
                 v8::Deprecated::NAME,
                 v8::RepositorySet::NAME,
@@ -3191,7 +3227,7 @@ mod tests {
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 22);
+        assert_eq!(EVENT_NAMES.len(), 23);
         for (act, written, events, definition) in [
             (
                 "accepted",
@@ -3208,7 +3244,7 @@ mod tests {
             (
                 "proposed",
                 "v1.Proposed",
-                &["v1.Proposed", "v5.Proposed", "v8.Proposed"],
+                &["v1.Proposed", "v5.Proposed", "v7.Proposed", "v8.Proposed"],
                 "proposed_entry",
             ),
         ] {
@@ -3965,7 +4001,7 @@ mod tests {
     }
 
     /// A relationship is a `v8.Proposed`, with its intents or none, and an
-    /// event of version 1 or 5 of one does not hold.
+    /// event of version 1, 5 or 7 of one does not hold.
     #[test]
     fn a_relationship_is_a_v8_proposed() {
         let mut entry = attached(Some(Attach {
@@ -3999,7 +4035,7 @@ mod tests {
             assert_eq!(event.name, "v8.Proposed");
             assert_eq!(event.check(&entry), Ok(()));
             assert_eq!(held_to_definition("v8.Proposed", &signed), Ok(()));
-            for name in ["v1.Proposed", "v5.Proposed"] {
+            for name in ["v1.Proposed", "v5.Proposed", "v7.Proposed"] {
                 let other = Event {
                     name: name.to_owned(),
                     ..event.clone()
@@ -4026,8 +4062,85 @@ mod tests {
             ),
             (
                 r#""claim":{"#,
-                r#""correlation":"8c1f","claim":{"#,
-                "this boom reads no correlation id",
+                r#""claim":{"testing_tier":"critical","#,
+                "this boom reads no testing tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"planning_tier":"manual","#,
+                "this boom reads no planning tier",
+            ),
+            (
+                r#""claim":{"#,
+                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
+                "this boom reads no list of superseded claims",
+            ),
+        ] {
+            let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
+            assert!(why.contains(words), "{words}: {why}");
+        }
+    }
+
+    /// A proposal with a correlation id.
+    fn correlated(entry: Entry, id: &str) -> Entry {
+        let mut entry = entry;
+        let Act::Proposed { correlation, .. } = &mut entry.act else {
+            panic!("a proposal");
+        };
+        *correlation = Some(id.to_owned());
+        entry
+    }
+
+    /// An entry with a correlation id and one with none read back byte for
+    /// byte, the id last, and each part that boom does not read is refused
+    /// beside an id as without one.
+    #[test]
+    fn a_correlation_id_reads_back() {
+        let plain = proposal().signed_part();
+        assert!(!plain.contains("correlation"), "{plain}");
+        assert_eq!(Entry::parse(&plain).unwrap().signed_part(), plain);
+
+        let with = correlated(
+            attached(Some(Attach {
+                repositories: vec!["shop".to_owned()],
+                contexts: Vec::new(),
+            })),
+            "Refunds, round 2",
+        );
+        let signed = with.signed_part();
+        assert_eq!(
+            keys(&signed),
+            [
+                "format",
+                "act",
+                "at",
+                "rules",
+                "actor",
+                "claim",
+                "attach",
+                "correlation"
+            ]
+        );
+        assert!(
+            signed.ends_with(r#","correlation":"Refunds, round 2"}"#),
+            "{signed}"
+        );
+        assert_eq!(Entry::parse(&signed), Ok(with.clone()));
+        assert_eq!(Entry::parse(&signed).unwrap().signed_part(), signed);
+        // An id that is there and null is no id.
+        let null = signed.replace(r#""Refunds, round 2""#, "null");
+        assert!(Entry::parse(&null).is_err());
+
+        for (from, to, words) in [
+            (
+                r#""kind":"invariant""#,
+                r#""kind":"example""#,
+                "this boom holds no example",
+            ),
+            (
+                r#""kind":"invariant""#,
+                r#""kind":"relationship""#,
+                "a relationship is a v8.Proposed",
             ),
             (
                 r#""claim":{"#,
@@ -4047,6 +4160,130 @@ mod tests {
         ] {
             let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
             assert!(why.contains(words), "{words}: {why}");
+        }
+    }
+
+    /// A proposal of each kind that needs no other claim, with intents where
+    /// `intents` says so.
+    fn of_kind(kind: Kind, intents: bool) -> Entry {
+        let mut entry = attached(Some(Attach {
+            repositories: vec!["shop".to_owned()],
+            contexts: Vec::new(),
+        }));
+        let Act::Proposed { claim, .. } = &mut entry.act else {
+            panic!("a proposal");
+        };
+        claim.kind = kind;
+        claim.scenarios = Vec::new();
+        if kind == Kind::Relationship {
+            claim.relationship = Some(
+                serde_json::from_str(
+                    r#"{"pattern":"shared_kernel","contexts":["checkout@bbbbbbbbbbbb","core-utils@cccccccccccc"]}"#,
+                )
+                .unwrap(),
+            );
+        }
+        if intents {
+            claim.intents = vec!["orders-ship-in-a-day@0123456789ab".to_owned()];
+        }
+        claim.version = claim.fingerprint(None);
+        entry
+    }
+
+    /// The event of a version of each kind, with an id and with none, with
+    /// intents and with none.
+    #[test]
+    fn a_version_with_a_correlation_id_is_a_v7_proposed_or_a_v8_proposed() {
+        for kind in [
+            Kind::Invariant,
+            Kind::Decision,
+            Kind::Assumption,
+            Kind::Term,
+            Kind::Context,
+            Kind::Narrative,
+            Kind::Outline,
+            Kind::Relationship,
+        ] {
+            for intents in [false, true] {
+                let without = of_kind(kind, intents);
+                let with = correlated(without.clone(), "run-a");
+                let relates = kind == Kind::Relationship;
+                let expected = match (relates, intents) {
+                    (true, _) => "v8.Proposed",
+                    (false, true) => "v5.Proposed",
+                    (false, false) => "v1.Proposed",
+                };
+                let event = Event::of(&without.signed_part(), None, &[]);
+                assert_eq!(event.name, expected, "{kind:?}");
+                assert_eq!(event.check(&without), Ok(()), "{kind:?}");
+                let event = Event::of(&with.signed_part(), None, &[]);
+                let expected = if relates {
+                    "v8.Proposed"
+                } else {
+                    "v7.Proposed"
+                };
+                assert_eq!(event.name, expected, "{kind:?}");
+                assert_eq!(event.check(&with), Ok(()), "{kind:?}");
+            }
+        }
+        let signed = correlated(proposal(), "run-a").signed_part();
+        for event in ["v7.Proposed", "v8.Proposed"] {
+            assert_eq!(held_to_definition(event, &signed), Ok(()), "{event}");
+        }
+        for event in ["v1.Proposed", "v5.Proposed"] {
+            assert_eq!(
+                fields_not_known(event, &signed),
+                ["/correlation"],
+                "{event}"
+            );
+        }
+        // A version 7 event may name no id.
+        let plain = proposal();
+        let event = Event {
+            name: "v7.Proposed".to_owned(),
+            ..Event::of(&plain.signed_part(), None, &[])
+        };
+        assert_eq!(event.check(&plain), Ok(()));
+    }
+
+    /// An id in an event of version 1 or 5 does not hold.
+    #[test]
+    fn a_version_with_a_correlation_id_is_no_event_of_version_1_or_5() {
+        for intents in [false, true] {
+            let entry = correlated(of_kind(Kind::Invariant, intents), "run-a");
+            let event = Event::of(&entry.signed_part(), None, &[]);
+            for name in ["v1.Proposed", "v5.Proposed"] {
+                let other = Event {
+                    name: name.to_owned(),
+                    ..event.clone()
+                };
+                assert_eq!(
+                    other.check(&entry),
+                    Err(format!(
+                        "it is a {name} that names a correlation id: a version with a correlation id is a v7.Proposed or a v8.Proposed"
+                    ))
+                );
+            }
+        }
+    }
+
+    /// A relationship in an event of version 7 does not hold, with an id
+    /// and with none.
+    #[test]
+    fn a_version_with_a_correlation_id_of_a_relationship_is_no_v7_proposed() {
+        let without = of_kind(Kind::Relationship, false);
+        for entry in [without.clone(), correlated(without, "run-a")] {
+            let event = Event {
+                name: "v7.Proposed".to_owned(),
+                ..Event::of(&entry.signed_part(), None, &[])
+            };
+            assert_eq!(
+                event.check(&entry),
+                Err(
+                    "it is a v7.Proposed of a relationship: a relationship is a v8.Proposed"
+                        .to_owned()
+                )
+            );
         }
     }
 }

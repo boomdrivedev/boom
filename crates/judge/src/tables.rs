@@ -180,6 +180,7 @@ impl Scope {
                     claim,
                     imported,
                     attach,
+                    ..
                 } => {
                     scope.names.insert(claim.name.clone());
                     scope.imported.extend(imported.as_deref().map(record_of));
@@ -1200,8 +1201,8 @@ fn write_version(writes: &mut Writes, claim: &Claim, term: &str, version: &Versi
     writes.exec(
         "INSERT INTO versions (name, term, version, base, statement, scenarios, body, \
          proposer, proposed_in, status, decided_by, decided_in, reason, repositories, \
-         contexts, imported, proposal) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         contexts, imported, proposal, correlation) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         binds![
             &claim.name,
             term,
@@ -1220,6 +1221,7 @@ fn write_version(writes: &mut Writes, claim: &Claim, term: &str, version: &Versi
             to_json(&version.contexts),
             version.imported.as_ref().map(to_json),
             to_json(&version.proposal),
+            &version.correlation,
         ],
     );
     write_edges(writes, &claim.name, term, &version.proposal);
@@ -2132,8 +2134,8 @@ const WHOLE: &str = "claims.name AS name, claims.term AS term, claims.kind AS ki
      versions.status AS status, versions.decided_by AS decided_by, \
      versions.decided_in AS decided_in, versions.reason AS reason, \
      versions.repositories AS repositories, versions.contexts AS contexts, \
-     versions.imported AS imported, versions.proposer AS proposer, \
-     versions.proposal AS proposal";
+     versions.imported AS imported, versions.correlation AS correlation, \
+     versions.proposer AS proposer, versions.proposal AS proposal";
 
 /// The same columns of a claim and of one of its versions, read short: each
 /// column of `versions` but `proposer` and `proposal`, the last five in
@@ -2143,7 +2145,8 @@ const SHORT: &str = "claims.name AS name, claims.term AS term, claims.kind AS ki
      versions.status AS status, versions.decided_by AS decided_by, \
      versions.decided_in AS decided_in, versions.reason AS reason, \
      versions.repositories AS repositories, versions.contexts AS contexts, \
-     versions.imported AS imported, versions.version AS version, versions.base AS base, \
+     versions.imported AS imported, versions.correlation AS correlation, \
+     versions.version AS version, versions.base AS base, \
      versions.statement AS statement, versions.scenarios AS scenarios, versions.body AS body";
 
 /// Reads into `state` the claims `filter` selects from `claims`, whole, each
@@ -2180,8 +2183,8 @@ pub fn load_claims(
         }
         let claim = read.entry(key).or_insert(claim);
         if row.get::<Option<u64>>(4)?.is_some() {
-            let proposal: String = row.get(13)?;
-            let proposer: String = row.get(12)?;
+            let proposal: String = row.get(14)?;
+            let proposer: String = row.get(13)?;
             let version = version_of(&row, from_json(&proposal)?, from_json(&proposer)?)?;
             claim.versions.push(version);
             versions += 1;
@@ -2232,7 +2235,7 @@ pub(crate) fn load_cited(db: &dyn Db, state: &mut State, cited: &Cited) -> Resul
         for row in rows {
             let (key, claim) = claim_of(&row, false)?;
             let claim = state.claims.entry(key).or_insert(claim);
-            let Some(version) = row.get::<Option<String>>(12)? else {
+            let Some(version) = row.get::<Option<String>>(13)? else {
                 continue;
             };
             versions += 1;
@@ -2293,21 +2296,22 @@ fn version_of(row: &Row, proposal: Proposal, proposer: Actor) -> Result<Version,
         decided_in: row.get(7)?,
         reason: row.get(8)?,
         imported: imported.as_deref().map(from_json).transpose()?,
+        correlation: row.get(12)?,
     })
 }
 
 /// The proposal of `version` of `claim` that the last columns of [`SHORT`]
 /// in `row` give.
 fn short_proposal(row: &Row, claim: &Claim, version: String) -> Result<Proposal, Failure> {
-    let scenarios: String = row.get(15)?;
+    let scenarios: String = row.get(16)?;
     Ok(Proposal {
         name: claim.name.clone(),
         kind: claim.kind,
         version,
-        base: row.get(13)?,
-        statement: row.get(14)?,
+        base: row.get(14)?,
+        statement: row.get(15)?,
         scenarios: from_json(&scenarios)?,
-        body: row.get(16)?,
+        body: row.get(17)?,
         images: Vec::new(),
         replaces: Vec::new(),
         paths: Vec::new(),
@@ -2657,6 +2661,71 @@ mod tests {
         let mut one = State::default();
         load_intents(&db, &mut one, "WHERE name = ?", &binds!["a-done-one"]).unwrap();
         assert_eq!(one.intents.keys().collect::<Vec<_>>(), ["a-done-one"]);
+    }
+
+    /// A version with a correlation id and one with none, each written by
+    /// the materializer, keep it whether the judge reads the claim whole or
+    /// short.
+    #[test]
+    fn a_version_keeps_its_correlation_id() {
+        let db = Memory::new();
+        let mut cited = Cited::new();
+        let written = [
+            ("money-has-currency", Some("Refunds, round 2")),
+            ("prices-in-cents", None),
+        ];
+        for (number, (name, correlation)) in (1..).zip(written) {
+            let claim = Proposal::new(
+                Kind::Invariant,
+                name,
+                "An amount names its currency.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            );
+            cited.insert((name.to_owned(), claim.version.clone()));
+            let entry = Entry {
+                at: 1_763_424_600,
+                rules: crate::judge::RULES,
+                actor: agent(),
+                read: None,
+                act: Act::Proposed {
+                    claim: Box::new(claim),
+                    imported: None,
+                    attach: None,
+                    correlation: correlation.map(str::to_owned),
+                },
+            };
+            let made = Event::of(&entry.signed_part(), None, &[]);
+            let event = Logged {
+                number,
+                parent: number - 1,
+                name: made.name.clone(),
+                client: "a-client".to_owned(),
+                session: "a-session".to_owned(),
+                args: made.args(),
+            };
+            db.run(&crate::ledger::materialize(&event, &db).unwrap());
+        }
+        let mut whole = State::default();
+        load_claims(&db, &mut whole, "", &[]).unwrap();
+        let mut short = State::default();
+        load_cited(&db, &mut short, &cited).unwrap();
+        for state in [&whole, &short] {
+            for (name, correlation) in written {
+                let claims = state.named(name);
+                assert_eq!(claims.len(), 1, "{name}");
+                assert_eq!(claims[0].versions.len(), 1, "{name}");
+                assert_eq!(
+                    claims[0].versions[0].correlation.as_deref(),
+                    correlation,
+                    "{name}"
+                );
+            }
+        }
+        assert!(whole.named("prices-in-cents")[0].whole);
+        assert!(!short.named("prices-in-cents")[0].whole);
     }
 
     /// Two events with one signed part of another tool, which holds a field

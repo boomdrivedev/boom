@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use boom_judge::html::{markdown, DIAGRAM};
 
 use crate::claim::Kind;
-use crate::cli::Env;
+use crate::cli::{Env, Unseen};
 use crate::entry::Actor;
 use crate::judge::{self, Claim, State, Version};
 use crate::narrative::{self, Paragraph};
@@ -35,6 +35,7 @@ use crate::view::Book;
 use crate::Failure;
 
 mod claims;
+mod made_in;
 mod touch;
 mod waiting;
 
@@ -109,6 +110,9 @@ pub struct Options {
     /// The outline whose view is served; with no target and no outline,
     /// the design book.
     pub view: Option<String>,
+    /// The correlation id whose page is served, in place of a narrative or
+    /// a view.
+    pub correlation: Option<String>,
     /// The port; 0 for a free one.
     pub port: u16,
     /// Whether to open the URL in the browser.
@@ -754,6 +758,7 @@ pub fn narrative_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    main.push_str(&made_in::made_in_html(base, shown));
     // The Figures control goes here, once the page is written and holds
     // a figure.
     let control_at = main.len();
@@ -864,12 +869,21 @@ pub fn narrative_page(
             }
             main.push_str("</ul>\n");
         }
-        // The acts that end the round on the narrative batch that this
-        // version heads, as the view "Waiting on you" gives them.
+        // The acts that end the round on the batch of its own that this
+        // version heads, as the view "Waiting on you" gives them, or the
+        // link to the elaboration that it waits with.
         let waiting = crate::batch::waiting(conn, context.signing.person())?;
+        main.push_str(&made_in::batch_link_html(
+            base,
+            &waiting.batches,
+            name,
+            &version,
+        ));
         if let Some(batch) = waiting.batches.iter().find(|batch| {
-            batch.shape == crate::batch::Shape::Narrative
-                && batch.head.name == name
+            matches!(
+                batch.shape,
+                crate::batch::Shape::Narrative | crate::batch::Shape::Ruling
+            ) && batch.head.name == name
                 && batch.head.version == shown.proposal.version
         }) {
             let _ = writeln!(
@@ -1509,6 +1523,20 @@ fn form(body: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// `text` as one segment of a path or as a fragment: each byte that is not
+/// a letter, a digit or `-._~` as `%XX`.
+fn segment(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+
 /// `text` with each `+` a space and each `%XX` its byte.
 fn decoded(text: &str) -> String {
     let bytes = text.as_bytes();
@@ -1656,6 +1684,25 @@ impl Page {
         env: &Env,
     ) -> Result<Page, Failure> {
         let mut store = Store::open(path)?;
+        if let Some(id) = &options.correlation {
+            if options.target.is_some() || options.view.is_some() {
+                return Err(Failure::refused(
+                    "boom page takes --correlation <id> with no narrative and no --view",
+                ));
+            }
+            if store
+                .read(|conn| store::versions_of_correlation(conn, id))?
+                .is_empty()
+            {
+                return Err(made_in::no_version(id));
+            }
+            return Ok(Page {
+                path: path.to_owned(),
+                shown: format!("the correlation id {id}"),
+                first: made_in::path(id),
+                env: env.clone(),
+            });
+        }
         let name = options
             .target
             .as_deref()
@@ -1716,7 +1763,7 @@ impl Page {
     }
 
     /// What the page serves, as its line names it: `<name>@<version>`,
-    /// or the design book.
+    /// the correlation id or the design book.
     pub fn shown(&self) -> &str {
         &self.shown
     }
@@ -1875,6 +1922,15 @@ impl Server {
                     claims::claim_page(conn, name, version, context)
                 })
             }
+            ("GET" | "HEAD", None)
+                if rest.starts_with(made_in::MADE_IN)
+                    && !rest[made_in::MADE_IN.len()..].contains('/') =>
+            {
+                let id = decoded(&rest[made_in::MADE_IN.len()..]);
+                self.read(&made_in::path(&id), |conn, context| {
+                    made_in::page(conn, &id, context)
+                })
+            }
             ("GET" | "HEAD", None) if rest.starts_with("v/") && !rest[2..].contains('/') => self
                 .read(back, |conn, context| {
                     book_page(conn, Some(&rest[2..]), context)
@@ -2031,8 +2087,10 @@ impl Server {
     /// name a note that no field `note` of the form gives asks no key, and
     /// the batch's place says that its notes changed: the person signs for
     /// no words that they did not see
-    /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It sends the browser
-    /// to the batch on the page that the form is on, `<base><back>#<batch>`,
+    /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). An act on an
+    /// elaboration that would take a version that no field `version` of the
+    /// form gives asks no key either, and the place says that its versions
+    /// changed. It sends the browser to the batch on the page that the form is on, `<base><back>#<batch>`,
     /// `<base>/waiting#<batch>` where the form gives no page.
     fn act(&self, body: &[u8]) -> Reply {
         let key = match settings::key(&self.env) {
@@ -2072,6 +2130,12 @@ impl Server {
             .filter(|(name, _)| name == waiting::NOTE)
             .map(|(_, note)| note.clone())
             .collect();
+        // The versions that an elaboration's form gave the person.
+        let versions: Vec<String> = fields
+            .iter()
+            .filter(|(name, _)| name == waiting::VERSION)
+            .map(|(_, version)| version.clone())
+            .collect();
         let place = touch::Place {
             page: back.clone(),
             at: wanted.clone(),
@@ -2085,6 +2149,11 @@ impl Server {
             ]
             .into_iter()
             .chain(given.iter().map(|note| (waiting::NOTE, note.as_str())))
+            .chain(
+                versions
+                    .iter()
+                    .map(|version| (waiting::VERSION, version.as_str())),
+            )
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect(),
             key: self.key_known(&key),
@@ -2115,18 +2184,37 @@ impl Server {
                 ))
                 .into());
             };
+            let elaboration = batch.elaboration().map(str::to_owned);
+            let elaborates = elaboration.is_some();
             let asked = crate::act::Asked {
                 ending,
-                batches: vec![crate::act::Head::of(batch.head.name, batch.head.version)],
+                batches: vec![elaboration.map_or_else(
+                    || crate::act::Head::of(batch.head.name, batch.head.version),
+                    crate::act::Head::Correlation,
+                )],
                 person,
                 at: env.clock.now(),
                 fixed: store.fixed()?,
                 reason,
             };
-            let seen = |notes: &[judge::Note]| notes.iter().all(|note| given.contains(&note.name));
+            let seen = |act: &crate::act::Written| {
+                if elaborates
+                    && act
+                        .takes
+                        .iter()
+                        .any(|named| !versions.contains(&named.target()))
+                {
+                    return Err(Unseen::Version);
+                }
+                if act.notes.iter().any(|note| !given.contains(&note.name)) {
+                    return Err(Unseen::Note);
+                }
+                Ok(())
+            };
             match crate::cli::write_act_seen(&mut store, signer.as_ref(), &asked, seen)? {
-                Some(_) => Ok(()),
-                None => Err(touch::Unwritten::NotesChanged),
+                Ok(_) => Ok(()),
+                Err(Unseen::Note) => Err(touch::Unwritten::NotesChanged),
+                Err(Unseen::Version) => Err(touch::Unwritten::VersionsChanged),
             }
         };
         if let Some(told) = self.stopped(&place) {
@@ -2162,7 +2250,7 @@ impl Server {
     /// key's wait bound to the server's bound, and answers once it has
     /// ended: 303 to the place, which shows the act written, or says once
     /// that it timed out, that its key's program failed or that the batch's
-    /// open notes changed, with its form again; 400 for a refusal and 500
+    /// open notes or versions changed, with its form again; 400 for a refusal and 500
     /// for a failure before the key waited, each with why; and 409 where
     /// the key waits on the person for another act already
     /// (the-page-asks-for-the-touch-where-the-act-was-made,

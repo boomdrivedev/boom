@@ -1,6 +1,7 @@
-//! The acts that close the versions of one origin, or a version's line of
-//! drafts, computed from the store's tables. `boom acts` gives each act on
-//! an origin's versions after a reader's position, as soon as it is made
+//! The acts that close the versions of one origin, of one correlation id,
+//! or a version's line of drafts, computed from the store's tables. `boom
+//! acts` gives each act on the versions of an origin or of a correlation id
+//! after a reader's position, as soon as it is made
 //! (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position).
 //! `boom wait` gives the end of a person's round, whether it waits, and
 //! the acts that ended it, an accept, a send back or a drop
@@ -16,11 +17,13 @@ use crate::claim::{Binding, Origin};
 use crate::db::Db;
 use crate::entry::{Act, Actor, Entry, Named, Round as Ending};
 use crate::judge::{Claim, Note, State};
+use crate::sends::SentNote;
 use crate::tables::{self, Scope};
 use crate::Failure;
 
 /// What a round is on: one version, with the newer drafts of its line, or
-/// each version whose origin is one origin.
+/// each version whose origin is one origin, or each version that carries one
+/// correlation id.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
     /// A version, `<name>@<version>`.
@@ -28,6 +31,8 @@ pub enum Target {
     /// An origin, `elaboration:<repository>/<name>` or
     /// `git:<repository>@<commit>:<path>`.
     Origin(Origin),
+    /// The correlation id of a run of work, an elaboration's or a place's.
+    Correlation(String),
 }
 
 /// How a round stands.
@@ -121,8 +126,9 @@ pub struct RoundAct {
     /// proposed, and no other version that it names.
     pub versions: Vec<Named>,
     /// The notes that a send back names on the claims of `versions`, an
-    /// older draft's among them, in the order written.
-    pub notes: Vec<Note>,
+    /// older draft's among them, in the order written, each with the
+    /// correlation id of its version.
+    pub notes: Vec<SentNote>,
 }
 
 /// How a version of a round closes.
@@ -281,10 +287,7 @@ pub fn end_of(acts: impl IntoIterator<Item = ActWord>) -> End {
 /// The round on `target`, computed from the store's tables on `db`.
 /// Boom refuses a version that the store does not hold.
 pub fn round(db: &dyn Db, target: &Target) -> Result<Round, Failure> {
-    let spans = match target {
-        Target::Version(named) => version_spans(db, named)?,
-        Target::Origin(origin) => origin_spans(db, origin)?,
-    };
+    let spans = spans_of(db, target)?;
     match walk(&spans) {
         Walked::Waits(waiting) => Ok(Round::Waits { waiting }),
         Walked::Ended(closings) => {
@@ -300,16 +303,32 @@ pub fn round(db: &dyn Db, target: &Target) -> Result<Round, Failure> {
     }
 }
 
-/// Each act after the entry `after` that closed a version of `origin`, the
-/// oldest first, the versions of the origin that wait, and the last settled
-/// entry that the tables on `db` hold. `settled` is the store's last settled
+/// The spans of the versions of `target`.
+fn spans_of(db: &dyn Db, target: &Target) -> Result<Vec<Span>, Failure> {
+    match target {
+        Target::Version(named) => version_spans(db, named),
+        Target::Origin(origin) => {
+            let stored = serde_json::to_string(origin).expect("an origin is JSON");
+            work_spans(db, VERSIONS_OF_ORIGIN, &stored, |version| {
+                version.proposal.origin.contains(origin)
+            })
+        }
+        Target::Correlation(id) => work_spans(db, VERSIONS_OF_CORRELATION, id, |version| {
+            version.correlation.as_ref() == Some(id)
+        }),
+    }
+}
+
+/// Each act after the entry `after` that closed a version of `target`, an
+/// origin or a correlation id, the oldest first, the versions of it that
+/// wait, and the last settled entry that the tables on `db` hold. `settled` is the store's last settled
 /// entry, read before the tables: an act after it can still move to another
 /// number, so no answer gives it yet. It reads the acts that it gives and no
 /// other, and no event of the log
 /// (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position).
-pub fn acts(db: &dyn Db, origin: &Origin, after: u64, settled: u64) -> Result<Acts, Failure> {
+pub fn acts(db: &dyn Db, target: &Target, after: u64, settled: u64) -> Result<Acts, Failure> {
     let head = tables::head_entry(db)?.0.min(settled);
-    let spans = origin_spans(db, origin)?;
+    let spans = spans_of(db, target)?;
     let acts = closings(&spans)
         .into_iter()
         .filter(|closing| closing.entry > after && closing.entry <= head)
@@ -375,12 +394,22 @@ fn version_spans(db: &dyn Db, named: &Named) -> Result<Vec<Span>, Failure> {
 pub const VERSIONS_OF_ORIGIN: &str =
     "SELECT name, term, version FROM edges WHERE edge = 'origin' AND origin = ?";
 
-/// The spans of an origin, in the order proposed: each version whose `edges` rows
-/// name it, a draft replaced by a newer draft of the same origin and
+/// The read of the versions that carry one correlation id, through the index
+/// `versions_correlation`.
+pub const VERSIONS_OF_CORRELATION: &str =
+    "SELECT name, term, version FROM versions WHERE correlation = ?";
+
+/// The spans of one piece of work, an origin or a correlation id, in the
+/// order proposed: each version that `read` finds by `named_by`, a draft
+/// replaced by a newer draft of the same work, which `same` tells, and
 /// superseded by one of another.
-fn origin_spans(db: &dyn Db, origin: &Origin) -> Result<Vec<Span>, Failure> {
-    let stored = serde_json::to_string(origin).expect("an origin is JSON");
-    let rows = db.rows(VERSIONS_OF_ORIGIN, &binds![stored])?;
+fn work_spans(
+    db: &dyn Db,
+    read: &str,
+    named_by: &str,
+    same: impl Fn(&crate::judge::Version) -> bool,
+) -> Result<Vec<Span>, Failure> {
+    let rows = db.rows(read, &binds![named_by])?;
     let mut named: Vec<(String, String, String)> = Vec::new();
     for row in rows {
         let found = (row.get(0)?, row.get(1)?, row.get(2)?);
@@ -400,10 +429,7 @@ fn origin_spans(db: &dyn Db, origin: &Origin) -> Result<Vec<Span>, Failure> {
         let Some(found) = claim.version(version) else {
             continue;
         };
-        spans.push((
-            found.proposed_in,
-            span_of(claim, found, |newer| newer.proposal.origin.contains(origin)),
-        ));
+        spans.push((found.proposed_in, span_of(claim, found, &same)));
     }
     spans.sort_by_key(|(proposed_in, _)| *proposed_in);
     Ok(spans.into_iter().map(|(_, span)| span).collect())
@@ -461,7 +487,7 @@ fn act_of(db: &dyn Db, closing: Closing) -> Result<RoundAct, Failure> {
 /// in that order, as the table `notes` holds them. One act can answer the
 /// batches of several origins, and each origin reads the notes on its own
 /// claims alone.
-fn notes_of(db: &dyn Db, names: &[String], versions: &[Named]) -> Result<Vec<Note>, Failure> {
+fn notes_of(db: &dyn Db, names: &[String], versions: &[Named]) -> Result<Vec<SentNote>, Failure> {
     if names.is_empty() {
         return Ok(Vec::new());
     }
@@ -484,7 +510,7 @@ fn notes_of(db: &dyn Db, names: &[String], versions: &[Named]) -> Result<Vec<Not
         .iter()
         .filter_map(|name| state.notes.get(name))
         .filter(|note| ours(note))
-        .cloned()
+        .map(|note| SentNote::of(&state, note))
         .collect())
 }
 

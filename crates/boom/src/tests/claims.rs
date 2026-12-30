@@ -674,6 +674,7 @@ fn an_old_version_with_scenarios() {
                 claim: Box::new(old.clone()),
                 imported: None,
                 attach: None,
+                correlation: None,
             },
         },
         None,

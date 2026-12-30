@@ -3321,6 +3321,9 @@ pub struct VersionView {
     pub intents: Vec<String>,
     /// How the two contexts of a relationship relate.
     pub relationship: Option<Relationship>,
+    /// The correlation id of the entry that proposed it, where it names
+    /// one.
+    pub correlation: Option<String>,
     /// The repositories its proposal binds.
     pub repositories: Vec<String>,
     /// The contexts its proposal binds, each `<name>@<version>` of the
@@ -3367,7 +3370,8 @@ pub fn claim_views(db: &dyn Db, name: &str) -> Result<Vec<ClaimView>, Failure> {
 fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>, Failure> {
     let rows = db.rows(
         "SELECT version, base, statement, scenarios, body, proposer, proposed_in, status, \
-         decided_by, decided_in, reason, repositories, contexts, proposal FROM versions \
+         decided_by, decided_in, reason, repositories, contexts, proposal, correlation \
+         FROM versions \
          WHERE name = ? AND term = ? ORDER BY proposed_in",
         &binds![name, term],
     )?;
@@ -3399,6 +3403,7 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             supersedes: proposal.supersedes,
             intents: proposal.intents,
             relationship: proposal.relationship,
+            correlation: row.get(14)?,
             repositories: from_json(&repositories)?,
             contexts: from_json(&contexts)?,
             proposer: from_json(&proposer)?,
@@ -3410,6 +3415,53 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
         });
     }
     Ok(versions)
+}
+
+/// A version as the list of its correlation id gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Correlated {
+    /// Its claim's name.
+    pub name: String,
+    /// The version.
+    pub version: String,
+    /// Its claim's kind.
+    pub kind: Kind,
+    /// Its statement.
+    pub statement: String,
+    /// Its status.
+    pub status: String,
+    /// Who proposed it.
+    pub proposer: Actor,
+    /// The entry that proposed it.
+    pub proposed_in: u64,
+}
+
+/// Each version of the correlation id `id`, of every status, in the order
+/// proposed, read through the index of `versions`.
+pub fn versions_of_correlation(db: &dyn Db, id: &str) -> Result<Vec<Correlated>, Failure> {
+    db.rows(
+        "SELECT versions.name, versions.version, claims.kind, versions.statement, \
+         versions.status, versions.proposer, versions.proposed_in FROM versions \
+         JOIN claims ON claims.name = versions.name AND claims.term = versions.term \
+         WHERE versions.correlation = ? ORDER BY versions.proposed_in",
+        &binds![id],
+    )?
+    .into_iter()
+    .map(|row| {
+        let kind: String = row.get(2)?;
+        let proposer: String = row.get(5)?;
+        Ok(Correlated {
+            name: row.get(0)?,
+            version: row.get(1)?,
+            kind: serde_json::from_value(serde_json::Value::String(kind))
+                .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?,
+            statement: row.get(3)?,
+            status: row.get(4)?,
+            proposer: from_json(&proposer)?,
+            proposed_in: row.get(6)?,
+        })
+    })
+    .collect()
 }
 
 /// The signed part of the entry numbered `seq`, where there is one.

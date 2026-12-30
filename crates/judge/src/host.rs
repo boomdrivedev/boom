@@ -291,6 +291,10 @@ pub fn levels(db: &dyn Db) -> Result<String, Failure> {
 /// looks for them; `reason` may be left out.
 const ACT_FIELDS: [&str; 6] = ["act", "claim", "version", "person", "at", "fixed"];
 
+/// The same of an act on an elaboration's batch, which its correlation id
+/// names.
+const ELABORATION_FIELDS: [&str; 5] = ["act", "correlation", "person", "at", "fixed"];
+
 /// The greatest whole number that a JavaScript number holds exactly,
 /// 2^53 - 1.
 const SAFE: f64 = 9_007_199_254_740_991.0;
@@ -300,8 +304,12 @@ const SAFE: f64 = 9_007_199_254_740_991.0;
 #[serde(deny_unknown_fields)]
 struct ActFields {
     act: String,
-    claim: String,
-    version: String,
+    #[serde(default)]
+    claim: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+    #[serde(default)]
+    correlation: Option<String>,
     person: String,
     #[serde(rename = "at")]
     _at: Value,
@@ -331,31 +339,47 @@ struct SeveralFields {
     reason: Option<String>,
 }
 
-/// A batch of an act on several, by its head; `shape` may be left out.
+/// A batch of an act: by its head, whose `shape` may be left out, or an
+/// elaboration's by its correlation id alone.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HeadFields {
-    claim: String,
-    version: String,
+    #[serde(default)]
+    claim: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
     #[serde(default)]
     shape: Option<String>,
+    #[serde(default)]
+    correlation: Option<String>,
 }
 
 impl HeadFields {
     /// The batch that it names, refused where its shape is none of a
-    /// batch's.
+    /// batch's, or where it names a batch in both ways or in neither.
     fn head(self) -> Result<Head, String> {
+        let (claim, version) =
+            match (self.claim, self.version, self.correlation) {
+                (Some(claim), Some(version), None) => (claim, version),
+                (None, None, Some(id)) if self.shape.is_none() => return Ok(Head::Correlation(id)),
+                _ => return Err(
+                    "a batch is named by its head's claim and version, or by its correlation alone"
+                        .to_owned(),
+                ),
+            };
         let shape = self
             .shape
             .map(|name| {
                 Shape::from_name(&name).ok_or_else(|| {
-                    format!("a batch's shape is narrative, revision or ruling: {name} is not")
+                    format!(
+                        "a batch's shape is elaboration, narrative, revision or ruling: {name} is not"
+                    )
                 })
             })
             .transpose()?;
-        Ok(Head {
-            claim: self.claim,
-            version: self.version,
+        Ok(Head::Version {
+            claim,
+            version,
             shape,
         })
     }
@@ -499,11 +523,15 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `fixed`, the newest event that the host's store had fixed, and the act.
 /// An act on a batch gives `act`, `accept`, `send_back` or `drop`, `claim`
 /// and `version` of the batch's head, and `reason`, which may be left out.
+/// An act on an elaboration's batch may give `correlation`, its correlation
+/// id, in place of the two.
 /// An act on several batches gives, in place of `claim` and `version`,
 /// `batches`, a JSON array of the head of each batch that it answers, its
-/// `claim`, its `version` and its `shape`, which may be left out: one
+/// `claim`, its `version` and its `shape`, which may be left out, or the
+/// `correlation` alone of an elaboration's batch: one
 /// signed part takes all of them, or the act is refused and names the batch
-/// that refuses it, in words that start `the batch of <claim>@<version>`.
+/// that refuses it, in words that start `the batch of <claim>@<version>`,
+/// or `the batch of <correlation>`.
 /// An act on an intent gives `intent`, its name, in place of `claim`:
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
@@ -638,6 +666,8 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
     let several = fields.contains_key("batches");
     let needed: &[&str] = if several {
         &SEVERAL_FIELDS
+    } else if fields.contains_key("correlation") {
+        &ELABORATION_FIELDS
     } else {
         &ACT_FIELDS
     };
@@ -654,7 +684,13 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
         (read.act, heads, read.person, read.reason)
     } else {
         let read: ActFields = as_read(fields, "act")?;
-        let head = Head::of(read.claim, read.version);
+        let head = HeadFields {
+            claim: read.claim,
+            version: read.version,
+            shape: None,
+            correlation: read.correlation,
+        }
+        .head()?;
         (read.act, vec![head], read.person, read.reason)
     };
     let ending = ending_of(&act)?;

@@ -171,6 +171,7 @@ fn found_by_an_old_versions_scenarios() {
                     repositories: vec!["shop".to_owned()],
                     contexts: Vec::new(),
                 }),
+                correlation: None,
             },
         },
         None,

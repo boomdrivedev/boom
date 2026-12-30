@@ -1034,6 +1034,7 @@ fn a_context_the_log_does_not_hold() {
                 repositories: Vec::new(),
                 contexts,
             }),
+            correlation: None,
         },
     };
     place.append_by_hand(
@@ -1108,6 +1109,7 @@ fn a_binding_to_a_claim_that_is_not_a_context_counts_for_nothing() {
                 repositories: Vec::new(),
                 contexts: vec![format!("money-has-currency@{money}")],
             }),
+            correlation: None,
         },
     };
     place.append_by_hand(&entry, None);
@@ -1147,6 +1149,7 @@ fn a_context_whose_attachment_is_not_its_globs_counts_for_nothing() {
                 repositories,
                 contexts,
             }),
+            correlation: None,
         },
     };
     for (repositories, contexts, words) in [

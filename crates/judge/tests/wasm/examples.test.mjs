@@ -212,6 +212,7 @@ function batchesBySql(db) {
         proposer: JSON.parse(row.proposer),
         repositories: JSON.parse(row.repositories),
         refused: row.refused,
+        correlation: row.correlation,
         versions: versions.filter(({ status }) => status === "proposed"),
         accepted: versions.filter(({ status }) => status === "accepted"),
         closed: versions.filter(({ status }) => !["proposed", "accepted"].includes(status)),
@@ -220,7 +221,7 @@ function batchesBySql(db) {
     });
   const closed = db
     .query(
-      "SELECT shape, claim, version, kind, title, act, number, person, at, reason FROM closed_batches ORDER BY number, position",
+      "SELECT shape, claim, version, kind, title, act, number, person, at, reason, correlation FROM closed_batches ORDER BY number, position",
     )
     .all();
   return { waiting, closed };
@@ -281,9 +282,9 @@ function levelsBySql(db) {
  * in the form of the module's page without the words of a paragraph.
  */
 function pageBySql(db, claim, version) {
-  const { kind, term } = db
+  const { kind, term, correlation } = db
     .query(
-      "SELECT claims.kind, claims.term FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
+      "SELECT claims.kind, claims.term, versions.correlation FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
     )
     .get(claim, version);
   const included = db
@@ -309,6 +310,7 @@ function pageBySql(db, claim, version) {
     claim,
     kind,
     version,
+    correlation,
     paragraphs: db
       .query(
         "SELECT number, kind, fingerprint, html FROM page_paragraphs WHERE claim = ? AND version = ? ORDER BY number",
@@ -924,6 +926,54 @@ describe("the WebAssembly judge", () => {
     const notes = example.waiting.flatMap((batch) => batch.notes.map(({ note }) => note));
     expect(notes.length).toBe(2);
     expect(back).toMatchObject({ act: "rejected", round: "send_back", versions, notes });
+  });
+
+  test("gives the correlation id of a version on its page, and null for a version with none", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const db = loaded(example.events);
+    const pages = example.pages.map((page) => ({
+      page,
+      given: JSON.parse(judge.narrative(page.claim, page.version, address, reader(db))),
+    }));
+    const { claim, version } = example.tables.versions
+      .map(({ name, version, correlation }) => ({ claim: name, version, correlation }))
+      .find(({ correlation }) => correlation === null);
+    const none = JSON.parse(judge.narrative(claim, version, address, reader(db)));
+    db.close();
+    expect(pages.some(({ page }) => typeof page.correlation === "string")).toBe(true);
+    for (const { page, given } of pages) {
+      expect(given.correlation).toBe(page.correlation);
+    }
+    expect(none.correlation).toBe(null);
+  });
+
+  test("answers an elaboration's batch by its correlation id, alone and in a list, and refuses an id with no such batch", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const db = loaded(example.events);
+    const act = (named) =>
+      judge.act(
+        JSON.stringify({
+          act: "accept",
+          person: example.accepter,
+          at: JSON.parse(last.args.signed).at,
+          fixed: last.number,
+          ...named,
+        }),
+        reader(db),
+      );
+    const { correlation } = batch;
+    const alone = JSON.parse(act({ correlation }));
+    const listed = JSON.parse(act({ batches: [{ correlation }] }));
+    expect(() => act({ correlation: "run-z" })).toThrow("run-z");
+    db.close();
+    expect(listed).toEqual(alone);
+    expect(batch.versions.length).toBeGreaterThan(1);
+    expect(JSON.parse(alone.signed)).toMatchObject({
+      act: "accepted",
+      versions: batch.versions.map(({ claim, version }) => ({ name: claim, version })),
+    });
   });
 
   test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {

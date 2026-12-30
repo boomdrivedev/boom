@@ -278,7 +278,14 @@ fn a_tools_arguments_are_its_commands() {
     assert_eq!(
         arguments(query),
         (
-            names(&["repository", "if_declared", "paths", "elaboration"]),
+            names(&[
+                "repository",
+                "if_declared",
+                "paths",
+                "elaboration",
+                "correlation",
+                "after"
+            ]),
             vec![]
         )
     );
@@ -286,6 +293,12 @@ fn a_tools_arguments_are_its_commands() {
         query["inputSchema"]["properties"]["elaboration"]["type"],
         "string"
     );
+    for argument in ["correlation", "after"] {
+        assert_eq!(
+            query["inputSchema"]["properties"][argument]["type"], "string",
+            "{argument}"
+        );
+    }
     assert_eq!(query["inputSchema"]["properties"]["paths"]["type"], "array");
     assert_eq!(
         query["inputSchema"]["properties"]["paths"]["items"]["type"],

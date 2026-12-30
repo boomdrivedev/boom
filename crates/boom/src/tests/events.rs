@@ -580,6 +580,7 @@ fn a_blob_that_does_not_hash() {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let forged = boom::entry::Blob {
@@ -629,6 +630,7 @@ fn a_blob_that_no_event_carries() {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])]);
@@ -679,6 +681,7 @@ pub(super) fn proposal_naming(body: Option<&[u8]>, files: &[&[u8]]) -> boom::ent
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -1435,14 +1438,26 @@ impl Seeded {
                 key: format!("ssh-ed25519 AAAA{}", self.hex(20)),
                 owner: self.coin(),
             },
-            1 => Act::Proposed {
-                claim: Box::new(self.proposal()),
-                imported: self.some(|s| Box::new(s.imported())),
-                attach: self.some(|s| Attach {
-                    repositories: s.list(Self::kebab),
-                    contexts: s.list(Self::edge),
-                }),
-            },
+            1 => {
+                let mut claim = self.proposal();
+                let correlation = self.some(Self::words);
+                if correlation.is_some() {
+                    // No event that holds a correlation id holds an
+                    // elaboration as an origin.
+                    claim.origin.retain(|origin| {
+                        !matches!(origin, boom::claim::Origin::Elaboration { .. })
+                    });
+                }
+                Act::Proposed {
+                    claim: Box::new(claim),
+                    imported: self.some(|s| Box::new(s.imported())),
+                    attach: self.some(|s| Attach {
+                        repositories: s.list(Self::kebab),
+                        contexts: s.list(Self::edge),
+                    }),
+                    correlation,
+                }
+            }
             2 => Act::Accepted {
                 versions: versions(self),
             },
@@ -1677,25 +1692,30 @@ fn without_nulls(value: &mut Value) {
 }
 
 /// The names of the events whose definition holds `entry`, the oldest
-/// version first. A version that names its intents is no `v1.Proposed`, a
-/// relationship is a `v8.Proposed` alone, and a version that names an
-/// elaboration or supersedes a claim is none.
+/// version first. A version that names its intents is no `v1.Proposed`, one
+/// with a correlation id neither that nor a `v5.Proposed`, a relationship is
+/// a `v8.Proposed` alone, a version whose origin is an elaboration is
+/// neither a `v7.Proposed` nor a `v8.Proposed`, and one that supersedes a
+/// claim is no `v8.Proposed`.
 fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
     boom::entry::events_of(entry.act.name())
         .iter()
         .copied()
         .filter(|name| match &entry.act {
-            boom::entry::Act::Proposed { claim, .. } => {
+            boom::entry::Act::Proposed {
+                claim, correlation, ..
+            } => {
                 let relates = claim.relationship.is_some();
+                let elaborates = claim
+                    .origin
+                    .iter()
+                    .any(|origin| matches!(origin, boom::claim::Origin::Elaboration { .. }));
                 match *name {
-                    "v1.Proposed" => !relates && claim.intents.is_empty(),
-                    "v8.Proposed" => {
-                        claim.supersedes.is_none()
-                            && !claim.origin.iter().any(|origin| {
-                                matches!(origin, boom::claim::Origin::Elaboration { .. })
-                            })
-                    }
-                    _ => !relates,
+                    "v1.Proposed" => !relates && claim.intents.is_empty() && correlation.is_none(),
+                    "v5.Proposed" => !relates && correlation.is_none(),
+                    "v7.Proposed" => !relates && !elaborates,
+                    "v8.Proposed" => claim.supersedes.is_none() && !elaborates,
+                    other => unreachable!("{other} holds no proposal"),
                 }
             }
             _ => true,
@@ -1709,9 +1729,10 @@ fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
 /// its act's events: an accept to `accepted_entry` of version 1 and of
 /// version 2, which the cloud writes, a reject to `rejected_entry` of
 /// each, a relationship to `proposed_entry` of version 8 alone, another
-/// proposal to that of version 5, of version 1 where its claim names no
-/// intent, and of version 8 where it names no elaboration and supersedes
-/// no claim, and each act on an intent to the
+/// proposal with no correlation id to that of version 5, and of version 1
+/// where its claim names no intent, a proposal with an id or with none to
+/// that of version 7 where it names no elaboration, and of version 8 where
+/// it supersedes no claim either, and each act on an intent to the
 /// definition of its event of version 6.
 #[test]
 fn every_entry_that_boom_writes() {
@@ -1777,6 +1798,13 @@ fn every_entry_that_boom_writes() {
         ("v1.Noted", "/selected", "selected"),
         ("v1.Proposed", "/imported", "imported"),
         ("v1.Proposed", "/attach", "attach"),
+        ("v7.Proposed", "/claim", "claim"),
+        ("v7.Proposed", "/claim/history", "history"),
+        ("v7.Proposed", "/claim/supersedes", "supersession"),
+        ("v7.Proposed", "/claim/origin", "origin"),
+        ("v7.Proposed", "/claim/answers", "answer"),
+        ("v7.Proposed", "/imported", "imported"),
+        ("v7.Proposed", "/attach", "attach"),
         ("v8.Proposed", "/claim", "claim"),
         ("v8.Proposed", "/claim/history", "history"),
         ("v8.Proposed", "/claim/answers", "answer"),
@@ -1804,9 +1832,16 @@ fn every_entry_that_boom_writes() {
     ] {
         objects.push((event, path.to_owned(), definition));
     }
-    // The parts of version 8 that this boom neither reads nor writes.
+    // The parts of versions 7 and 8 that this boom neither reads nor writes:
+    // version 7 gives a relationship's parts in its claim, and this boom
+    // writes each relationship as version 8 does. An accept of an intent
+    // may say what it starts, which this boom reads past.
     let not_read = [
-        ("v8.Proposed", "/correlation"),
+        ("v7.Proposed", "/claim/pattern"),
+        ("v7.Proposed", "/claim/upstream"),
+        ("v7.Proposed", "/claim/downstream"),
+        ("v7.Proposed", "/claim/terms"),
+        ("v7.IntentAnswered", "/starts"),
         ("v8.Proposed", "/claim/testing_tier"),
         ("v8.Proposed", "/claim/planning_tier"),
         ("v8.Proposed", "/claim/supersedes"),
@@ -2277,6 +2312,7 @@ fn naming_intents(intents: &[String]) -> boom::entry::Entry {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -2389,6 +2425,7 @@ fn of_version_8(kind: boom::claim::Kind, name: &str) -> Value {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     serde_json::from_str(&entry.signed_part()).unwrap()
@@ -2434,6 +2471,7 @@ fn version_8_a_decision() {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let mut event = boom::entry::Event::of(&entry.signed_part(), None, &[body]);
@@ -2465,13 +2503,138 @@ fn version_8_an_example() {
     no_v8(&signed, "this boom holds no example");
 }
 
-/// A `v8.Proposed` of an invariant that names a correlation id counts for
-/// nothing.
+/// A `v8.Proposed` of an invariant of rule set 14 that names a correlation
+/// id counts, and `boom show` gives the version with that id.
 #[test]
 fn version_8_a_correlation_id() {
     let mut signed = of_version_8(boom::claim::Kind::Invariant, "a-price-is-in-cents");
-    signed["correlation"] = json!("5e0c3b1f9a2d47c8b6e1d0a4f7c92b35");
-    no_v8(&signed, "this boom reads no correlation id");
+    signed["rules"] = json!(14);
+    signed["correlation"] = json!(RUN);
+    let place = super::support::Place::new();
+    place.made();
+    let logged = committed_by_another_program(&place, "v8.Proposed", &signed.to_string());
+    assert_eq!(logged["counted"], true, "{logged}");
+    let version = signed["claim"]["version"].as_str().unwrap();
+    let shown = place.show(&format!("a-price-is-in-cents@{version}"));
+    assert_eq!(shown["correlation"], RUN, "{shown}");
+}
+
+/// The correlation id of an elaboration.
+const RUN: &str = "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35";
+
+/// Commits `signed` as another program's event `name` to a new store, giving
+/// the store and the entry as `boom log --json` gives it.
+fn alone_in(name: &str, signed: &Value) -> (super::support::Place, Value) {
+    let place = super::support::Place::new();
+    place.made();
+    let logged = committed_by_another_program(&place, name, &signed.to_string());
+    (place, logged)
+}
+
+/// Asserts that `logged` counts for nothing, with `words` in its reason.
+fn for_nothing(logged: &Value, words: &str) {
+    assert_eq!(logged["counted"], false, "{logged}");
+    let reason = logged["reason"].as_str().unwrap();
+    assert!(reason.contains(words), "{words}: {reason}");
+}
+
+/// A `v7.Proposed` of a decision with a body and a correlation id, of rule
+/// set 14, counts, and the decision's version is proposed, with that id.
+#[test]
+fn version_7_a_decision() {
+    let place = super::support::Place::new();
+    place.made();
+    let body = boom::entry::Blob::of(super::support::DECISION.as_bytes());
+    let claim = boom::claim::Proposal::new(
+        boom::claim::Kind::Decision,
+        "a-price-is-held-in-cents",
+        "A price is held in cents.",
+        Vec::new(),
+        Some(body.fingerprint.clone()),
+        None,
+        None,
+    );
+    let target = format!("a-price-is-held-in-cents@{}", claim.version);
+    let entry = Entry {
+        at: 1_763_424_600,
+        rules: 14,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-1".to_owned(),
+        },
+        act: Act::Proposed {
+            claim: Box::new(claim),
+            imported: None,
+            attach: None,
+            correlation: Some(RUN.to_owned()),
+        },
+    };
+    let mut event = boom::entry::Event::of(&entry.signed_part(), None, &[body]);
+    event.name = "v7.Proposed".to_owned();
+    place.commit_by_hand(&[event]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    let shown = place.show(&target);
+    assert_eq!(shown["status"], "proposed", "{shown}");
+    assert_eq!(shown["correlation"], RUN, "{shown}");
+}
+
+/// A `v7.Proposed` of an invariant that names no correlation id counts, and
+/// its version has none.
+#[test]
+fn version_7_with_no_correlation_id() {
+    let signed = of_version_8(boom::claim::Kind::Invariant, "a-price-is-in-cents");
+    let (place, logged) = alone_in("v7.Proposed", &signed);
+    assert_eq!(logged["counted"], true, "{logged}");
+    let version = signed["claim"]["version"].as_str().unwrap();
+    let shown = place.show(&format!("a-price-is-in-cents@{version}"));
+    assert_eq!(shown["correlation"], Value::Null, "{shown}");
+}
+
+/// A `v7.Proposed` of the kind `relationship`, in the form that version 5
+/// gives one, counts for nothing: a relationship is a `v8.Proposed`.
+#[test]
+fn version_7_a_relationship() {
+    let example = published::file("v5", "Proposed")["examples"][0].clone();
+    let signed: Value = serde_json::from_str(example["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["claim"]["kind"], "relationship");
+    let (_, logged) = alone_in("v7.Proposed", &signed);
+    for_nothing(&logged, "a relationship is a v8.Proposed");
+}
+
+/// A `v1.Proposed` and a `v5.Proposed` of an invariant that names a
+/// correlation id each count for nothing, and the reason names the events
+/// that hold one.
+#[test]
+fn version_7_or_8_alone_holds_a_correlation_id() {
+    for name in ["v1.Proposed", "v5.Proposed"] {
+        let mut signed = of_version_8(boom::claim::Kind::Invariant, "a-price-is-in-cents");
+        signed["rules"] = json!(14);
+        signed["correlation"] = json!(RUN);
+        let (_, logged) = alone_in(name, &signed);
+        for_nothing(
+            &logged,
+            "a version with a correlation id is a v7.Proposed or a v8.Proposed",
+        );
+    }
+}
+
+/// A `v7.Proposed` whose correlation id is empty, and one whose id has 129
+/// characters, each brought by the sync, count for nothing.
+#[test]
+fn version_7_an_id_out_of_its_length() {
+    for id in [String::new(), "é".repeat(129)] {
+        let mut signed = of_version_8(boom::claim::Kind::Invariant, "a-price-is-in-cents");
+        signed["rules"] = json!(14);
+        signed["correlation"] = json!(id);
+        let place = super::support::Place::new();
+        place.made();
+        let mut event = boom::entry::Event::of(&signed.to_string(), None, &[]);
+        event.name = "v7.Proposed".to_owned();
+        place.brought(&[(event.name.as_str(), event.args())]);
+        let logged = place.log().pop().unwrap();
+        for_nothing(&logged, "a correlation id has 1 to 128 characters");
+    }
 }
 
 /// A `v8.Proposed` of a context that names a testing tier counts for
