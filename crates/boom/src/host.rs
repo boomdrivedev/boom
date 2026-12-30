@@ -155,6 +155,12 @@ const WAIT: Duration = Duration::from_secs(30);
 /// How often a command looks again at a `boom host` it waits for.
 const LOOK_AGAIN: Duration = Duration::from_millis(25);
 
+/// How long a `boom host` that starts asks again for its folder's lock
+/// before it says that another runs. A command holds the lock for an
+/// instant only, where it looks whether the folder is free or keeps the
+/// log of the `boom host` before, and a `boom host` holds it while it runs.
+const LOCK_WAIT: Duration = Duration::from_secs(1);
+
 /// How long the sends of one commit may run before the commit goes on.
 pub const SEND_BOUND: Duration = Duration::from_secs(15);
 
@@ -1645,9 +1651,16 @@ fn words(failure: &Failure) -> String {
     }
 }
 
-/// Takes the lock of the folder `folder` with no wait, so one `boom host`
-/// runs for it: not run where one runs.
+/// Takes the lock of the folder `folder` with no wait: not run where
+/// another holds it.
 pub fn lock(folder: &Path) -> Result<File, Failure> {
+    lock_within(folder, Duration::ZERO)
+}
+
+/// Takes the lock of the folder `folder`, so one `boom host` runs for it,
+/// asking again for up to `within` where another holds it: not run where
+/// one holds it still.
+fn lock_within(folder: &Path, within: Duration) -> Result<File, Failure> {
     std::fs::create_dir_all(folder).map_err(|error| {
         Failure::not_run(format!(
             "the folder {} could not be made: {error}",
@@ -1666,16 +1679,26 @@ pub fn lock(folder: &Path) -> Result<File, Failure> {
                 path.display()
             ))
         })?;
-    match file.try_lock() {
-        Ok(()) => Ok(file),
-        Err(TryLockError::WouldBlock) => Err(Failure::not_run(format!(
-            "a boom host runs for the folder {}",
-            folder.display()
-        ))),
-        Err(TryLockError::Error(error)) => Err(Failure::not_run(format!(
-            "the lock {} could not be taken: {error}",
-            path.display()
-        ))),
+    let until = std::time::Instant::now() + within;
+    loop {
+        match file.try_lock() {
+            Ok(()) => return Ok(file),
+            Err(TryLockError::WouldBlock) if std::time::Instant::now() < until => {
+                std::thread::sleep(LOOK_AGAIN);
+            }
+            Err(TryLockError::WouldBlock) => {
+                return Err(Failure::not_run(format!(
+                    "a boom host runs for the folder {}",
+                    folder.display()
+                )))
+            }
+            Err(TryLockError::Error(error)) => {
+                return Err(Failure::not_run(format!(
+                    "the lock {} could not be taken: {error}",
+                    path.display()
+                )))
+            }
+        }
     }
 }
 
@@ -2108,6 +2131,8 @@ pub fn run_with_waits(
 
 /// `boom host` as [`run_with_waits`] runs it, as the resident `resident`:
 /// its version and its log, the seam where a test's host is of a version.
+/// It asks for the folder's lock for up to [`LOCK_WAIT`], so a command that
+/// holds the lock for an instant does not keep it from starting.
 /// Once it holds the folder's lock, it starts weir-resident's run with the
 /// folder as its state folder, which refuses a host older than the newest
 /// version that has run there, writing why, and binds no socket then
@@ -2119,7 +2144,7 @@ pub fn run_as(
     waits: Waits,
     resident: &Resident,
 ) -> Result<(), Failure> {
-    let lock = lock(folder)?;
+    let lock = lock_within(folder, LOCK_WAIT)?;
     let runtime = weir_resident::tasks::runtime(64)
         .map_err(|error| Failure::not_run(format!("no runtime could be made: {error}")))?;
     let answered = runtime.block_on(async {

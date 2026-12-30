@@ -117,6 +117,28 @@ fn a_second_boom_host_exits_3() {
     assert!(host::lock(&place.store).is_ok());
 }
 
+/// A command that looks whether the folder is free holds its lock for an
+/// instant: a boom host that starts in that instant asks for the lock
+/// again, and runs once the command lets it go.
+#[test]
+fn a_boom_host_that_starts_while_a_command_looks_at_the_lock() {
+    let place = Place::new();
+    let look = host::lock(&place.store).unwrap();
+    let folder = place.store.clone();
+    let starting = std::thread::spawn(move || host::run(&folder, None));
+    // Long enough for the host to find the lock held, and far less than it
+    // asks for the lock.
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let refused = starting.is_finished();
+    look.unlock().unwrap();
+    if refused {
+        panic!("boom host ended at the look: {:?}", starting.join());
+    }
+    host::answers(&place.store).unwrap();
+    assert!(super::support::end_any_host(&place.store));
+    starting.join().unwrap().unwrap();
+}
+
 /// boom host leads the store of a drive that an account's `host.toml`
 /// names, with the cloud as its backend, and the stores of a drive that
 /// no account holds and of the drive `local`, with none.
