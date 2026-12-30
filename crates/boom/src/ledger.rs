@@ -333,6 +333,7 @@ pub fn schema() -> SchemaBuilder {
         .materialize::<Recorded, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Appended, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V7Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V8Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))

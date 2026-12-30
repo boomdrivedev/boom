@@ -2061,7 +2061,8 @@ impl Laid {
         }
         for shown in &self.notes {
             let held = was.notes.get(&shown.note.name);
-            if held.is_some_and(|held| *held == shown.json().to_string()) {
+            let given = shown.json().to_string();
+            if held == Some(&given) {
                 continue;
             }
             if held.is_some() {
