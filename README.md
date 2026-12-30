@@ -45,10 +45,14 @@ claims that hold.
   version of a claim that names the intents it came from, version 6
   the five events of an intent, and version 7 `v7.IntentAnswered`, a
   person's accept, reject or split of an intent's version, which boom
-  writes in place of version 6's answer, and `v7.Proposed` and `v7.RepositorySet`,
-  which boom does not read yet. Version 8 holds `v8.Proposed`, as which
-  boom writes a relationship, and `v8.Deprecated` and `v8.RepositorySet`,
-  which boom does not read yet. An accept
+  writes in place of version 6's answer, `v7.Proposed`, the version of a
+  claim that carries a correlation id, and `v7.RepositorySet`, which boom
+  does not read yet. Version 8 holds `v8.Proposed`, as which
+  boom writes a relationship, with its correlation id where it has one,
+  and `v8.Deprecated` and `v8.RepositorySet`, which boom does not read
+  yet. Five events of the set stop boom's tables: `v3.Recorded`,
+  `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and
+  `v8.RepositorySet`. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
   each with the same signed part, judged by the same rules: boom writes
@@ -175,6 +179,22 @@ claims that hold.
   base and the claims that rest on the claim. `boom show --artifact
   <fingerprint>` writes the bytes of a file that boom keeps. boom builds
   the graph from the edges when asked, and keeps no graph.
+- **A version carries the correlation id of the run that made it.** One
+  value says which elaboration proposed a version, or which place that no
+  elaboration started. Its launcher sets `BOOM_CORRELATION`, and `boom
+  propose`, `boom supersede`, both imports and the tools of `boom mcp`
+  write the value in each version that they propose; no argument gives it.
+  An id has 1 to 128 characters, and boom reads nothing from it but
+  whether two are the same. It is no part of a version's fingerprint, and
+  a new draft carries the id of its own run. Beside the variable boom
+  refuses `--origin elaboration:<repository>/<name>`, since the id names
+  the elaboration, and takes an origin that is a file or a commit. `boom
+  show` gives the id of each version and under each note. `boom query
+  --correlation <id>` gives each version of the id that is not withdrawn,
+  with its open notes, and `--after <entry>` gives those that a later
+  entry proposed. `boom wait`, `boom acts`, `boom accept` and `boom page`
+  take `--correlation <id>` too. Rule set 14 brings the id, and an id in
+  an entry of an earlier rule set makes it count for nothing.
 - **A term is a word and its meaning in one context, one repository or
   the whole system.** A term binds the one context that defines it:
   `boom propose term <word> <meaning> --context <name>` proposes it.
@@ -673,7 +693,9 @@ claims that hold.
   elaboration is the one that the version it is on names as its origin.
   `boom query --elaboration <repository>/<name>` gives the open notes of
   that elaboration's versions, each with its claim, for the round that
-  answers them. A note on a version of no elaboration gives none.
+  answers them. A note on a version of no elaboration gives none. Each
+  note also gives the correlation id of its version, and `boom query
+  --correlation <id>` gives the open notes on the versions of that id.
 - **boom computes the design book.** An outline is a claim that holds
   the order of a view: `boom propose outline <name> "<title>" --view
   book --narrative <name> ...` names the narratives of the book in
@@ -714,9 +736,12 @@ claims that hold.
   notes. A view of the claims accepts and rejects nothing: it gives the
   command, and a person runs it with the key.
 - **A person accepts a batch with one sign.** Boom computes from the
-  log's links what waits on a person, and no agent makes it: a narrative
-  with the proposed claims that it includes, a revision with its cause,
+  log's links what waits on a person, and no agent makes it: an
+  elaboration, the proposed versions of one correlation id, two or more,
+  with what a narrative among them includes; a narrative
+  with the proposed claims that it includes; a revision with its cause;
   and each other proposed claim alone, a ruling. `boom accept
+  --correlation <id>` accepts each proposed version of the id. `boom accept
   <narrative>@<version>` accepts the narrative and each proposed version
   that it includes, and boom refuses it while it includes a rejected,
   withdrawn or superseded version. `boom propose --cause <claim>` names the claim
@@ -728,7 +753,12 @@ claims that hold.
   "Waiting on you", with the number in the bar. It gives one command
   for every batch, and the person picks batches with a box on each to
   get one command for those. `boom accept` takes `--cause` more than
-  one time.
+  one time. The page of a version with a correlation id says what it was
+  made in, and links to a page that lists every version of the id, with
+  the acts on those that wait together; `boom page --correlation <id>`
+  opens it. Where a version joined an elaboration's batch after the page
+  was drawn, its accept, send back or drop asks for no key and writes
+  nothing, and the batch says that its versions changed.
 - **A person ends a round on a batch in one of three acts.** The person
   accepts the batch, sends it back with its open notes, or drops it, in
   one entry that their key signs one time. `boom reject
@@ -767,7 +797,8 @@ claims that hold.
   <name>@<version>` reads the log until the person's round on that
   version, or on the newest draft of its line, ends. `boom wait --origin
   <origin>` waits until no version of that origin waits, and gives the
-  last round that ended. It prints each act with each note that a send
+  last round that ended, and `boom wait --correlation <id>` does the same
+  for the versions of an id. It prints each act with each note that a send
   back names, and exits 0 on an accept, 3 on a send back, 4 on a drop, a
   reject or a withdrawal, and 5 when `--timeout` ends first. `--json`
   gives `boom-wait/1`. It writes nothing, and holds the store only while
@@ -778,7 +809,8 @@ claims that hold.
   `boom wait` gives it. It names the origin's versions alone, and gives
   the notes on their claims alone. It then gives each version of the
   origin that waits, and the log's last settled entry, which the reader
-  saves as its next position. An entry is settled once the cloud holds
+  saves as its next position. `--correlation <id>` in place of `--origin`
+  gives the same for the versions of an id. An entry is settled once the cloud holds
   it, and at once on a drive that no account holds. A later act comes
   once it is settled. So a send back reaches its reader while other
   versions wait, and a reader that was away misses no act. `--json` gives
@@ -848,6 +880,12 @@ boom note money-has-currency@<version> --paragraph 0 --selected "its currency" \
 boom reject shop-end-to-end@<version> --send-back
 boom wait --origin elaboration:shop/the-refunds --timeout 9m
 boom acts --origin elaboration:shop/the-refunds --after 12
+BOOM_CORRELATION=refunds-1 boom propose invariant refund-within-payment \
+  "A refund never exceeds the payment." --repository shop --provenance run-8
+boom query --correlation refunds-1 --after 12
+boom accept --correlation refunds-1
+boom wait --correlation refunds-1 --timeout 9m
+boom page --correlation refunds-1
 boom send
 boom sends --after 12
 boom query --elaboration shop/the-refunds

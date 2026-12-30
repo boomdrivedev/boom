@@ -38,22 +38,24 @@ Version 5 holds `v5.Proposed`, the version of a claim that names the
 intents it came from, version 6 the five events of an intent, and
 version 7 `v7.IntentAnswered`, a person's accept, reject or split of an
 intent's version, which boom writes in place of version 6's answer,
-and `v7.Proposed` and `v7.RepositorySet`, which boom does not read yet.
+`v7.Proposed`, as which boom writes a version that carries a correlation
+id and is no relationship, and `v7.RepositorySet`, which boom does not read
+yet.
 Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
-writes a relationship between two contexts and nothing else, and
+writes a relationship between two contexts and nothing else, with its
+correlation id where it has one, and
 `v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
 judge reads a `v8.Proposed` of each kind but `example`, and refuses by name
-a correlation id, a context's testing tier or planning tier, and a list of
-superseded claims. Boom opens each
+a context's testing tier or planning tier, and a list of superseded
+claims. Boom opens each
 store offering each event of the pinned set, by the list that weir
 generates, so `boom key add` and `boom key remove` commit. boom host and a command
 that holds the store alone commit only an event that the judge reads and
 whose permission is `boomdrive.host.report`. The judge gives each event's
 name a reading: `read`, `skip`, where the set marks an event that it does
-not read skippable, or `stop`, for any other. Six events of the set
-stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.Proposed`,
-`v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet`. No tool may
-write one of the six before each host of its drive runs a boom that
+not read skippable, or `stop`, for any other. Five events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet`. No tool may
+write one of the five before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
 log and the sync go on. An entry of a rule set later than `judge::RULES`,
@@ -95,8 +97,9 @@ names, then its person's acts on each intent that the intent's state
 allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
 `several-batches` acts on several batches in one entry, and
-`relationships` a relationship of each form, and `context-map` each part
-of the context map.
+`relationships` a relationship of each form, `context-map` each part
+of the context map, and `correlation-ids` versions of two correlation ids
+and the batch of an elaboration.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -354,6 +357,17 @@ the claims that a decision changes with `--changes`, and to the file or
 commit that it came from with `--origin`, a file that boom keeps by its
 fingerprint or `git:<repository>@<commit>:<path>`, and to the
 elaboration that made it with `--origin elaboration:<repository>/<name>`.
+From rule set 14 a version carries a correlation id, one opaque value of 1
+to 128 characters that says which elaboration, or which place that no
+elaboration started, proposed it. Its launcher sets `BOOM_CORRELATION`, and
+`boom propose`, `boom supersede`, both imports and the tools of `boom mcp`
+write it beside `claim` in the entry; no argument gives it, and it is no
+part of the version's fingerprint. Beside the variable boom refuses an
+elaboration as the origin. `boom show` gives the id, each note gives its
+version's as `correlation`, the column `correlation` of `versions` holds
+it, and `boom query --correlation <id> [--after <entry>]` gives each
+version of the id that is not withdrawn, with the open notes on them
+(`a-version-carries-the-correlation-id-of-the-place-that-proposed-it`).
 Each edge to a claim stores the version that it meant, and `boom show`
 marks it out of date, gives the versions by base and the claims that
 rest on a claim, and writes a kept file with `--artifact`.
@@ -530,6 +544,19 @@ with the log's last settled entry, and writes nothing. The tables `intents`,
 `intent_versions` and `claim_intents` hold them. `boom mcp` serves
 `intent_propose`, `intents` and `intent_show`, and no person's act on
 an intent.
+A batch that waits has one of four shapes, which `batch.rs` of the judge
+gives: an elaboration, two proposed versions or more of one correlation id
+with each proposed version that a narrative among them includes; a
+narrative with its proposed claims; a revision with its cause; and a
+ruling, each other version alone, one version alone of an id among them.
+An act names an elaboration's batch by its id, since its head can change,
+and `boom accept --correlation <id>` accepts each proposed version of the
+id. The form of an elaboration's batch gives each version that its act
+takes, and `boom page` signs no act on one that it did not give. The page
+of a version with an id says "Made in" and links to `/made-in/<id>`, which
+lists every version of the id and gives the acts on its batch, and `boom
+page --correlation <id>` opens it
+(`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`).
 A person ends a round on a waiting batch in one of three acts, each in
 one entry that their key signs one time: accept, send back with the open
 notes, or drop
@@ -559,15 +586,16 @@ upstream holds it, and each entry is in a store with no upstream; `boom
 sends`, `boom acts` and `boom intent acts` give nothing after the last
 settled one, whose number a store opened alone reads as its last sync left
 it. No tool of `boom mcp` sends.
-`boom wait <name>@<version>` and `boom wait --origin <origin>` read the
-log until the round on that version, or on each version of that origin,
-ends, which the judge crate computes from the store's tables, and give
+`boom wait <name>@<version>`, `boom wait --origin <origin>` and `boom wait
+--correlation <id>` read the log until the round on that version, or on
+each version of that origin or of that correlation id, ends, which the judge crate computes from the store's tables, and give
 each act with each note that a send back names: exit 0 on an accept, 3
 on a send back, 4 on a drop, a reject or a withdrawal, and 5 when
 `--timeout` ends first
 (`boom-wait-returns-when-the-persons-round-ends`). It writes nothing,
 the tool that runs the work waits with it, and no tool of `boom mcp`
-waits. `boom acts --origin <origin> --after <entry>` gives each act after a
+waits. `boom acts --origin <origin> --after <entry>`, or `--correlation
+<id>` in place of the origin, gives each act after a
 reader's position that closed a version of an origin, as soon as it is
 made and in the form that `boom wait` gives it, the versions of the origin
 that wait, and the log's last settled entry, which the reader saves as its
