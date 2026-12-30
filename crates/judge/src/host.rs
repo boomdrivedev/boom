@@ -861,7 +861,8 @@ mod tests {
                         "counts",
                         "proposer",
                         "repositories",
-                        "refused"
+                        "refused",
+                        "correlation"
                     ],
                     &json!(["batch", "shape"]),
                 ),
@@ -889,8 +890,18 @@ mod tests {
                 (
                     "closed_batches",
                     vec![
-                        "number", "position", "shape", "claim", "version", "kind", "title", "act",
-                        "person", "at", "reason"
+                        "number",
+                        "position",
+                        "shape",
+                        "claim",
+                        "version",
+                        "kind",
+                        "title",
+                        "act",
+                        "person",
+                        "at",
+                        "reason",
+                        "correlation"
                     ],
                     &json!(["number", "position"]),
                 ),
