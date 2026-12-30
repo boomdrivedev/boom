@@ -27,5 +27,5 @@ inputs:
   # To move the pin: the commit in the URL, then `devenv update schemas`, then
   # the Rust of crates/judge/src/events, as README.md says.
   schemas:
-    url: github:boomdrivedev/schemas/520da9352c925a82e326a4b1a15f1f9d0d6e2f88
+    url: github:boomdrivedev/schemas/8636a05e1e55a86ab3f4e09db46838313daa95da
     flake: false
