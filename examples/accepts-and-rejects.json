@@ -356,7 +356,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"invariant\",\"version\":\"7a7370188186\",\"base\":null,\"statement\":\"Every amount is kept in cents.\",\"body\":null}"
+        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"invariant\",\"version\":\"7a7370188186\",\"base\":null,\"statement\":\"Every amount is kept in cents.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "amounts-in-cents",
@@ -375,7 +376,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"invariant\",\"version\":\"ca50a26d2c9b\",\"base\":\"7a7370188186\",\"statement\":\"Every amount is kept in cents of its currency.\",\"body\":null,\"cause\":\"money-names-its-currency@c4cb30711f3d\"}"
+        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"invariant\",\"version\":\"ca50a26d2c9b\",\"base\":\"7a7370188186\",\"statement\":\"Every amount is kept in cents of its currency.\",\"body\":null,\"cause\":\"money-names-its-currency@c4cb30711f3d\"}",
+        "correlation": null
       },
       {
         "name": "discounts-are-percentages",
@@ -394,7 +396,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"discounts-are-percentages\",\"kind\":\"invariant\",\"version\":\"7c57e91555cb\",\"base\":null,\"statement\":\"A discount is a percentage of its price.\",\"body\":null}"
+        "proposal": "{\"name\":\"discounts-are-percentages\",\"kind\":\"invariant\",\"version\":\"7c57e91555cb\",\"base\":null,\"statement\":\"A discount is a percentage of its price.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "invoices-are-numbered",
@@ -413,7 +416,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"invoices-are-numbered\",\"kind\":\"invariant\",\"version\":\"1d84971839b7\",\"base\":null,\"statement\":\"Each invoice has a number.\",\"body\":null}"
+        "proposal": "{\"name\":\"invoices-are-numbered\",\"kind\":\"invariant\",\"version\":\"1d84971839b7\",\"base\":null,\"statement\":\"Each invoice has a number.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "invoices-never-change",
@@ -432,7 +436,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"invoices-never-change\",\"kind\":\"invariant\",\"version\":\"73e396ffd7fb\",\"base\":null,\"statement\":\"An invoice never changes.\",\"body\":null}"
+        "proposal": "{\"name\":\"invoices-never-change\",\"kind\":\"invariant\",\"version\":\"73e396ffd7fb\",\"base\":null,\"statement\":\"An invoice never changes.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "invoices-never-change",
@@ -451,7 +456,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"invoices-never-change\",\"kind\":\"invariant\",\"version\":\"c35cec766bc4\",\"base\":\"73e396ffd7fb\",\"statement\":\"An invoice never changes once it is issued.\",\"body\":null}"
+        "proposal": "{\"name\":\"invoices-never-change\",\"kind\":\"invariant\",\"version\":\"c35cec766bc4\",\"base\":\"73e396ffd7fb\",\"statement\":\"An invoice never changes once it is issued.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "money-end-to-end",
@@ -470,7 +476,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"money-end-to-end\",\"kind\":\"narrative\",\"version\":\"a3d564312cc5\",\"base\":null,\"statement\":\"Money, end to end\",\"body\":\"bc22bedaad493317c0aa887a32b2175f5276151fcd9f60621737c4742d7144e9\",\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"amounts-in-cents@7a7370188186\"]}"
+        "proposal": "{\"name\":\"money-end-to-end\",\"kind\":\"narrative\",\"version\":\"a3d564312cc5\",\"base\":null,\"statement\":\"Money, end to end\",\"body\":\"bc22bedaad493317c0aa887a32b2175f5276151fcd9f60621737c4742d7144e9\",\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"amounts-in-cents@7a7370188186\"]}",
+        "correlation": null
       },
       {
         "name": "money-names-its-currency",
@@ -489,7 +496,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"money-names-its-currency\",\"kind\":\"invariant\",\"version\":\"c4cb30711f3d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}"
+        "proposal": "{\"name\":\"money-names-its-currency\",\"kind\":\"invariant\",\"version\":\"c4cb30711f3d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "prices-include-tax",
@@ -508,7 +516,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"prices-include-tax\",\"kind\":\"invariant\",\"version\":\"93b04c4c8764\",\"base\":null,\"statement\":\"Every price includes its tax.\",\"body\":null}"
+        "proposal": "{\"name\":\"prices-include-tax\",\"kind\":\"invariant\",\"version\":\"93b04c4c8764\",\"base\":null,\"statement\":\"Every price includes its tax.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "refunds-name-their-payment",
@@ -527,7 +536,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}"
+        "proposal": "{\"name\":\"refunds-name-their-payment\",\"kind\":\"invariant\",\"version\":\"c089d5301ed8\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "status-read-from-events",
@@ -546,7 +556,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"3f8a07e039c9\",\"base\":\"febbd1c3e80e\",\"statement\":\"No record holds its status, and each reads it from its events.\",\"body\":null,\"cause\":\"money-names-its-currency@c4cb30711f3d\"}"
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"3f8a07e039c9\",\"base\":\"febbd1c3e80e\",\"statement\":\"No record holds its status, and each reads it from its events.\",\"body\":null,\"cause\":\"money-names-its-currency@c4cb30711f3d\"}",
+        "correlation": null
       },
       {
         "name": "status-read-from-events",
@@ -565,7 +576,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}"
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -1185,7 +1197,8 @@
         "counts": "1 invariant",
         "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
         "repositories": "[]",
-        "refused": null
+        "refused": null,
+        "correlation": null
       }
     ],
     "waiting_batch_versions": [
@@ -1215,7 +1228,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 10,
@@ -1228,7 +1242,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 13,
@@ -1241,7 +1256,8 @@
         "act": "rejected",
         "person": "bo",
         "at": 1763424000,
-        "reason": "Billing decides these."
+        "reason": "Billing decides these.",
+        "correlation": null
       },
       {
         "number": 13,
@@ -1254,7 +1270,8 @@
         "act": "rejected",
         "person": "bo",
         "at": 1763424000,
-        "reason": "Billing decides these."
+        "reason": "Billing decides these.",
+        "correlation": null
       },
       {
         "number": 15,
@@ -1267,7 +1284,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [],
@@ -1397,6 +1415,7 @@
       "claim": "invoices-never-change",
       "version": "c35cec766bc4",
       "kind": "invariant",
+      "correlation": null,
       "title": "An invoice never changes once it is issued.",
       "counts": "1 invariant",
       "proposer": {
@@ -1425,6 +1444,7 @@
       "claim": "money-end-to-end",
       "version": "a3d564312cc5",
       "kind": "narrative",
+      "correlation": null,
       "title": "Money, end to end",
       "act": "accepted",
       "number": 6,
@@ -1437,6 +1457,7 @@
       "claim": "money-names-its-currency",
       "version": "c4cb30711f3d",
       "kind": "invariant",
+      "correlation": null,
       "title": "Every amount names its currency.",
       "act": "accepted",
       "number": 10,
@@ -1449,6 +1470,7 @@
       "claim": "prices-include-tax",
       "version": "93b04c4c8764",
       "kind": "invariant",
+      "correlation": null,
       "title": "Every price includes its tax.",
       "act": "rejected",
       "number": 13,
@@ -1461,6 +1483,7 @@
       "claim": "discounts-are-percentages",
       "version": "7c57e91555cb",
       "kind": "invariant",
+      "correlation": null,
       "title": "A discount is a percentage of its price.",
       "act": "rejected",
       "number": 13,
@@ -1473,6 +1496,7 @@
       "claim": "refunds-name-their-payment",
       "version": "c089d5301ed8",
       "kind": "invariant",
+      "correlation": null,
       "title": "A refund names its payment.",
       "act": "accepted",
       "number": 15,
@@ -1486,6 +1510,7 @@
       "claim": "money-end-to-end",
       "kind": "narrative",
       "version": "a3d564312cc5",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1615,8 +1640,8 @@
         "fixed": 19,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAeD_13XbpxmfTqVh5VU8wj0sEmUD_AGKdc4JXYRu55SlPToyaRO2WRj1Ky4KhAdxTS888P5qs5hLa_445ZUDDp",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEByBV7pnt2CYCbxgfMoC388-FQNhms8aeHWSEEjsokdfoMnGre4ublM7NFeslX_OiJle5-Nl7w0idvtoIVBdMzZ",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1643,8 +1668,8 @@
         "fixed": 19,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECYyQE5wWZIPp0VAn9wzj18cvAuvzT5Kw9KbEux87dTNJR1mB8ofyykgh8YleqPqMXuw2LsQhyqBrZBjgapRwz-",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED3tQ-PSOhtm-Oh44l6phUCtMdg9joYEd_sdbRGSuyufeH0Hdx4JwSnxIFQz4-vSi4Ng5XD25HgnyHg1Z9c-dhh",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1671,8 +1696,8 @@
         "fixed": 19,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECK9pc1h8FT7nJs2_7EJ0_1WJ4dQsrDQWTnTplR-XFrWI8RqYn3oAGvAjEXNPdX1uSF1XxG3cE5ghV7g1bEaaeQ",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":19,\"head\":\"ce63d4746341bd0fc6e43c56950e6e6c271f560602c36c91d61364aa0251293b\"},\"signers_last_act\":\"46a8f89c573e323ebadd839c5d0b22ff911e44a4bf16f0c3e45bea27204cbaf8\",\"name\":\"invoices-never-change\",\"version\":\"c35cec766bc4\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEACtmTyf7tnnZprTBANlHUGWpdCtBbGGDZZWKUZy9D6wHDTypzRc9eIHpcnVKA-VXx4f8VMKNTyJhz651y4_2HB",
       "authors": {
         "person": "ada",
         "versions": [
