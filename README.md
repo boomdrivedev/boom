@@ -269,7 +269,10 @@ claims that hold.
   `rejected` or `split` where an answer ends it, and only a person's act moves it. `boom propose` and
   `boom supersede` take `--intent`, an intent version that the claim came
   from, any number of times, and a version that names one is a
-  `v5.Proposed`. `boom intents` lists the intents with their state and
+  `v5.Proposed`. A next version that names none serves those of the
+  version that it amends, each at its newest version, but one that a
+  person ended; `--no-intent` says that it serves none, and the answer
+  says which intents it serves and where they came from. `boom intents` lists the intents with their state and
   their claims, `boom intent show <name>` gives one with its versions and
   acts, and `boom intent acts --after <entry>` gives each act on an
   intent after a reader's position, with the log's last settled entry,

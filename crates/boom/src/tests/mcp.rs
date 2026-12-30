@@ -206,6 +206,7 @@ fn a_tools_arguments_are_its_commands() {
                 "narratives",
                 "cause",
                 "intents",
+                "no_intent",
                 "pattern",
                 "between",
                 "upstream",
@@ -263,6 +264,7 @@ fn a_tools_arguments_are_its_commands() {
         "a claim takes no scenarios"
     );
     assert_eq!(properties["system"]["type"], "boolean");
+    assert_eq!(properties["no_intent"]["type"], "boolean");
     assert_eq!(properties["statement"]["type"], "string");
     assert_eq!(
         arguments(tool(&tools, "show")),
@@ -393,6 +395,48 @@ fn a_proposal_through_its_tool() {
     assert_eq!(entry["act"], "proposed");
     assert_eq!(entry["actor"], json!({"agent": {"provenance": "run-1"}}));
     assert_eq!(entry["signature"], Value::Null);
+}
+
+/// The tool's answer says which intents a next version serves and where
+/// they came from, and that a version serves none.
+#[test]
+fn a_next_versions_intents_through_the_tool() {
+    let place = Place::new();
+    let ada = place.made();
+    let intent = place.json(&[
+        "intent",
+        "propose",
+        "money-is-clear",
+        "Each buyer reads what they pay.",
+        "--key",
+        &ada,
+    ]);
+    let named = format!("money-is-clear@{}", intent["version"].as_str().unwrap());
+    let mut first = a_proposal();
+    first["intents"] = json!(["money-is-clear"]);
+    let first = text(&place.call("propose", first));
+    let base = first["version"].as_str().unwrap();
+    let mut next = a_proposal();
+    next["amends"] = json!(base);
+    next["statement"] = json!("Every amount names its currency by its code.");
+    let mut none = next.clone();
+    let answer = text(&place.call("propose", next));
+    assert_eq!(answer["intents"], json!([named]), "{answer}");
+    assert_eq!(answer["intents_from"], "base");
+    assert_eq!(
+        answer["serves"],
+        json!([format!(
+            "intent: {named}, carried over from money-has-currency@{base}, which serves {named}"
+        )])
+    );
+    none["amends"] = answer["version"].clone();
+    none["no_intent"] = json!(true);
+    let answer = text(&place.call("propose", none));
+    assert_eq!(answer["intents"], json!([]), "{answer}");
+    assert_eq!(
+        answer["serves"],
+        json!(["it serves no intent: the proposal says so"])
+    );
 }
 
 #[test]

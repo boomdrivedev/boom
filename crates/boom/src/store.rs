@@ -2742,6 +2742,18 @@ pub fn contexts_of(db: &dyn Db, name: &str, version: &str) -> Result<Vec<String>
     contexts.as_deref().map_or(Ok(Vec::new()), from_json)
 }
 
+/// The names of the intents that the version `name@version` serves, in its
+/// order; none where the tables hold no such version.
+pub fn intents_of(db: &dyn Db, name: &str, version: &str) -> Result<Vec<String>, Failure> {
+    db.rows(
+        "SELECT intent FROM claim_intents WHERE name = ? AND version = ? ORDER BY position",
+        &binds![name, version],
+    )?
+    .into_iter()
+    .map(|row| row.get(0))
+    .collect()
+}
+
 /// The names of the contexts whose accepted version has a glob in
 /// `repository`, sorted.
 pub fn contexts_in(db: &dyn Db, repository: &str) -> Result<Vec<String>, Failure> {
