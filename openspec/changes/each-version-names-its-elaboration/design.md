@@ -186,7 +186,7 @@ elaboration's life. This is what needs them, and what does not.
 | Part | Needs the publish |
 |---|---|
 | The judge, the events, the tables, the batch, every command and page (tasks 1 to 9) | no. The pinned set holds `correlation` in `v7.Proposed` and `v8.Proposed`, and the value comes from a variable that any launcher or test can set |
-| The pin on the branch `stable` (task 10) | yes. The branch comes with the publish, and `each-pin-on-main-is-on-its-dependency-channel` holds main to it |
+| The pin on the branch `main` of the published schemas (task 10) | yes. The task stays open on this change until a person publishes, and the pin then names the published commit on that `main`. No branch `stable` is made for it |
 
 Outside boom, the value waits too. The launch offer that names the elaboration
 is one of the forms, and flume can give the elaboration's id only once the

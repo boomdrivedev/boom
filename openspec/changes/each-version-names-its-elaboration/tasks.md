@@ -56,8 +56,8 @@ at least one test.
 
 ## 8. The examples
 
-- [ ] 8.1 `crates/boom/src/tests/examples.rs` holds the scenario of the example `correlation-ids`, the check of what the examples hold asks for versions with an id, and `write_examples` has written `examples/` again: each old example keeps its events and gains the field and the column alone. Tests named `correlation_ids_` prove both scenarios of ledger-examples' "The examples hold versions with a correlation id": `sluice exec main -- moon run boom:test-files -- tests::examples::correlation_ids_` passes
-- [ ] 8.2 Boom makes each example's rows of its events, and the examples hold rule sets 0 to 14 and `v7.Proposed`: `sluice exec main -- moon run boom:test-files -- tests::examples::an_example_replayed` and `sluice exec main -- moon run boom:test-files -- tests::examples::what_the_examples_hold` pass
+- [x] 8.1 `crates/boom/src/tests/examples.rs` holds the scenario of the example `correlation-ids`, the check of what the examples hold asks for versions with an id, and `write_examples` has written `examples/` again: each old example keeps its events and gains the field and the column alone. Tests named `correlation_ids_` prove both scenarios of ledger-examples' "The examples hold versions with a correlation id": `sluice exec main -- moon run boom:test-files -- tests::examples::correlation_ids_` passes
+- [x] 8.2 Boom makes each example's rows of its events, and the examples hold rule sets 0 to 14 and `v7.Proposed`: `sluice exec main -- moon run boom:test-files -- tests::examples::an_example_replayed` and `sluice exec main -- moon run boom:test-files -- tests::examples::what_the_examples_hold` pass
 - [x] 8.3 The WebAssembly test, `crates/judge/tests/wasm/examples.test.mjs`, holds the page of a version of `correlation-ids` to its `correlation`, and the act on an elaboration's batch by its id: `devenv shell -- biome lint crates/judge/tests/wasm/examples.test.mjs` passes, and `judge:test` runs the test at the verify stage
 
 ## 9. The documents
@@ -70,4 +70,4 @@ at least one test.
 
 This task alone needs the publish (design, "What waits for the publish").
 
-- [ ] 10.1 `devenv.yaml` and `devenv.lock` pin a commit of the branch `stable` of the published schemas whose Boom store holds `correlation` in version 7's `Proposed`, the Rust of the events is written from it, and an event that the older pin lacked has a reading. `root:pins` stands in main's `require`, with the network, and its test is no longer ignored: `devenv shell -- headwater check` passes
+- [ ] 10.1 `devenv.yaml` and `devenv.lock` pin the published commit on the branch `main` of the published schemas whose Boom store holds `correlation` in version 7's `Proposed`, the Rust of the events is written from it, and an event that the older pin lacked has a reading. `root:pins` stands in main's `require`, with the network, and its test is no longer ignored: `devenv shell -- headwater check` passes

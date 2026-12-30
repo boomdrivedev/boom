@@ -17,7 +17,7 @@ This change takes in two units that never began, and closes both:
 - `boom-records-the-proposing-places-correlation-id`: the id on each version,
   the batch, and the commands that read by it.
 - `boom-links-takes-the-stable-set-with-the-correlation`: the pin of the
-  published schemas moves to a commit of their branch `stable`.
+  published schemas moves to the published commit on their branch `main`.
 
 Both were written for
 `a-version-carries-the-correlation-id-of-the-place-that-proposed-it@e830360a792b`,
@@ -66,7 +66,8 @@ which `@a99220c79976` replaced. Of the older version:
   `boom page --correlation <id>` opens the elaboration's versions with the
   acts of its batch.
 - **The pin names the published set.** Last, and only once the forms are
-  published, `devenv.yaml` pins a commit of the branch `stable`.
+  published, `devenv.yaml` pins the published commit on the branch `main` of the
+  schemas. The task of the pin stays open on this change until then.
 
 Left out, each a piece of its own:
 
