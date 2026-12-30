@@ -35,7 +35,7 @@ model {
       }
     }
     host = container 'boom host' {
-      description 'Leads the ledgers of a computer and syncs them'
+      description 'Keeps the ledgers of a computer open and syncs them'
       metadata {
         paths [
           'crates/boom/src/host.rs',
@@ -91,12 +91,12 @@ model {
     }
     command -[calls]-> host 'starts, asks'
     command -[calls]-> judge 'judges with'
-    command -[calls]-> ledger 'reads and writes'
+    command -[calls]-> ledger 'opens where no host runs'
     command -[calls]-> kept 'reads and writes'
     page -[calls]-> command 'signs through'
     page -[calls]-> host 'starts, asks'
     page -[calls]-> judge 'judges with'
-    page -[calls]-> ledger 'reads and writes'
+    page -[calls]-> ledger 'opens where no host runs'
     page -[calls]-> kept 'shows images from'
     host -[calls]-> judge 'judges with'
     host -[calls]-> ledger 'reads and writes'
