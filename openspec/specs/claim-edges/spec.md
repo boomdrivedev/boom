@@ -237,6 +237,54 @@ An `origin` edge SHALL name a file that boom keeps, a file in a commit, or an el
 - **WHEN** an agent runs `boom supersede` of an accepted decision with `--intent orders-ship-in-a-day`
 - **THEN** boom exits 0, and the entry of the new version holds `intents` with the intent's words
 
+### Requirement: A next version serves the intents of the version before it
+
+Where the proposal names no intent, a version that amends another SHALL serve each intent that the other serves, in its order. Boom SHALL store each at its words, or its newest version where none is `accepted`, as if the proposal had named it. An intent that is `done`, `canceled`, `rejected` or `split` SHALL NOT be carried over. A proposal that names intents SHALL serve those alone. `--no-intent` SHALL give a version that serves none, and boom SHALL refuse it beside `--intent`.
+
+#### Scenario: An intent carried over at its newest version
+
+- **WHEN** the accepted version of `each-order-ships-in-a-day` serves `orders-ship-in-a-day@<v1>`, a person then gives the intent the words `<v2>`, and an agent proposes the claim's next version with `--amends` and no `--intent`
+- **THEN** the entry holds `intents` `["orders-ship-in-a-day@<v2>"]`, `intents_from` is `base`, and `serves` names the version that the intent was carried over from
+
+#### Scenario: A next version that names other intents
+
+- **WHEN** the version before serves `orders-ship-in-a-day`, and an agent proposes the next one with `--intent orders-are-tracked`
+- **THEN** the entry holds the version of `orders-are-tracked` alone, and `intents_from` is `proposal`
+
+#### Scenario: A next version that serves none
+
+- **WHEN** the version before serves `orders-ship-in-a-day`, and an agent proposes the next one with `--no-intent`
+- **THEN** the entry names no intent, and the answer says `it serves no intent: the proposal says so`
+
+#### Scenario: Both flags
+
+- **WHEN** an agent proposes a claim with `--intent orders-ship-in-a-day --no-intent`
+- **THEN** boom exits 2 and appends nothing
+
+#### Scenario: An intent that ended
+
+- **WHEN** the version before serves one intent that is `done`, one that is `canceled` and one in progress, and an agent proposes the next one with no `--intent`
+- **THEN** the entry holds the intent in progress alone, and the answer names each of the two others with its state
+
+#### Scenario: A supersession that keeps a claim
+
+- **WHEN** an agent runs `boom supersede <claim to retire> <claim to keep>` with no `--intent`, and the accepted version of the claim to keep serves an intent in progress
+- **THEN** the new version serves that intent
+
+### Requirement: The answer to a proposal says which intents the version serves
+
+The answer of `boom propose`, of `boom supersede` and of the tool `propose` SHALL say which intents the version serves and where they came from, and, where it serves none, that it does and why. The JSON SHALL give the lines as `serves`, the intent versions as `intents`, and each one not carried over, with its state, as `intents_left`. `intents_from` SHALL be `proposal`, `base` for the version that it amends, or null for a first version that names none.
+
+#### Scenario: Every intent ended
+
+- **WHEN** the one intent of the version before is `done`, and an agent proposes the next one with no `--intent`
+- **THEN** the entry names no intent, and the answer names the done intent and says that the version serves none
+
+#### Scenario: No intent before it
+
+- **WHEN** an agent proposes a first version with no `--intent`, and then its next version with none
+- **THEN** each answer says that the version serves no intent
+
 ### Requirement: A version's intents are part of its content
 
 The intents that a version names SHALL be part of its content, so that its fingerprint covers them. A version that names no intent SHALL keep the fingerprint of its content as boom gave it before intents came.

@@ -520,9 +520,12 @@ which answer a version that waits
 `intent.rs` holds each to the intent's state
 (`an-intent-is-proposed-in-progress-done-or-canceled`). `boom propose`
 and `boom supersede` take `--intent`, and a version that names its
-intents is a `v5.Proposed`. `boom intents` lists the intents with their
-state and claims, `boom intent show` gives one, and `boom intent acts
---after <entry>` gives the acts on intents after a reader's position,
+intents is a `v5.Proposed`. A next version that names none serves those
+of the version that it amends, each at its newest version, but an intent
+that a person ended; `--no-intent` says that it serves none, and the
+answer says which it serves and where they came from. `boom intents`
+lists the intents with their state and claims, `boom intent show` gives
+one, and `boom intent acts --after <entry>` gives the acts on intents after a reader's position,
 with the log's last settled entry, and writes nothing. The tables `intents`,
 `intent_versions` and `claim_intents` hold them. `boom mcp` serves
 `intent_propose`, `intents` and `intent_show`, and no person's act on

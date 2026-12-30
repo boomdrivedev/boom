@@ -19,6 +19,7 @@ use crate::claim::{Binding, History, Kind, Origin, Proposal};
 use crate::db::{Db, Stopped};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
+use crate::intent::{Intent, IntentState};
 use crate::judge::{self, Proof, State, Verdict};
 use crate::notes::{elaboration_json, selected_json, Shown};
 use crate::relationship::{
@@ -293,9 +294,15 @@ enum Command {
         /// An intent version that the version came from, `<name>` or
         /// `<name>@<version>` of an intent of the store; any number of
         /// times. A name stores the intent's words, or its newest version
-        /// where none of its versions is accepted.
+        /// where none of its versions is accepted. With none given, a
+        /// version that amends another serves the intents that the other
+        /// serves, each at its newest version, but one that a person ended.
         #[arg(long = "intent", value_name = "INTENT")]
         intents: Vec<String>,
+        /// The version serves no intent, whatever the version that it
+        /// amends serves.
+        #[arg(long, conflicts_with = "intents")]
+        no_intent: bool,
         #[command(flatten)]
         relating: Relating,
     },
@@ -618,9 +625,15 @@ enum Command {
         /// An intent version that the version came from, `<name>` or
         /// `<name>@<version>` of an intent of the store; any number of
         /// times. A name stores the intent's words, or its newest version
-        /// where none of its versions is accepted.
+        /// where none of its versions is accepted. With none given, a
+        /// version that amends another serves the intents that the other
+        /// serves, each at its newest version, but one that a person ended.
         #[arg(long = "intent", value_name = "INTENT")]
         intents: Vec<String>,
+        /// The version serves no intent, whatever the version that it
+        /// amends serves.
+        #[arg(long, conflicts_with = "intents")]
+        no_intent: bool,
         /// The agent's session or run.
         #[arg(long, value_name = "TEXT", conflicts_with = "key")]
         provenance: Option<String>,
@@ -1904,6 +1917,7 @@ fn execute(
             narratives,
             cause,
             intents,
+            no_intent,
             relating,
         } => propose(
             &path?,
@@ -1928,6 +1942,7 @@ fn execute(
                 narratives,
                 cause,
                 intents,
+                no_intent,
                 relating,
                 supersedes: None,
                 kept_body: None,
@@ -1945,6 +1960,7 @@ fn execute(
             reason,
             answers,
             intents,
+            no_intent,
             provenance,
             key,
         } => supersede(
@@ -1958,6 +1974,7 @@ fn execute(
                 reason,
                 answers,
                 intents,
+                no_intent,
                 provenance,
             },
             key.as_deref().map(|key| given_key(key, env)).as_ref(),
@@ -3611,6 +3628,8 @@ struct Proposed {
     /// The intents it came from, each `<name>` or `<name>@<version>`, as
     /// given.
     intents: Vec<String>,
+    /// Whether it says that it serves no intent.
+    no_intent: bool,
     /// How the two contexts of a relationship relate, as given.
     relating: Relating,
     /// The accepted version it supersedes, which `boom supersede` names.
@@ -3885,6 +3904,23 @@ fn resolve_term(state: &State, given: &str, context: &str) -> Result<String, Fai
     Ok(format!("{given}@{version}"))
 }
 
+/// The version of `intent` that new work takes: the intent's words, or its
+/// newest version where none of its versions is accepted
+/// (an-intent-has-versions-and-work-keeps-the-version-it-started-with).
+fn newest_of(intent: &Intent) -> String {
+    intent
+        .words
+        .clone()
+        .or_else(|| intent.head().map(|held| held.intent.version.clone()))
+        .or_else(|| {
+            intent
+                .versions
+                .last()
+                .map(|held| held.intent.version.clone())
+        })
+        .unwrap_or_default()
+}
+
 /// The intent versions that `--intent` names, as an entry stores them,
 /// `<name>@<version>`, each one time in the order first given: for a name,
 /// the intent's words, or its newest version where none of its versions
@@ -3899,24 +3935,113 @@ fn resolve_intents(state: &State, given: &[String]) -> Result<Vec<String>, Failu
                 .intents
                 .get(one)
                 .ok_or_else(|| Failure::refused(format!("no intent holds the name {one}")))?;
-            let version = intent
-                .words
-                .clone()
-                .or_else(|| intent.head().map(|held| held.intent.version.clone()))
-                .or_else(|| {
-                    intent
-                        .versions
-                        .last()
-                        .map(|held| held.intent.version.clone())
-                })
-                .unwrap_or_default();
-            format!("{one}@{version}")
+            format!("{one}@{}", newest_of(intent))
         };
         if !resolved.contains(&stored) {
             resolved.push(stored);
         }
     }
     Ok(resolved)
+}
+
+/// The intents that a proposed version serves, and where they came from.
+struct Served {
+    /// Each intent version, `<name>@<version>`, in order.
+    intents: Vec<String>,
+    /// `proposal` where the proposal names them or says that it serves
+    /// none, `base` where the version that it amends gave them, and none
+    /// for a first version that names no intent.
+    from: Option<&'static str>,
+    /// Each intent version of the base that the version does not serve,
+    /// since a person ended the intent, with the intent's state.
+    left: Vec<(String, IntentState)>,
+    /// What the answer says of them, one line each.
+    lines: Vec<String>,
+}
+
+/// The intents that the version `proposed` serves: those that it names;
+/// none, where it says so; else those that the version it amends serves,
+/// each at its newest version, but for an intent that is done or canceled,
+/// or that an answer ended (everything-done-for-an-intent-names-it-by-version).
+fn served(state: &State, proposed: &Proposed) -> Result<Served, Failure> {
+    let mut served = Served {
+        intents: Vec::new(),
+        from: None,
+        left: Vec::new(),
+        lines: Vec::new(),
+    };
+    if proposed.no_intent {
+        served.from = Some("proposal");
+        served
+            .lines
+            .push("it serves no intent: the proposal says so".to_owned());
+        return Ok(served);
+    }
+    if !proposed.intents.is_empty() {
+        served.from = Some("proposal");
+        served.intents = resolve_intents(state, &proposed.intents)?;
+        served.lines = served
+            .intents
+            .iter()
+            .map(|intent| format!("intent: {intent}, which the proposal names"))
+            .collect();
+        return Ok(served);
+    }
+    let Some(base) = &proposed.amends else {
+        served.lines.push(
+            "it serves no intent: it is a first version, and the proposal names none; --intent names one"
+                .to_owned(),
+        );
+        return Ok(served);
+    };
+    served.from = Some("base");
+    let before = format!("{}@{base}", proposed.name);
+    // The judge refuses a base that the claim does not have.
+    let of_base = state
+        .holding(&proposed.name, base)
+        .and_then(|claim| claim.version(base))
+        .map_or(&[][..], |version| &version.proposal.intents);
+    for stored in of_base {
+        let name = stored
+            .split_once('@')
+            .map_or(stored.as_str(), |(name, _)| name);
+        let intent = state.intents.get(name).ok_or_else(|| {
+            Failure::not_run(format!(
+                "the store holds no intent {name}, which {before} serves"
+            ))
+        })?;
+        match intent.state {
+            IntentState::Proposed | IntentState::InProgress => {
+                let newest = format!("{name}@{}", newest_of(intent));
+                served.lines.push(format!(
+                    "intent: {newest}, carried over from {before}, which serves {stored}"
+                ));
+                served.intents.push(newest);
+            }
+            IntentState::Done
+            | IntentState::Canceled
+            | IntentState::Rejected
+            | IntentState::Split => {
+                served.lines.push(format!(
+                    "not carried over from {before}: {stored}, whose intent is {}",
+                    intent.state.words()
+                ));
+                served.left.push((stored.clone(), intent.state));
+            }
+        }
+    }
+    if served.intents.is_empty() {
+        served.lines.push(if served.left.is_empty() {
+            format!(
+                "it serves no intent: the version before it, {before}, serves none; --intent names one"
+            )
+        } else {
+            format!(
+                "it serves no intent: each one of the version before it, {before}, has ended; --intent names one"
+            )
+        });
+    }
+    Ok(served)
 }
 
 /// The origins `--origin` names, each one time, in the order given,
@@ -4336,6 +4461,17 @@ fn propose(
             .names
             .extend(context::names(&bound).into_iter().map(str::to_owned));
     }
+    // A version that names no intent serves those of its base, which are
+    // read first.
+    if let (Some(base), true, false) = (
+        &proposed.amends,
+        proposed.intents.is_empty(),
+        proposed.no_intent,
+    ) {
+        scope
+            .intents
+            .extend(store.read(|conn| store::intents_of(conn, &proposed.name, base))?);
+    }
     let mut blobs: Vec<&[u8]> = body.as_deref().into_iter().collect();
     blobs.extend(files.iter().map(Vec::as_slice));
     if let Some(kept) = &kept {
@@ -4451,14 +4587,20 @@ fn propose(
             .as_deref()
             .map(|given| resolve_edge(state, "cause", given))
             .transpose()?;
-        let intents = resolve_intents(state, &proposed.intents)?;
+        let served = served(state, &proposed)?;
         let proposal = version_of(
             attach.as_ref(),
-            [source, changes, includes, narratives, intents],
+            [
+                source,
+                changes,
+                includes,
+                narratives,
+                served.intents.clone(),
+            ],
             cause,
             relationship,
         );
-        made = Some(proposal.clone());
+        made = Some((proposal.clone(), served));
         Ok(Entry {
             at: env.clock.now(),
             rules: crate::judge::RULES,
@@ -4471,7 +4613,7 @@ fn propose(
             },
         })
     })?;
-    let proposal = made.expect("a proposal written was made");
+    let (proposal, served) = made.expect("a proposal written was made");
     let claim = state
         .holding(&proposal.name, &proposal.version)
         .expect("a proposal written is in the state");
@@ -4528,8 +4670,8 @@ fn propose(
     if let Some(cause) = &proposal.cause {
         words.push_str(&format!("cause: {cause}\n"));
     }
-    for intent in &proposal.intents {
-        words.push_str(&format!("intent: {intent}\n"));
+    for line in &served.lines {
+        words.push_str(&format!("{line}\n"));
     }
     if let Some(supersession) = &proposal.supersedes {
         words.push_str(&format!("supersedes: {}\n", supersession.claim));
@@ -4561,6 +4703,13 @@ fn propose(
             "narratives": proposal.narratives,
             "cause": proposal.cause,
             "intents": proposal.intents,
+            "intents_from": served.from,
+            "intents_left": served
+                .left
+                .iter()
+                .map(|(intent, state)| json!({"intent": intent, "state": state.as_str()}))
+                .collect::<Vec<_>>(),
+            "serves": served.lines,
             "accept": accept,
             "plan_words": plan_words,
     });
@@ -4744,6 +4893,7 @@ struct Superseding {
     reason: Option<String>,
     answers: Vec<String>,
     intents: Vec<String>,
+    no_intent: bool,
     provenance: Option<String>,
 }
 
@@ -4832,6 +4982,7 @@ fn supersede(
         narratives: Vec::new(),
         cause: None,
         intents: given.intents.clone(),
+        no_intent: given.no_intent,
         relating: Relating::default(),
         supersedes: Some(supersedes),
         kept_body: None,
