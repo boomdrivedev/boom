@@ -386,7 +386,7 @@ impl HeadFields {
 }
 
 /// The fields that an act on an intent takes, in the order a refusal looks
-/// for them; `into` may be left out.
+/// for them; `into` and `starts` may be left out.
 const INTENT_ACT_FIELDS: [&str; 6] = ["act", "intent", "version", "person", "at", "fixed"];
 
 /// An act on an intent as `act` reads it, its numbers read apart
@@ -404,6 +404,8 @@ struct IntentActFields {
     _fixed: Value,
     #[serde(default)]
     into: Vec<MadeFields>,
+    #[serde(default)]
+    starts: Option<String>,
 }
 
 /// An intent that a split makes, as `act` reads it.
@@ -458,12 +460,14 @@ fn ending_of(word: &str) -> Result<Ending, String> {
 }
 
 /// The act on an intent that `word`, the word of its command, names, a
-/// split into `into`; refused where another act names intents to make.
-fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
+/// split into `into`, an accept with what it `starts`; refused where
+/// another act names intents to make or what it starts.
+fn move_of(word: &str, into: Vec<Made>, starts: Option<String>) -> Result<IntentMove, String> {
+    let starts_work = starts.is_some();
     let named = match word {
-        "accept" => IntentMove::Accept,
+        "accept" => IntentMove::Accept { starts },
         "reject" => IntentMove::Reject,
-        "split" => return Ok(IntentMove::Split(into)),
+        "split" => IntentMove::Split(into.clone()),
         "done" => IntentMove::Done,
         "reopen" => IntentMove::Reopen,
         "cancel" => IntentMove::Cancel,
@@ -473,13 +477,17 @@ fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
         ))
         }
     };
-    if into.is_empty() {
-        Ok(named)
-    } else {
-        Err(format!(
-            "only a split names the intents it makes: this act is {word}"
-        ))
+    if starts_work && word != "accept" {
+        return Err(format!(
+            "only an accept names what it starts: this act is {word}"
+        ));
     }
+    if !into.is_empty() && word != "split" {
+        return Err(format!(
+            "only a split names the intents it makes: this act is {word}"
+        ));
+    }
+    Ok(named)
 }
 
 /// The time `at` of `fields`, refused where it is not a whole number of 0
@@ -528,7 +536,11 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
 /// for the other three, and, for a split, `into`, the two intents that it
-/// makes, each its `name` and its `subject`. Either may give `stopped`, the
+/// makes, each its `name` and its `subject`. An accept may give `starts`,
+/// the digest of what it starts, 64 lowercase hexadecimal characters, which
+/// the signed part then holds as given; where one press accepts several
+/// intents, the host asks for each accept with the same digest. An act on a
+/// batch or on an intent may give `stopped`, the
 /// event that stopped the host's tables as [`stopped`] gives it, its
 /// `number`, its `event` and its `rules`, or null: the judge reads the
 /// tables and no log, so only the host knows it, and it gives no bytes to
@@ -536,7 +548,8 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// JSON, is not an object, lacks a field, names another act,
 /// gives a time or an entry that is not a whole number from 0 to
 /// 2^53 - 1, holds a field of another form or one that it does not read,
-/// gives a reason with an accept or `into` with an act that is no split,
+/// gives a reason with an accept, `into` with an act that is no split or
+/// `starts` with an act on an intent that is no accept,
 /// or repeats an act that the log holds from the person, and with the
 /// judge's words where the judge refuses the act ([`act::written`],
 /// [`act::written_of_intent`]).
@@ -700,7 +713,7 @@ fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String>
     holds_each(fields, "act", &INTENT_ACT_FIELDS)?;
     // An act of another form is refused with the other fields' forms.
     if let Some(word) = fields["act"].as_str() {
-        move_of(word, Vec::new())?;
+        move_of(word, Vec::new(), None)?;
     }
     let (at, fixed) = at_and_fixed(fields)?;
     let read: IntentActFields = as_read(fields, "act")?;
@@ -713,7 +726,7 @@ fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String>
         })
         .collect();
     Ok(AskedOfIntent {
-        act: move_of(&read.act, into)?,
+        act: move_of(&read.act, into, read.starts)?,
         intent: read.intent,
         version: read.version,
         person: read.person,
@@ -848,7 +861,8 @@ mod tests {
                         "counts",
                         "proposer",
                         "repositories",
-                        "refused"
+                        "refused",
+                        "correlation"
                     ],
                     &json!(["batch", "shape"]),
                 ),
@@ -876,8 +890,18 @@ mod tests {
                 (
                     "closed_batches",
                     vec![
-                        "number", "position", "shape", "claim", "version", "kind", "title", "act",
-                        "person", "at", "reason"
+                        "number",
+                        "position",
+                        "shape",
+                        "claim",
+                        "version",
+                        "kind",
+                        "title",
+                        "act",
+                        "person",
+                        "at",
+                        "reason",
+                        "correlation"
                     ],
                     &json!(["number", "position"]),
                 ),

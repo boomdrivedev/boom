@@ -113,6 +113,7 @@ claims that hold.
   `cloud-acts` holds a member's accept, send back and drop as the cloud
   writes them, in `v2.Accepted` and `v2.Rejected`, and the example
   `intents` holds each act on an intent and each of its states, and
+  `starts` one yes that accepts two intents and names what it starts, and
   `several-batches` one act that answers several batches at once, and
   `relationships` a relationship of each form, and `context-map` each part
   of the context map. Each image of a page keeps the address that its body
@@ -285,6 +286,9 @@ claims that hold.
   moves an intent with `boom intent done`, `boom intent reopen` and
   `boom intent cancel`, each signed with their key. Each answer is one
   `v7.IntentAnswered` event, and each other act one event of version 6.
+  An accept that a page asks for may hold `starts`, the SHA-256 of what
+  the yes starts, which the person signs with the rest: boom holds the
+  form of a new one, and reads nothing from it.
   An intent is `proposed`, `in_progress`, `done` or `canceled`, or
   `rejected` or `split` where an answer ends it, and only a person's act moves it. `boom propose` and
   `boom supersede` take `--intent`, an intent version that the claim came

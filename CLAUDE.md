@@ -96,7 +96,8 @@ that a signature signs over it and the authors of the versions that it
 names, then its person's acts on each intent that the intent's state
 allows, which boom's tests replay; `cloud-acts` holds a member's acts as
 the cloud writes them, in `v2.Accepted` and `v2.Rejected`, and
-`several-batches` acts on several batches in one entry, and
+`several-batches` acts on several batches in one entry, `starts` one yes
+that accepts two intents and names what it starts,
 `relationships` a relationship of each form, `context-map` each part
 of the context map, and `correlation-ids` versions of two correlation ids
 and the batch of an elaboration.

@@ -366,6 +366,11 @@ pub enum Act {
         version: String,
         /// The answer.
         answer: IntentAnswer,
+        /// For an accept that starts work, the digest of what it starts, 64
+        /// lowercase hexadecimal characters, which the person signs with
+        /// the rest. No rule of the judge reads it
+        /// (boom-is-a-claims-engine-that-coordinates-no-work).
+        starts: Option<String>,
         /// For a split, the two first versions that replace the intent, in
         /// the order given; none for an accept or a reject.
         into: Vec<IntentVersion>,
@@ -1015,8 +1020,9 @@ struct IntentProposedPart {
     intent: Box<IntentVersion>,
 }
 
-/// A person's answer to a version of an intent: the version, the answer
-/// and, for a split alone, `into`.
+/// A person's answer to a version of an intent: the version, the answer,
+/// for an accept alone `starts`, and for a split alone `into`. The struct's
+/// read passes over `starts`, whatever it holds, and [`starts_in`] reads it.
 #[derive(Serialize, Deserialize)]
 struct IntentAnsweredPart {
     format: String,
@@ -1036,6 +1042,8 @@ struct IntentAnsweredPart {
     name: String,
     version: String,
     answer: IntentAnswer,
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    starts: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     into: Option<Vec<IntentVersion>>,
 }
@@ -1299,6 +1307,7 @@ impl Entry {
                 name,
                 version,
                 answer,
+                starts,
                 into,
             } => serde_json::to_string(&IntentAnsweredPart {
                 format,
@@ -1311,6 +1320,7 @@ impl Entry {
                 name: name.clone(),
                 version: version.clone(),
                 answer: *answer,
+                starts: starts.clone(),
                 into: Some(into.clone()).filter(|into| !into.is_empty()),
             }),
             Act::IntentMarkedDone { name, version }
@@ -1545,6 +1555,7 @@ impl Entry {
                         name: part.name,
                         version: part.version,
                         answer: part.answer,
+                        starts: starts_in(&value, part.answer),
                         into: part.into.unwrap_or_default(),
                     },
                 })
@@ -1584,6 +1595,21 @@ impl Entry {
             None => Err("it names no act".to_owned()),
         }
     }
+}
+
+/// What the answer `answer`, whose signed part is `value`, starts: its
+/// `starts`, where it is an accept and `starts` has its form. Any other
+/// `starts` is passed over and refuses nothing, since a boom that does not
+/// know the field counts the entry under the same rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under). What boom writes
+/// is held to the form ([`crate::intent::check_new`]).
+fn starts_in(value: &serde_json::Value, answer: IntentAnswer) -> Option<String> {
+    value
+        .get("starts")
+        .filter(|_| answer == IntentAnswer::Accept)
+        .and_then(serde_json::Value::as_str)
+        .filter(|starts| crate::intent::check_starts(starts).is_ok())
+        .map(str::to_owned)
 }
 
 /// Whether a rule set is 0, which a signed part leaves out.
@@ -3300,6 +3326,7 @@ mod tests {
                 name: "a".to_owned(),
                 version: "aaaaaaaaaaaa".to_owned(),
                 answer: IntentAnswer::Accept,
+                starts: None,
                 into: Vec::new(),
             },
         );
@@ -3754,6 +3781,7 @@ mod tests {
                         name: named().0,
                         version: named().1,
                         answer: IntentAnswer::Accept,
+                        starts: None,
                         into: Vec::new(),
                     },
                 ),
@@ -3766,6 +3794,7 @@ mod tests {
                         name: named().0,
                         version: named().1,
                         answer: IntentAnswer::Split,
+                        starts: None,
                         into: into.clone(),
                     },
                 ),
@@ -3801,6 +3830,19 @@ mod tests {
                 ),
                 "v6.IntentCanceled",
             ),
+            (
+                on_an_intent(
+                    true,
+                    Act::IntentAnswered {
+                        name: named().0,
+                        version: named().1,
+                        answer: IntentAnswer::Accept,
+                        starts: Some("9a".repeat(32)),
+                        into: Vec::new(),
+                    },
+                ),
+                "v7.IntentAnswered",
+            ),
         ];
         for (entry, event) in &entries {
             let signed = entry.signed_part();
@@ -3832,6 +3874,14 @@ mod tests {
             )),
             "{accept}"
         );
+        let starting = entries[6].0.signed_part();
+        assert!(
+            starting.ends_with(&format!(
+                r#""answer":"accept","starts":"{}"}}"#,
+                "9a".repeat(32)
+            )),
+            "{starting}"
+        );
         let split = entries[2].0.signed_part();
         assert!(
             split.ends_with(&format!(
@@ -3854,6 +3904,63 @@ mod tests {
             )),
             "{done}"
         );
+    }
+
+    /// An answer reads past a `starts` that is no digest, that stands twice
+    /// or that is beside another answer than an accept, as a boom that does
+    /// not know the field reads past it; the check of a new entry refuses
+    /// each, with no part of the value.
+    #[test]
+    fn an_answer_reads_past_a_starts_out_of_its_form() {
+        let digest = "9a".repeat(32);
+        let answered = |answer, starts| {
+            on_an_intent(
+                true,
+                Act::IntentAnswered {
+                    name: "a".to_owned(),
+                    version: "aaaaaaaaaaaa".to_owned(),
+                    answer,
+                    starts,
+                    into: Vec::new(),
+                },
+            )
+        };
+        let no_digest = "an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not";
+        let no_accept = "only an accept names what it starts: this answer is no accept";
+        let accept = IntentAnswer::Accept;
+        for (answer, starts, why) in [
+            (accept, format!("{:?}", digest.to_uppercase()), no_digest),
+            (accept, format!("{:?}", &digest[1..]), no_digest),
+            (accept, format!("{:?}", ""), no_digest),
+            (accept, "7".to_owned(), no_digest),
+            (accept, "null".to_owned(), no_digest),
+            (accept, format!(r#"{{"digest":"{digest}"}}"#), no_digest),
+            (IntentAnswer::Reject, format!("{digest:?}"), no_accept),
+            (IntentAnswer::Split, format!("{digest:?}"), no_accept),
+        ] {
+            let entry = answered(answer, None);
+            let signed = entry.signed_part();
+            let more = signed.replacen('{', &format!(r#"{{"starts":{starts},"#), 1);
+            assert_eq!(Entry::parse(&more), Ok(entry), "{more}");
+            assert_eq!(
+                crate::intent::check_new(&more),
+                Err(why.to_owned()),
+                "{more}"
+            );
+        }
+        let starting = answered(accept, Some(digest.clone()));
+        let signed = starting.signed_part();
+        assert_eq!(crate::intent::check_new(&signed), Ok(()));
+        let twice = signed.replacen('{', r#"{"starts":7,"#, 1);
+        assert_eq!(Entry::parse(&twice), Ok(starting));
+        for held in [
+            answered(accept, None).signed_part(),
+            answered(IntentAnswer::Reject, None).signed_part(),
+            proposal().signed_part(),
+            "no JSON".to_owned(),
+        ] {
+            assert_eq!(crate::intent::check_new(&held), Ok(()), "{held}");
+        }
     }
 
     /// A version of a claim that names its intents is a `v5.Proposed`, and

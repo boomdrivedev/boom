@@ -36,6 +36,10 @@ const GIFT: &str = "gift-wrap-at-checkout";
 const ORDERS: &str = "orders-ship-in-a-day";
 const RETURNS: &str = "returns-within-a-month";
 
+/// The digest of what a yes starts, the second example of the schema's
+/// `starts`.
+const STARTS: &str = "378fd064fc2d684631cbac6928d127a534bda7a5ce5c6f0982f881297c820957";
+
 /// A person's key that no one touches: it keeps each namespace and message
 /// that a command asks it to sign, and signs none.
 struct Untouched {
@@ -381,6 +385,11 @@ fn each_refusal_of_an_act_on_an_intent() {
         asked.as_object_mut().unwrap().remove(field);
         asked
     };
+    let starting = |act: &str| {
+        let mut asked = changed("act", json!(act));
+        asked["starts"] = json!(STARTS);
+        asked
+    };
     let cases = [
         (without("act"), "the act has no act"),
         (without("version"), "the act has no version"),
@@ -400,8 +409,20 @@ fn each_refusal_of_an_act_on_an_intent() {
             "a split makes two intents: this one makes 0",
         ),
         (
+            changed("starts", json!("9A".repeat(32))),
+            "an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not",
+        ),
+        (
+            starting("reject"),
+            "only an accept names what it starts: this act is reject",
+        ),
+        (
+            starting("done"),
+            "only an accept names what it starts: this act is done",
+        ),
+        (
             changed("claim", json!(RETURNS)),
-            "the act is not as boom reads it: unknown field `claim`, expected one of `act`, `intent`, `version`, `person`, `at`, `fixed`, `into`",
+            "the act is not as boom reads it: unknown field `claim`, expected one of `act`, `intent`, `version`, `person`, `at`, `fixed`, `into`, `starts`",
         ),
         (
             changed("at", json!(1.5)),
@@ -624,7 +645,7 @@ fn no_bytes_to_sign_from_stopped_tables() {
         act::written_of_intent(
             &Stale(db),
             &AskedOfIntent {
-                act: IntentMove::Accept,
+                act: IntentMove::Accept { starts: None },
                 intent: RETURNS.to_owned(),
                 version: "1106102d1dbb".to_owned(),
                 person: "ada".to_owned(),
@@ -772,6 +793,7 @@ fn an_answer_with_a_field_that_boom_does_not_know() {
         name: ORDERS.to_owned(),
         version: proposed["version"].as_str().unwrap().to_owned(),
         answer: boom::entry::IntentAnswer::Accept,
+        starts: None,
         into: Vec::new(),
     };
     brought_with_a_field(&place, &ada, accept, "seen_on");
@@ -781,6 +803,138 @@ fn an_answer_with_a_field_that_boom_does_not_know() {
     );
     assert_eq!(
         place.json(&["intent", "show", ORDERS])["state"],
+        "in_progress"
+    );
+}
+
+/// A place of ada's, her key, and the versions of `ORDERS` and `RETURNS`
+/// that an agent proposed, which wait.
+fn two_that_wait() -> (Place, String, [(&'static str, String); 2]) {
+    let place = Place::new();
+    let ada = place.made();
+    let proposed = [
+        (ORDERS, "Each order ships within a day."),
+        (RETURNS, "A buyer returns an order within a month."),
+    ]
+    .map(|(name, subject)| {
+        let proposed = place.json(&["intent", "propose", name, subject, "--provenance", "run-1"]);
+        (name, proposed["version"].as_str().unwrap().to_owned())
+    });
+    (place, ada, proposed)
+}
+
+/// Ada's accept of `intent@version` as the judge gives it for the page,
+/// read up to the log's last entry, with `starts` where it starts work.
+fn accept_given(place: &Place, intent: &str, version: &str, starts: Option<&str>) -> String {
+    let mut accept = asked("accept", intent, version);
+    accept["fixed"] = json!(place.opened().last().unwrap());
+    if let Some(starts) = starts {
+        accept["starts"] = json!(starts);
+    }
+    let given = judged(place, &accept).unwrap();
+    let signed = given["signed"].as_str().unwrap().to_owned();
+    assert_eq!(
+        URL_SAFE_NO_PAD
+            .decode(given["signed_data"].as_str().unwrap())
+            .unwrap(),
+        boom::sign::signed_data(signed.as_bytes())
+    );
+    signed
+}
+
+/// Brings `signed`, an act on an intent, as the sync brings it with ada's
+/// signature over `over`: the entry as `boom log --json` gives it.
+fn brought_signed(place: &Place, key: &str, signed: &str, over: &str) -> Value {
+    let signature = place
+        .keys
+        .sign_with(Path::new(key), "boom", over.as_bytes());
+    place.synced_by_hand(&[boom::entry::Event::of(signed, Some(&signature), &[])]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["signed"], signed);
+    logged
+}
+
+/// One yes to two intents that wait is two accepts, for each of which the
+/// judge gives a signed part that holds the digest as asked, and nothing
+/// else that an accept without it lacks. Ada's key signs each, boom commits
+/// each, both count, and both intents are in progress.
+#[test]
+fn one_yes_to_two_intents_names_what_it_starts_in_each_accept() {
+    let (place, ada, proposed) = two_that_wait();
+    for (name, version) in &proposed {
+        let signed = accept_given(&place, name, version, Some(STARTS));
+        let without = accept_given(&place, name, version, None);
+        assert_eq!(
+            signed.replace(&format!(r#","starts":"{STARTS}""#), ""),
+            without
+        );
+        assert_ne!(signed, without);
+        let signature = place
+            .keys
+            .sign_with(Path::new(&ada), "boom", signed.as_bytes());
+        let event = boom::entry::Event::of(&signed, Some(&signature), &[]);
+        assert_eq!(event.name, "v7.IntentAnswered");
+        place.opened().commit_events(&[event]).unwrap();
+        let logged = place.log().pop().unwrap();
+        assert_eq!(logged["signed"], signed.as_str());
+        assert_eq!(logged["counted"], true, "{logged}");
+        assert_eq!(
+            place.json(&["intent", "show", name])["state"],
+            "in_progress"
+        );
+    }
+    assert_eq!(place.run(&["verify"]).code, 0);
+}
+
+/// An accept whose `starts` was taken out, or changed, after ada signed it
+/// counts for nothing: her signature covers the digest.
+#[test]
+fn a_starts_changed_after_the_signature() {
+    let (place, ada, [(orders, version), _]) = two_that_wait();
+    let signed = accept_given(&place, orders, &version, Some(STARTS));
+    for changed in [
+        signed.replace(&format!(r#","starts":"{STARTS}""#), ""),
+        signed.replace(STARTS, &"9a".repeat(32)),
+    ] {
+        assert_ne!(changed, signed);
+        let logged = brought_signed(&place, &ada, &changed, &signed);
+        assert_eq!(logged["counted"], false, "{logged}");
+        assert!(
+            logged["reason"]
+                .as_str()
+                .unwrap()
+                .contains("does not verify"),
+            "{logged}"
+        );
+        assert_eq!(place.json(&["intent", "show", orders])["state"], "proposed");
+    }
+}
+
+/// An accept whose `starts` is no digest is refused at a commit, and the
+/// store holds what it held. Where the log holds one, signed whole, it
+/// counts, as it counts for a boom that does not know the field.
+#[test]
+fn a_starts_that_is_no_digest() {
+    let (place, ada, [(orders, version), _]) = two_that_wait();
+    let signed =
+        accept_given(&place, orders, &version, Some(STARTS)).replace(STARTS, "a faster checkout");
+    let signature = place
+        .keys
+        .sign_with(Path::new(&ada), "boom", signed.as_bytes());
+    let rows = place.rows();
+    let event = boom::entry::Event::of(&signed, Some(&signature), &[]);
+    match place.opened().commit_events(&[event]) {
+        Err(Failure::Refused(why)) => assert_eq!(
+            why,
+            "the event v7.IntentAnswered does not hold to its entry's form: an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not"
+        ),
+        other => panic!("boom commits no such accept: {other:?}"),
+    }
+    assert_eq!(place.rows(), rows);
+    let logged = brought_signed(&place, &ada, &signed, &signed);
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(
+        place.json(&["intent", "show", orders])["state"],
         "in_progress"
     );
 }

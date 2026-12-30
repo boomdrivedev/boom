@@ -285,11 +285,39 @@ fn given_act(db: &dyn boom::db::Db, name: &str, asked: &Value) -> Value {
     serde_json::from_str(&given).expect("an act is JSON")
 }
 
+/// The example whose accepts of an intent name what they start.
+const STARTS: &str = "starts";
+
+/// The digest of what a yes to `intents`, each `<name>@<version>`, starts
+/// in the example `starts`: the SHA-256 of the canonical JSON of the
+/// elaboration's subject, its intents, its kind and its repository.
+fn started(intents: &[&str]) -> String {
+    // Each text is ASCII with nothing to escape, and the keys are sorted,
+    // so this is RFC 8785's form.
+    let starts = json!({
+        "intents": intents,
+        "kind": "boomdrive/research@4",
+        "repository": "acme/shop",
+        "subject": "A faster checkout",
+    });
+    boom::sha256_hex(starts.to_string().as_bytes())
+}
+
+/// The digest of the schema's first example of `starts`.
+#[test]
+fn the_digest_of_what_a_yes_starts() {
+    assert_eq!(
+        started(&["checkout-in-under-a-minute@7c41d0e2a9b3"]),
+        "9a10b92a57dbb8acfd772096099849468ca0840f43c5387836c4b670a4dc4ed6"
+    );
+}
+
 /// The acts of `accepter` that the state of each intent of `intents`
 /// allows, in its order, as the judge writes them through the host's
 /// interface: the accept and the reject of its version that waits, and
 /// the split of a proposed intent into two; the mark done and the cancel
-/// of an intent in progress; and the reopen of a done one. Each is at the
+/// of an intent in progress; and the reopen of a done one. In the example
+/// `starts` the accept names what it starts. Each is at the
 /// time of the log's last entry and read up to its last event, and gives
 /// its `asked`, `signed` and `signed_data`, and no `authors`, which the
 /// judge gives of an act on claims alone.
@@ -330,6 +358,10 @@ fn acts_of_intents(
                     {"name": format!("{named}-first-part"), "subject": format!("The first part of {named}.")},
                     {"name": format!("{named}-second-part"), "subject": format!("The second part of {named}.")},
                 ]);
+            }
+            if name == STARTS && act == "accept" {
+                let version = intent[version]["version"].as_str().unwrap();
+                asked["starts"] = json!(started(&[&format!("{named}@{version}")]));
             }
             let given = given_act(db, name, &asked);
             acts.push(json!({
@@ -1216,6 +1248,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "intents",
         description: "Intents of a drive apart from the claims: an agent's draft superseded by a newer draft, which a person splits into two, accepting one and rejecting the other; a person's own intent, which an invariant names with the other intent in progress, marked done, reopened and marked done again; a person's own intent that they cancel; and an agent's intent that waits, which an agent's unsigned accept leaves waiting.",
         run: intents,
+    },
+    Scenario {
+        name: STARTS,
+        description: "A person's yes to two intents that starts one elaboration: an accept of each, both with the same digest of what the yes starts, signed with the rest; and an intent that waits, whose accept names what it starts.",
+        run: starts,
     },
     Scenario {
         name: "relationships",
@@ -2617,10 +2654,67 @@ fn intents(place: &Place) -> &'static str {
             name: "returns-within-a-month".to_owned(),
             version: waits,
             answer: boom::entry::IntentAnswer::Accept,
+            starts: None,
             into: Vec::new(),
         },
     };
     place.commit_by_hand(&[boom::entry::Event::of(&accept.signed_part(), None, &[])]);
+    "ada"
+}
+
+/// The example `starts`: an agent proposes three intents, and ada accepts
+/// two of them with one yes, which starts one elaboration: an accept of
+/// each, as the judge gives it for a page, both with the digest of the whole
+/// (every-answer-to-a-decision-is-a-signed-claim).
+fn starts(place: &Place) -> &'static str {
+    let ada = place.made();
+    let proposed = [
+        (
+            "refunds-reach-the-buyer",
+            "Each refund reaches its buyer within a day.",
+        ),
+        (
+            "checkout-in-under-a-minute",
+            "Users complete checkout in under a minute.",
+        ),
+        ("orders-ship-in-a-day", "Each order ships within a day."),
+    ]
+    .map(|(name, subject)| {
+        let answer = ran(
+            place,
+            &["intent", "propose", name, subject, "--provenance", "run-1"],
+        );
+        (name, version(&answer))
+    });
+    let accepted = &proposed[..2];
+    let named: Vec<String> = accepted
+        .iter()
+        .map(|(name, version)| format!("{name}@{version}"))
+        .collect();
+    let digest = started(&named.iter().map(String::as_str).collect::<Vec<_>>());
+    for (name, version) in accepted {
+        let given = place
+            .opened()
+            .read(|db| {
+                let (fixed, at) = last_of(db);
+                let asked = json!({
+                    "act": "accept",
+                    "intent": name,
+                    "version": version,
+                    "person": "ada",
+                    "at": at,
+                    "fixed": fixed,
+                    "starts": digest,
+                });
+                Ok(given_act(db, STARTS, &asked))
+            })
+            .unwrap();
+        let signed = given["signed"].as_str().unwrap();
+        let signature = place
+            .keys
+            .sign_with(Path::new(&ada), "boom", signed.as_bytes());
+        place.synced_by_hand(&[boom::entry::Event::of(signed, Some(&signature), &[])]);
+    }
     "ada"
 }
 
@@ -5632,6 +5726,52 @@ fn an_intents_event_that_no_example_holds() {
         missing.contains(&"the event v6.IntentCanceled".to_owned()),
         "{missing:?}"
     );
+}
+
+/// The example `starts` holds two accepts that count, each a
+/// `v7.IntentAnswered` whose signed part holds one and the same digest, the
+/// one of the yes to both, and gives the accept of the intent that waits
+/// with what it starts.
+#[test]
+fn what_a_yes_starts_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == STARTS)
+        .expect("examples/ holds starts");
+    let counted = counted_of(&example);
+    let accepts: Vec<Value> = example["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["name"] == "v7.IntentAnswered")
+        .filter(|event| counted.contains(&event["number"].as_u64().unwrap()))
+        .map(signed_of)
+        .collect();
+    let named: Vec<String> = accepts
+        .iter()
+        .map(|signed| {
+            format!(
+                "{}@{}",
+                signed["name"].as_str().unwrap(),
+                signed["version"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(named.len(), 2);
+    let digest = started(&named.iter().map(String::as_str).collect::<Vec<_>>());
+    for signed in &accepts {
+        assert_eq!(signed["answer"], "accept");
+        assert_eq!(signed["starts"], digest.as_str());
+    }
+    let accept = example["acts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|act| act["asked"]["act"] == "accept")
+        .expect("an intent waits");
+    let signed: Value = serde_json::from_str(accept["signed"].as_str().unwrap()).unwrap();
+    assert!(signed["starts"].is_string());
+    assert_eq!(signed["starts"], accept["asked"]["starts"]);
 }
 
 /// The example `intents` brought into a new store: each intent that the

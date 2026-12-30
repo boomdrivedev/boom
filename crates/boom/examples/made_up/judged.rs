@@ -622,6 +622,7 @@ impl Probe<'_> {
                 name: name.clone(),
                 version: version.clone(),
                 answer: IntentAnswer::Accept,
+                starts: None,
                 into: Vec::new(),
             },
         );

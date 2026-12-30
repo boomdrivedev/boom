@@ -1555,10 +1555,16 @@ impl Seeded {
                 } else {
                     Vec::new()
                 };
+                let starts = if answer == boom::entry::IntentAnswer::Accept {
+                    self.some(|s| s.hex(64))
+                } else {
+                    None
+                };
                 Act::IntentAnswered {
                     name: answered.name,
                     version: answered.version,
                     answer,
+                    starts,
                     into,
                 }
             }
@@ -1828,14 +1834,12 @@ fn every_entry_that_boom_writes() {
     }
     // The parts of versions 7 and 8 that this boom neither reads nor writes:
     // version 7 gives a relationship's parts in its claim, and this boom
-    // writes each relationship as version 8 does. An accept of an intent
-    // may say what it starts, which this boom reads past.
+    // writes each relationship as version 8 does.
     let not_read = [
         ("v7.Proposed", "/claim/pattern"),
         ("v7.Proposed", "/claim/upstream"),
         ("v7.Proposed", "/claim/downstream"),
         ("v7.Proposed", "/claim/terms"),
-        ("v7.IntentAnswered", "/starts"),
         ("v8.Proposed", "/claim/testing_tier"),
         ("v8.Proposed", "/claim/planning_tier"),
         ("v8.Proposed", "/claim/supersedes"),
