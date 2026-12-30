@@ -21,3 +21,6 @@ devenv.local.nix
 /site/.astro/
 /site/archive/
 /site/shots/
+
+# The shared part of the drawing, which the shell lays for the viewer
+/.structure/

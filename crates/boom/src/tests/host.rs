@@ -345,7 +345,9 @@ impl StandIn {
                 }
                 drop(listener);
                 std::fs::remove_file(host::socket(&folder)).unwrap();
-                drop(lock);
+                // An unlock, as `boom host` ends with: a closed file alone keeps
+                // the lock while a program that another test starts holds a copy.
+                lock.unlock().unwrap();
                 for thread in serving {
                     let _ = thread.join();
                 }
@@ -1406,7 +1408,9 @@ fn serving_idle(folder: &Path, idle: std::time::Duration) -> std::thread::JoinHa
             tasks.wait().await;
         });
         std::fs::remove_file(host::socket(&at)).unwrap();
-        drop(lock);
+        // An unlock, as `boom host` ends with: a closed file alone keeps
+        // the lock while a program that another test starts holds a copy.
+        lock.unlock().unwrap();
     });
     host::answers(folder).unwrap();
     thread

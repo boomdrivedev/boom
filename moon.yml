@@ -33,6 +33,7 @@ tasks:
       - '!/site/.astro/**'
       - '!/site/archive/**'
       - '!/site/shots/**'
+      - '!/.structure/**'
       - '/devenv.nix'
       - '/devenv.lock'
     tags: [check-fast, check-static]
@@ -56,6 +57,14 @@ tasks:
       - '/devenv.nix'
       - '/devenv.lock'
     tags: [check-fast, check-static]
+    options: {runFromWorkspaceRoot: true}
+  # The drawing in structure/, its references and its format, with the shared
+  # part that devenv.lock pins. In check-static alone: it runs in the
+  # repository's shell, and GitHub's machines have no LikeC4.
+  lint-structure:
+    script: 'check-structure'
+    inputs: ['/structure/**/*', '/devenv.nix', '/devenv.lock']
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   # No layer's tag, which a bolt requires too: main alone requires this task,
   # by its name (each-pin-on-main-is-on-its-dependency-channel).
@@ -83,6 +92,7 @@ tasks:
       - '!/site/.astro/**'
       - '!/site/archive/**'
       - '!/site/shots/**'
+      - '!/.structure/**'
       - '/devenv.nix'
       - '/devenv.lock'
       - '/check-terms.sh'
