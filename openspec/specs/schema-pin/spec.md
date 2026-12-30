@@ -2,19 +2,24 @@
 
 ## Purpose
 The one published schema set that boom's tree pins and builds its
-store's events from, the check that holds the pin on main to the stable
-branch, and the check that fails a schema file of boom's own.
+store's events from, the one file that names the branch its updates come
+from, and the check that fails a schema file of boom's own.
 
 ## Requirements
 
 ### Requirement: Boom's tree pins one published schema set
 
-Boom's devenv shell SHALL give one commit of `boomdrivedev/schemas`, which `devenv.yaml` names and `devenv.lock` locks by its hash. Boom's tests SHALL read boom's store schema from `stores/boom/` of that set and from nowhere else. Where the shell gives no set, a test that reads it SHALL fail, naming the variable `BOOM_PUBLISHED_SCHEMAS` and the devenv shell.
+Boom's devenv shell SHALL give one commit of `boomdrivedev/schemas`, which `devenv.yaml` names and `devenv.lock` locks by its hash. No build of boom SHALL read a branch of it. Boom's tests SHALL read boom's store schema from `stores/boom/` of that set and from nowhere else. Where the shell gives no set, a test that reads it SHALL fail, naming the variable `BOOM_PUBLISHED_SCHEMAS` and the devenv shell.
 
 #### Scenario: The set that the shell gives
 
 - **WHEN** boom's tests run in the devenv shell
 - **THEN** weir's reader takes `stores/boom/` of the pinned set with no finding, and the versions that it reads are those of the generated Rust
+
+#### Scenario: One commit
+
+- **WHEN** boom's tests read the input `schemas` in `devenv.yaml` and `devenv.lock`
+- **THEN** both name the same whole commit of `boomdrivedev/schemas`, and neither names a branch
 
 #### Scenario: No set given
 
@@ -45,25 +50,25 @@ The gate of `main` and of each bolt SHALL fail each JSON file in boom's tree tha
 - **WHEN** a tree tracks `examples/broken.json`, which is no JSON, and the check runs
 - **THEN** it fails, naming `examples/broken.json`
 
-### Requirement: Main pins a set of the stable branch alone
+### Requirement: One file names the branch that updates come from
 
-`.config/headwater.toml` SHALL name `stable` as the branch of `boomdrivedev/schemas`. Once `boomdrivedev/schemas` has a branch `stable`, the gate of `main` SHALL require `root:pins`, and until then it SHALL NOT. `root:pins` SHALL run `headwater check` and refuse a pinned set that the branch never held or that it cannot ask about. It SHALL run for each change of the pin or of the branch named.
+`.config/headwater.toml` SHALL bind `boomdrivedev/schemas` to one branch, the one that updates of the pin come from. No other setting, spec, test or page of boom SHALL say which branch that is. `root:pins` SHALL run `headwater check`, which refuses a pinned set that the branch never held or that it cannot ask about.
 
-#### Scenario: What main's gate requires
+#### Scenario: The branch named
 
-- **WHEN** `boomdrivedev/schemas` has a branch `stable`, and boom's tests read `.config/sluice.toml` and `.config/headwater.toml`
-- **THEN** `main` requires `root:pins` on a host, the gate's runs reach the network, and `boomdrivedev/schemas` is bound to the branch `stable`
+- **WHEN** boom's tests read `.config/headwater.toml`
+- **THEN** one entry binds `boomdrivedev/schemas`, and it names a branch
 
 #### Scenario: The pin asked about
 
 - **WHEN** `headwater check` reads boom's tree
-- **THEN** it names the commit of `schemas` in `devenv.lock` and the branch `stable`
+- **THEN** it names the commit of `schemas` in `devenv.lock` and the branch that `.config/headwater.toml` names
 
-### Requirement: A bolt may pin a beta set
+### Requirement: No gate holds the pin to the branch
 
-The gate of `bolt/*` SHALL NOT require `root:pins`, by its name or by a tag that a bolt requires, so a bolt may pin a set of the `beta` branch.
+The gate of `bolt/*` SHALL NOT require `root:pins`, by its name or by a tag that the task has. The gate of `main` SHALL NOT require it until an account outside our own holds data in Boomdrive.
 
-#### Scenario: What a bolt's gate requires
+#### Scenario: What each gate requires
 
 - **WHEN** boom's tests read `.config/sluice.toml` and the tags of `root:pins`
-- **THEN** `bolt/*` requires neither `root:pins` nor any tag that the task has
+- **THEN** neither `main` nor `bolt/*` requires `root:pins` or any tag that the task has

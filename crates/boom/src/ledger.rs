@@ -167,9 +167,8 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// boom's store as the cloud speaks it, which each opening of the store
 /// gives beside [`schema`], so that weir checks each event of a commit as
 /// the cloud would check its push. Its events are each event of the pinned
-/// set, by the list that weir generates, since a set of the stable branch
-/// holds only what production speaks
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks), and the
+/// set, by the list that weir generates, since the cloud publishes the set
+/// (a-tool-builds-each-schema-only-from-its-pinned-set), and the
 /// builder of its checkers is the one that weir writes with it. No event
 /// of boom's names its maker, as the cloud's definition of boom's store
 /// names none: a person's authority is the signature in `signed`.

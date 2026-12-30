@@ -20,7 +20,7 @@ tasks:
   # No browser test: program:test runs tests/browser.
   test:
     script: 'cargo test --locked -p boom'
-    inputs: ['/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/.config/sluice.toml', '/.config/headwater.toml', '/moon.yml']
+    inputs: ['/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.yaml', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/.config/sluice.toml', '/.config/headwater.toml', '/moon.yml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
