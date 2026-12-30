@@ -57,10 +57,14 @@ require = [
   # asks for them.
   # "#check-fast",
   "#check-openspec",
-  "site:archive",
-  "program:dist-x86_64-linux",
-  "program:dist-aarch64-linux",
-  "program:dist-aarch64-darwin",
+  # Off since 29 December 2026, until deneb's Sluice is the one that checks after
+  # a merge: a merge into a bolt waits for no archive, and main builds them. Then
+  # they come back here, all together, as checks that run after the merge
+  # (a-bolts-merge-builds-the-same-files-as-a-merge-into-main).
+  # "site:archive",
+  # "program:dist-x86_64-linux",
+  # "program:dist-aarch64-linux",
+  # "program:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
