@@ -168,6 +168,7 @@ pub(super) fn proposed(provenance: &str, mut proposal: Proposal) -> Entry {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -1612,6 +1613,7 @@ impl Making<'_> {
                     claim: Box::new(claim),
                     imported: None,
                     attach,
+                    correlation: None,
                 }
             }
             5..=7 => Act::Accepted {

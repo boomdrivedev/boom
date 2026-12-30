@@ -532,6 +532,7 @@ fn views_behind_the_log_count_the_entry_another_program_commits() {
             claim: Box::new(proposal.clone()),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.append_by_hand(&entry, None);
@@ -857,6 +858,7 @@ fn proposal(name: &str) -> boom::entry::Entry {
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }

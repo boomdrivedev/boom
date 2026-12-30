@@ -72,6 +72,7 @@ pub(super) fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let event = boom::entry::Event::of(&entry.signed_part(), None, &[]).listing(&listed);

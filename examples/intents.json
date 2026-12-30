@@ -245,7 +245,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"each-paid-order-ships-in-a-day\",\"kind\":\"invariant\",\"version\":\"11695a46abce\",\"base\":null,\"statement\":\"Each paid order ships within a day of its payment.\",\"body\":null,\"intents\":[\"orders-ship-in-a-day@11aa504e968a\",\"card-checkout-in-under-a-minute@da16729acd3b\"]}"
+        "proposal": "{\"name\":\"each-paid-order-ships-in-a-day\",\"kind\":\"invariant\",\"version\":\"11695a46abce\",\"base\":null,\"statement\":\"Each paid order ships within a day of its payment.\",\"body\":null,\"intents\":[\"orders-ship-in-a-day@11aa504e968a\",\"card-checkout-in-under-a-minute@da16729acd3b\"]}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -529,7 +530,8 @@
         "counts": "1 invariant",
         "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
         "repositories": "[]",
-        "refused": null
+        "refused": null,
+        "correlation": null
       }
     ],
     "waiting_batch_versions": [
@@ -818,6 +820,7 @@
       "claim": "each-paid-order-ships-in-a-day",
       "version": "11695a46abce",
       "kind": "invariant",
+      "correlation": null,
       "title": "Each paid order ships within a day of its payment.",
       "counts": "1 invariant",
       "proposer": {
@@ -881,8 +884,8 @@
         "fixed": 15,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECtgDWaV7yaX_sh1TlMmRv37wbllnVjAEBF4I-N3qc-C4Go2O4_1mefHFfxonuo-zv0E_7f7Pv-vdzgHh69ZRkl",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAXGaW5OOV2Ze1Lknw3u93kUxIelUIPt2GNk0obGbktd5kXPfUzR3-j79hV5uNRyeNaBR8BUvv_AJ33mWjx4utf",
       "authors": {
         "person": "ada",
         "versions": [
@@ -909,8 +912,8 @@
         "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAoI8fHs9KIBm4_E7sLHyXtj9biEWZ_-iOboR3Tw7mgM-kVowbmDngTZ2JjUurzOnHfpx4H1J1TtBljA5tgNIqa",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDBgjmkm7WsdLglAa_rk5ykiYad1tgisNCpK4OZo1Ykoq2lTByy7CzRtBToex3GSkg0nWGZkBZvuKKnvbYxoea9",
       "authors": {
         "person": "ada",
         "versions": [
@@ -937,8 +940,8 @@
         "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECoQ3-HnC2HOkVN48cvR6RuB1IsHL8Xxlv8YFJoff8sTGqzw6I0M4s0oOkQLhiHxP8-IsaXoCFyaUnK1RRLTHyZ",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"each-paid-order-ships-in-a-day\",\"version\":\"11695a46abce\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAo2lXgGUP14exh954ibOskOp6Ws6yU3VBXjfbTbtFgdKKq-Kep_OCwSxN6Z6-kMazX8Js8Uc5s6qZf0RdQhW4S",
       "authors": {
         "person": "ada",
         "versions": [
@@ -964,8 +967,8 @@
         "at": 1763424000,
         "fixed": 15
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDuOLfzeeZseSmEGnlx-OTDG2ceuUnDlG-Eo3bicXCvIGOhfjaBJKvGed0RUP9hwM6WgylH97tLuWhYydGAU5ka"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECcYg3RLr3BFEC9l81YbkFv9Bnk_TOzfUjckdrVnwoQ51bKIqyo7SAfKYwTkaVl3FyZ4zGQtWsESzD6vkILIiDh"
     },
     {
       "asked": {
@@ -976,8 +979,8 @@
         "at": 1763424000,
         "fixed": 15
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEATIVBVl0WV_PqVkoLY3Kf1GnD3InC1ycYDE_PHX2HRtpPsSlTdpFLD00moHbp6Xrp8BY6FkcwwyYpJcrwMyFR2"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"card-checkout-in-under-a-minute\",\"version\":\"da16729acd3b\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAEpef8hHX0PZ-8r49vxeK4tLb7_woJbo5sJffCsjTSsLWodk0uimMT4SH5iNgfFBOWjpIZY2P273dnBfN99AmC"
     },
     {
       "asked": {
@@ -988,8 +991,8 @@
         "at": 1763424000,
         "fixed": 15
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAI1lvxvVNLeZFvLWCCsFdmsNHlmQbJLC_ChSe41NnCW_Cj839S0MrikExJUOG85k6LtIhrzsb3UM6e1XXYklol"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_reopened\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"orders-ship-in-a-day\",\"version\":\"11aa504e968a\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEByFLfieNwStEfzYtv9lGSG8sUFiEn1P0EdLUpQSC4Sy9uyTVn68Tr8UUaLcuQcnTfetGbNWAEBSdOBV4m_Z6Sf"
     },
     {
       "asked": {
@@ -1000,8 +1003,8 @@
         "at": 1763424000,
         "fixed": 15
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"accept\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBqepWwJNvd8Z_j4_2ThTEO_avQWlS4zi1kNxJJbsQtlfY2ozCmAJ1cGq8Q8VxTagK90li5lq_wIdQx5EbCPPdH"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"accept\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB08u_Q4Lra-f2gqGW6y9wk4Jn0KgDksjfUxGmDFgXwS_j9R-_bACt-XPA7OA7WK_0AEU4IlaDdy6lVDTMYdFsr"
     },
     {
       "asked": {
@@ -1012,8 +1015,8 @@
         "at": 1763424000,
         "fixed": 15
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"reject\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAy02h7w5j3zznuHV66AG2avyVbzgbtpQY1U1iHEt96eMKH9iz8Mgqa2R6Ru__hb2rirap0HBsLv4F40XnjIoA0"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"reject\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECcpe1NxuthHHnRBgZThib3NLK-zU36yDN19rFPkSaWaqidb2PGUJKI1NdSn8IrKkEeUh_UOCC8QGHfRXSogz_u"
     },
     {
       "asked": {
@@ -1034,8 +1037,8 @@
           }
         ]
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"split\",\"into\":[{\"name\":\"returns-within-a-month-first-part\",\"version\":\"e7f40af34476\",\"base\":null,\"subject\":\"The first part of returns-within-a-month.\",\"body\":null,\"split_from\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\"}},{\"name\":\"returns-within-a-month-second-part\",\"version\":\"0a3a52bfd49e\",\"base\":null,\"subject\":\"The second part of returns-within-a-month.\",\"body\":null,\"split_from\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\"}}]}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAbO38m-BkrHibOhPeoYBO7brFe-flGB9E5qqZ24GqeFs6BoM0fAKvoe_C4_IVRlqx2KJMTmXkdIKnHnoJI796e"
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_answered\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"74ed21cdaf7c8d52d11ea6a7895b716d9991c2987d6db364afb0e369d9bcb8c8\"},\"signers_last_act\":\"e40111b15e722398d9561354b10050e9fabf1514cf29d544ac6161e708e22c76\",\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\",\"answer\":\"split\",\"into\":[{\"name\":\"returns-within-a-month-first-part\",\"version\":\"e7f40af34476\",\"base\":null,\"subject\":\"The first part of returns-within-a-month.\",\"body\":null,\"split_from\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\"}},{\"name\":\"returns-within-a-month-second-part\",\"version\":\"0a3a52bfd49e\",\"base\":null,\"subject\":\"The second part of returns-within-a-month.\",\"body\":null,\"split_from\":{\"name\":\"returns-within-a-month\",\"version\":\"1106102d1dbb\"}}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDnnzvkcHbrlkzOLgTPXnOFaakxGMxkeBi-15kjMpa4VEnUfLN55PYbPoE3RdnwYn7jCaIXbvGEIv2gkC4jpW8d"
     }
   ]
 }

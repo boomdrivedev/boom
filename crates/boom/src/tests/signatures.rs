@@ -312,11 +312,11 @@ fn a_new_entry_names_its_rule_set() {
     let place = support::Place::new();
     place.made();
     place.proposed("money-has-currency", "Every amount names its currency.");
-    assert_eq!(boom::judge::RULES, 13);
+    assert_eq!(boom::judge::RULES, 14);
     for entry in place.log() {
-        assert_eq!(entry["rules"], 13, "{entry}");
+        assert_eq!(entry["rules"], 14, "{entry}");
         let signed = entry["signed"].as_str().unwrap();
-        let rules = signed.find("\"rules\":13,").unwrap();
+        let rules = signed.find("\"rules\":14,").unwrap();
         assert!(rules < signed.find("\"actor\"").unwrap(), "{signed}");
     }
 }
@@ -325,7 +325,7 @@ fn a_new_entry_names_its_rule_set() {
 fn a_rule_set_that_this_boom_does_not_hold() {
     let place = support::Place::new();
     place.made();
-    place.stopped_by_rule_set(14);
+    place.stopped_by_rule_set(15);
     let answer = place.json(&["log"]);
     assert_eq!(answer["entries"].as_array().unwrap().len(), 1, "{answer}");
     assert_eq!(

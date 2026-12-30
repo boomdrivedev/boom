@@ -38,10 +38,13 @@ pub struct SentNote {
     /// The elaboration that the version it is on came from, where its
     /// origin names one.
     pub elaboration: Option<Origin>,
+    /// The correlation id of the version it is on, where it has one.
+    pub correlation: Option<String>,
 }
 
 impl SentNote {
-    /// `note` as a send gives it, its elaboration read from `state`.
+    /// `note` as a send gives it, its elaboration and its correlation id read from
+    /// `state`.
     pub fn of(state: &State, note: &Note) -> SentNote {
         SentNote {
             note: note.name.clone(),
@@ -52,12 +55,13 @@ impl SentNote {
             words: note.words.clone(),
             person: note.person.clone(),
             elaboration: state.elaboration_of(note).cloned(),
+            correlation: state.correlation_of(note).map(str::to_owned),
         }
     }
 
     /// The note as JSON: `note`, `claim`, `version`, `paragraph`,
-    /// `selected`, `words`, `person` and `elaboration`, each null where it
-    /// holds none.
+    /// `selected`, `words`, `person`, `elaboration` and `correlation`,
+    /// each null where it holds none.
     pub fn json(&self) -> Value {
         json!({
             "note": self.note,
@@ -68,6 +72,7 @@ impl SentNote {
             "words": self.words,
             "person": self.person,
             "elaboration": self.elaboration.as_ref().map(elaboration_json),
+            "correlation": self.correlation,
         })
     }
 }

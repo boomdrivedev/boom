@@ -311,6 +311,7 @@ fn page(place: &Place, keys: &Arc<support::SoftKeys>) -> Served {
     let options = boom::page::Options {
         target: None,
         view: None,
+        correlation: None,
         port: PORT,
         open: false,
         idle: 60,

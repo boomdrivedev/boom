@@ -31,7 +31,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 13;
+pub const RULES: u32 = 14;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -124,6 +124,28 @@ pub const RELATIONSHIPS: u32 = 12;
 /// are a new rule set
 /// (an-entry-is-judged-by-the-rules-it-was-written-under).
 pub const CONTEXT_TERMS: u32 = 13;
+
+/// The rule set from which a proposal names the correlation id of the run
+/// of work that made it
+/// (a-version-carries-the-correlation-id-of-the-place-that-proposed-it). An
+/// entry of an earlier rule set that names one counts for nothing.
+pub const CORRELATIONS: u32 = 14;
+
+/// The most characters that a correlation id has.
+pub const LONGEST_CORRELATION: usize = 128;
+
+/// The form of a correlation id: 1 to [`LONGEST_CORRELATION`] characters,
+/// and no other, since boom reads nothing from it.
+pub fn check_correlation(id: &str) -> Result<(), String> {
+    let characters = id.chars().count();
+    if (1..=LONGEST_CORRELATION).contains(&characters) {
+        Ok(())
+    } else {
+        Err(format!(
+            "a correlation id has 1 to {LONGEST_CORRELATION} characters: this one has {characters}"
+        ))
+    }
+}
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -286,6 +308,9 @@ pub struct Version {
     pub reason: Option<String>,
     /// Where it came in from, for a version an import proposed.
     pub imported: Option<Imported>,
+    /// The correlation id of the entry that proposed it, where it names
+    /// one: the run of work that made the version.
+    pub correlation: Option<String>,
 }
 
 /// A claim: its kind, its standing version, and its versions in the
@@ -607,6 +632,14 @@ impl State {
         self.holding(&note.claim, &note.version)
             .and_then(|claim| claim.version(&note.version))
             .and_then(|version| version.proposal.elaboration())
+    }
+
+    /// The correlation id of the version that `note` is on; None where that
+    /// version has none.
+    pub fn correlation_of(&self, note: &Note) -> Option<&str> {
+        self.holding(&note.claim, &note.version)
+            .and_then(|claim| claim.version(&note.version))
+            .and_then(|version| version.correlation.as_deref())
     }
 
     /// The notes on the versions of the claim `name` that no version
@@ -985,6 +1018,7 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
     check_intents_rule_set(entry)?;
     check_relationships_rule_set(entry)?;
     check_context_terms_rule_set(entry)?;
+    check_correlation_of(entry)?;
     check_form(&entry.act)?;
     if let Act::Other { act, .. } = &entry.act {
         // Only a person's accept, reject, registration and setting carry
@@ -1079,6 +1113,24 @@ fn check_context_terms_rule_set(entry: &Entry) -> Result<(), String> {
         }
         _ => Ok(()),
     }
+}
+
+/// A correlation id comes with rule set [`CORRELATIONS`], and has its form.
+fn check_correlation_of(entry: &Entry) -> Result<(), String> {
+    let Act::Proposed {
+        correlation: Some(id),
+        ..
+    } = &entry.act
+    else {
+        return Ok(());
+    };
+    if entry.rules < CORRELATIONS {
+        return Err(format!(
+            "a correlation id comes with rule set {CORRELATIONS}: this one is of rule set {}",
+            entry.rules
+        ));
+    }
+    check_correlation(id)
 }
 
 /// What a signed act of rule set 2 links holds: its `read_up_to` names an
@@ -1692,6 +1744,7 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             claim,
             imported,
             attach,
+            ..
         } => {
             if let Some(imported) = imported {
                 check_imported(state, claim, imported)?;
@@ -3415,6 +3468,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             claim,
             imported,
             attach,
+            correlation,
         } => {
             let binding = if claim.kind == Kind::Term {
                 Binding::of_term(
@@ -3448,6 +3502,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 decided_in: None,
                 reason: None,
                 imported: imported.as_deref().cloned(),
+                correlation: correlation.clone(),
             });
             // A new draft supersedes the draft it amends: this entry is
             // the event, and the old draft's entry stays as it is
@@ -3760,6 +3815,7 @@ mod tests {
                 claim: Box::new(claim.clone()),
                 imported: None,
                 attach: None,
+                correlation: None,
             },
         };
         let entry = proposed(&first);
@@ -3804,6 +3860,7 @@ mod tests {
                 decided_in: (status == Status::Accepted).then_some(3),
                 reason: None,
                 imported: None,
+                correlation: None,
             }
         };
         let mut insert = |kind, name: &str, repositories: &[&str], status| {
@@ -3942,6 +3999,7 @@ mod tests {
                     claim: Box::new(proposal),
                     imported: None,
                     attach: None,
+                    correlation: None,
                 },
             }
         };
@@ -4051,6 +4109,7 @@ mod tests {
             decided_in: (status == ACCEPTED).then_some(3),
             reason: None,
             imported: None,
+            correlation: None,
         });
     }
 
@@ -4136,6 +4195,7 @@ mod tests {
                     repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
                     contexts: Vec::new(),
                 }),
+                correlation: None,
             },
         };
         judge(state, &entry, &entry.signed_part(), Proof::Unsigned)
@@ -4451,6 +4511,7 @@ mod tests {
                     repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
                     contexts: contexts.iter().map(|name| at(state, name)).collect(),
                 }),
+                correlation: None,
             },
         };
         judge(state, &entry, &entry.signed_part(), Proof::Unsigned)
@@ -4923,5 +4984,71 @@ mod tests {
         }
         assert_eq!(names(&state.language("checkout")), ["cart", "order-placed"]);
         assert!(state.language("catalog").is_empty());
+    }
+
+    /// The judge's verdict on an invariant of the rule set `rules` with the
+    /// correlation id `id`.
+    fn correlated(rules: u32, id: &str) -> Verdict {
+        let entry = Entry {
+            at: 1,
+            rules,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(Proposal::new(
+                    Kind::Invariant,
+                    "money-has-currency",
+                    "Every amount names its currency.",
+                    Vec::new(),
+                    None,
+                    None,
+                    None,
+                )),
+                imported: None,
+                attach: None,
+                correlation: Some(id.to_owned()),
+            },
+        };
+        judge(&shop(), &entry, &entry.signed_part(), Proof::Unsigned)
+    }
+
+    #[test]
+    fn a_correlation_id_of_an_earlier_rule_set_counts_for_nothing() {
+        assert_eq!(correlated(14, "run-a"), Verdict::Counts);
+        assert_eq!(
+            correlated(13, "run-a"),
+            Verdict::Refused(
+                "a correlation id comes with rule set 14: this one is of rule set 13".to_owned()
+            )
+        );
+    }
+
+    /// The length is of characters, whatever bytes each one takes.
+    #[test]
+    fn a_correlation_id_of_1_to_128_characters_counts() {
+        for id in [
+            "r",
+            "é",
+            " ",
+            "Refunds, round 2",
+            &"r".repeat(128),
+            &"é".repeat(128),
+        ] {
+            assert_eq!(correlated(14, id), Verdict::Counts, "{id}");
+        }
+        for (id, characters) in [
+            (String::new(), 0),
+            ("r".repeat(129), 129),
+            ("é".repeat(129), 129),
+        ] {
+            assert_eq!(
+                correlated(14, &id),
+                Verdict::Refused(format!(
+                    "a correlation id has 1 to 128 characters: this one has {characters}"
+                ))
+            );
+        }
     }
 }

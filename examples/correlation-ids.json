@@ -1,0 +1,2071 @@
+{
+  "description": "Versions with a correlation id: two of one elaboration that two agents proposed, one of them with an intent, which a person accepted as one batch; a version of another id, which waits as a ruling; a version with none; an entry of rule set 13 with an id, which counts for nothing; and the elaboration's next batch, a relationship and a narrative that includes an invariant, with a note on the narrative.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJAFIl6q/7d6LV\nzfNFSZ2sQFzsL0Nip3eINC7rw27u/I80HrdgL5itwv0aYY/RedQaeTjwPFyqFFG4vMJ5Xz\nqQcBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v1.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"d182b9075a96\",\"base\":null,\"statement\":\"It owns its part.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Accepted",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFGOBQgL67BJ/w\nU+6sUIKNs1afsWcqQ2n3bwxDyS99FW2jL+XJt02+Bp8rFi9t5uyK8yh49nIxhvg0rnBTH0\n6wEBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"3c7e01ec9ad25f5c9a652c1bef0fe7aba60f01c8cbff1c5a92bcc783215ff9de\"},\"signers_last_act\":\"de34e06e208dacec559af04958780080a9812220f33cf3addd6418cd966431e8\",\"name\":\"catalog\",\"version\":\"d182b9075a96\"}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v1.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"57a0ffb10150\",\"base\":null,\"statement\":\"It owns its part.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v1.Accepted",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKZLXx/YVpdiZD\n0nf+FblO97UAHsDbmq78/LnIW3e/MINLvrfIKqz1kk51fU5S/lBt6WMJl3I2XUoDq1f0Tg\nfgABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e91de335a5b17e2348f4a22ab24311f8c94caf0c269d0a54641faf258047750c\"},\"signers_last_act\":\"fccc2e86bdc5033a982dac6d136a1696e7a813bdb4e6d3eb91fd48a8a062abf1\",\"name\":\"checkout\",\"version\":\"57a0ffb10150\"}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v6.IntentProposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEmYI81GFnhm0U\n1933P6dcb/yV/U3tpan7TTEnpPq7xEIIvqqDf6jawDjrxsdf81WSDvP5XrpnyF1vhDEV3v\nDAgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"b0f67afe74de776a7eef7082c2eb0a71e420c01ea1e2d7f8080fe3766ed28de0\"},\"signers_last_act\":\"d1a344d9a7b35a73d0075e1ed915b6a2c00cb21b7abf6b14f793d4c5b2f658f8\",\"intent\":{\"name\":\"refunds-in-a-day\",\"version\":\"2317ef7d94de\",\"base\":null,\"subject\":\"A person gets a refund within a day.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v7.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund-within-payment\",\"kind\":\"invariant\",\"version\":\"fa871779f3bd\",\"base\":null,\"statement\":\"A refund never exceeds the payment.\",\"body\":null,\"intents\":[\"refunds-in-a-day@2317ef7d94de\"]},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}"
+      }
+    },
+    {
+      "number": 8,
+      "parent": 7,
+      "name": "v7.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"refunds-name-an-order\",\"kind\":\"invariant\",\"version\":\"83cecde8685e\",\"base\":null,\"statement\":\"A refund names its order.\",\"body\":null},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}"
+      }
+    },
+    {
+      "number": 9,
+      "parent": 8,
+      "name": "v1.Accepted",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQB7CSW4j+/0n4E\n5z4FrLC/+9OXI7npq4zgfoqg29o72+fNKRLDRkvfC33pfm+Gw7SbVmt4VcRcZoqc0IaIFI\nlw8BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"7d46a5a6dd953396779afd1abb5777c48308da24fe5b85a26e12c6529a596a3e\"},\"signers_last_act\":\"1556f1debe2dc182ebea914bffc0055f8ef776dafdd658acbbd21a04c6e3876d\",\"versions\":[{\"name\":\"refund-within-payment\",\"version\":\"fa871779f3bd\"},{\"name\":\"refunds-name-an-order\",\"version\":\"83cecde8685e\"}]}"
+      }
+    },
+    {
+      "number": 10,
+      "parent": 9,
+      "name": "v7.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-3\"}},\"claim\":{\"name\":\"prices-in-cents\",\"kind\":\"invariant\",\"version\":\"404333dfae74\",\"base\":null,\"statement\":\"A price is kept in cents.\",\"body\":null},\"correlation\":\"Prices, round 2\"}"
+      }
+    },
+    {
+      "number": 11,
+      "parent": 10,
+      "name": "v1.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}}"
+      }
+    },
+    {
+      "number": 12,
+      "parent": 11,
+      "name": "v7.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}"
+      }
+    },
+    {
+      "number": 13,
+      "parent": 12,
+      "name": "v8.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"checkout-conforms-to-catalog\",\"kind\":\"relationship\",\"version\":\"658fa58e05cc\",\"base\":null,\"statement\":\"Checkout takes the words of the catalog as they are.\",\"body\":null,\"relationship\":{\"pattern\":\"conformist\",\"upstream\":{\"context\":\"catalog@d182b9075a96\",\"roles\":[]},\"downstream\":{\"context\":\"checkout@57a0ffb10150\",\"roles\":[\"conformist\"]}}},\"attach\":{\"repositories\":[\"shop\"]},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}"
+      }
+    },
+    {
+      "number": 14,
+      "parent": 13,
+      "name": "v7.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}"
+      }
+    },
+    {
+      "number": 15,
+      "parent": 14,
+      "name": "v7.Proposed",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "IyBXaGF0IEJvb20gaXMKCkJvb20ga2VlcHMgY2xhaW1zLgoKQSByZWNvcmQgbmV2ZXIgaG9sZHMgaXRzIHN0YXR1czogYHN0YXR1cy1yZWFkLWZyb20tZXZlbnRzYCBzYXlzIGhvdy4KCi0gQW4gYWdlbnQgcHJvcG9zZXMuCi0gQSBwZXJzb24gYWNjZXB0cy4K",
+            "fingerprint": "803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b"
+          }
+        ],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-end-to-end\",\"kind\":\"narrative\",\"version\":\"73b61cddc87c\",\"base\":null,\"statement\":\"Refunds, end to end\",\"body\":\"803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b\",\"includes\":[\"status-read-from-events@febbd1c3e80e\"]},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}"
+      }
+    },
+    {
+      "number": 16,
+      "parent": 15,
+      "name": "v1.Noted",
+      "client": "94e83c3573e9fbc7e9e62a7b593ed5d3",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"name\":\"refunds-end-to-end\",\"version\":\"73b61cddc87c\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"words\":\"Say what a refund is.\"}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "keys": [
+      {
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "person": "ada",
+        "added_in": 1,
+        "removed_in": null
+      }
+    ],
+    "claims": [
+      {
+        "name": "catalog",
+        "term": "",
+        "kind": "context",
+        "standing": "d182b9075a96"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "kind": "context",
+        "standing": "57a0ffb10150"
+      },
+      {
+        "name": "checkout-conforms-to-catalog",
+        "term": "",
+        "kind": "relationship",
+        "standing": null
+      },
+      {
+        "name": "money-has-currency",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "prices-in-cents",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "kind": "invariant",
+        "standing": "fa871779f3bd"
+      },
+      {
+        "name": "refunds-end-to-end",
+        "term": "",
+        "kind": "narrative",
+        "standing": null
+      },
+      {
+        "name": "refunds-name-an-order",
+        "term": "",
+        "kind": "invariant",
+        "standing": "83cecde8685e"
+      },
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      }
+    ],
+    "versions": [
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "d182b9075a96",
+        "base": null,
+        "statement": "It owns its part.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 3,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"d182b9075a96\",\"base\":null,\"statement\":\"It owns its part.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]}",
+        "correlation": null
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "57a0ffb10150",
+        "base": null,
+        "statement": "It owns its part.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 5,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"57a0ffb10150\",\"base\":null,\"statement\":\"It owns its part.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]}",
+        "correlation": null
+      },
+      {
+        "name": "checkout-conforms-to-catalog",
+        "term": "",
+        "version": "658fa58e05cc",
+        "base": null,
+        "statement": "Checkout takes the words of the catalog as they are.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "proposed_in": 13,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"checkout-conforms-to-catalog\",\"kind\":\"relationship\",\"version\":\"658fa58e05cc\",\"base\":null,\"statement\":\"Checkout takes the words of the catalog as they are.\",\"body\":null,\"relationship\":{\"pattern\":\"conformist\",\"upstream\":{\"context\":\"catalog@d182b9075a96\",\"roles\":[]},\"downstream\":{\"context\":\"checkout@57a0ffb10150\",\"roles\":[\"conformist\"]}}}",
+        "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35"
+      },
+      {
+        "name": "money-has-currency",
+        "term": "",
+        "version": "c9eb54c4520d",
+        "base": null,
+        "statement": "Every amount names its currency.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 11,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}",
+        "correlation": null
+      },
+      {
+        "name": "prices-in-cents",
+        "term": "",
+        "version": "404333dfae74",
+        "base": null,
+        "statement": "A price is kept in cents.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-3\"}}",
+        "proposed_in": 10,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"prices-in-cents\",\"kind\":\"invariant\",\"version\":\"404333dfae74\",\"base\":null,\"statement\":\"A price is kept in cents.\",\"body\":null}",
+        "correlation": "Prices, round 2"
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "fa871779f3bd",
+        "base": null,
+        "statement": "A refund never exceeds the payment.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 7,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 9,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"refund-within-payment\",\"kind\":\"invariant\",\"version\":\"fa871779f3bd\",\"base\":null,\"statement\":\"A refund never exceeds the payment.\",\"body\":null,\"intents\":[\"refunds-in-a-day@2317ef7d94de\"]}",
+        "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35"
+      },
+      {
+        "name": "refunds-end-to-end",
+        "term": "",
+        "version": "73b61cddc87c",
+        "base": null,
+        "statement": "Refunds, end to end",
+        "scenarios": "[]",
+        "body": "803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 15,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"refunds-end-to-end\",\"kind\":\"narrative\",\"version\":\"73b61cddc87c\",\"base\":null,\"statement\":\"Refunds, end to end\",\"body\":\"803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b\",\"includes\":[\"status-read-from-events@febbd1c3e80e\"]}",
+        "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35"
+      },
+      {
+        "name": "refunds-name-an-order",
+        "term": "",
+        "version": "83cecde8685e",
+        "base": null,
+        "statement": "A refund names its order.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "proposed_in": 8,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 9,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"refunds-name-an-order\",\"kind\":\"invariant\",\"version\":\"83cecde8685e\",\"base\":null,\"statement\":\"A refund names its order.\",\"body\":null}",
+        "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35"
+      },
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "version": "febbd1c3e80e",
+        "base": null,
+        "statement": "A record never holds its status.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "proposed_in": 14,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}",
+        "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35"
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 8,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 9,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 10,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 11,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 12,
+        "counted": 0,
+        "reason": "a correlation id comes with rule set 14: this one is of rule set 13"
+      },
+      {
+        "seq": 13,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 14,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 15,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 16,
+        "counted": 1,
+        "reason": null
+      }
+    ],
+    "edges": [
+      {
+        "name": "checkout-conforms-to-catalog",
+        "term": "",
+        "version": "658fa58e05cc",
+        "edge": "relates",
+        "position": 0,
+        "target_name": "catalog",
+        "target_version": "d182b9075a96",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "checkout-conforms-to-catalog",
+        "term": "",
+        "version": "658fa58e05cc",
+        "edge": "relates",
+        "position": 1,
+        "target_name": "checkout",
+        "target_version": "57a0ffb10150",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "refunds-end-to-end",
+        "term": "",
+        "version": "73b61cddc87c",
+        "edge": "includes",
+        "position": 0,
+        "target_name": "status-read-from-events",
+        "target_version": "febbd1c3e80e",
+        "artifact": null,
+        "origin": null
+      }
+    ],
+    "paths": [
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "d182b9075a96",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/catalog/**"
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "57a0ffb10150",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/checkout/**"
+      }
+    ],
+    "bindings": [],
+    "notes": [
+      {
+        "name": "3f5cb7ffa376",
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "paragraph": 2,
+        "fingerprint": "3f9b087cc24e",
+        "words": "Say what a refund is.",
+        "person": "ada",
+        "at": 1763424000,
+        "noted_in": 16,
+        "selected": null,
+        "before": null,
+        "after": null,
+        "sent_in": null
+      }
+    ],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "de34e06e208dacec559af04958780080a9812220f33cf3addd6418cd966431e8",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJAFIl6q/7d6LV\nzfNFSZ2sQFzsL0Nip3eINC7rw27u/I80HrdgL5itwv0aYY/RedQaeTjwPFyqFFG4vMJ5Xz\nqQcBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "06d078140dc0e39d7518fb23d6d3c512f3a32af53b02f2005c28b25b6141d32a",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"d182b9075a96\",\"base\":null,\"statement\":\"It owns its part.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "fccc2e86bdc5033a982dac6d136a1696e7a813bdb4e6d3eb91fd48a8a062abf1",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"3c7e01ec9ad25f5c9a652c1bef0fe7aba60f01c8cbff1c5a92bcc783215ff9de\"},\"signers_last_act\":\"de34e06e208dacec559af04958780080a9812220f33cf3addd6418cd966431e8\",\"name\":\"catalog\",\"version\":\"d182b9075a96\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQFGOBQgL67BJ/w\nU+6sUIKNs1afsWcqQ2n3bwxDyS99FW2jL+XJt02+Bp8rFi9t5uyK8yh49nIxhvg0rnBTH0\n6wEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 4,
+        "act_hash": "fc8aaa14f1738f4cffdd361836e8b669c4afb160402f70fbe224e71ecc011ef7",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"57a0ffb10150\",\"base\":null,\"statement\":\"It owns its part.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 5,
+        "act_hash": "d1a344d9a7b35a73d0075e1ed915b6a2c00cb21b7abf6b14f793d4c5b2f658f8",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"e91de335a5b17e2348f4a22ab24311f8c94caf0c269d0a54641faf258047750c\"},\"signers_last_act\":\"fccc2e86bdc5033a982dac6d136a1696e7a813bdb4e6d3eb91fd48a8a062abf1\",\"name\":\"checkout\",\"version\":\"57a0ffb10150\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKZLXx/YVpdiZD\n0nf+FblO97UAHsDbmq78/LnIW3e/MINLvrfIKqz1kk51fU5S/lBt6WMJl3I2XUoDq1f0Tg\nfgABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "1556f1debe2dc182ebea914bffc0055f8ef776dafdd658acbbd21a04c6e3876d",
+        "act": "intent_proposed",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":5,\"head\":\"b0f67afe74de776a7eef7082c2eb0a71e420c01ea1e2d7f8080fe3766ed28de0\"},\"signers_last_act\":\"d1a344d9a7b35a73d0075e1ed915b6a2c00cb21b7abf6b14f793d4c5b2f658f8\",\"intent\":{\"name\":\"refunds-in-a-day\",\"version\":\"2317ef7d94de\",\"base\":null,\"subject\":\"A person gets a refund within a day.\",\"body\":null}}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEmYI81GFnhm0U\n1933P6dcb/yV/U3tpan7TTEnpPq7xEIIvqqDf6jawDjrxsdf81WSDvP5XrpnyF1vhDEV3v\nDAgBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 7,
+        "act_hash": "248db7e7390b8febad004eb8d2dfc27c421cb5a8f7c20af07f63d5ff33da94f7",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund-within-payment\",\"kind\":\"invariant\",\"version\":\"fa871779f3bd\",\"base\":null,\"statement\":\"A refund never exceeds the payment.\",\"body\":null,\"intents\":[\"refunds-in-a-day@2317ef7d94de\"]},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}",
+        "signature": null
+      },
+      {
+        "seq": 8,
+        "act_hash": "33adcfb746cb1bf801faa40eb9a815b185bd7bf1928d7c4a3a0fc4e501928510",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"refunds-name-an-order\",\"kind\":\"invariant\",\"version\":\"83cecde8685e\",\"base\":null,\"statement\":\"A refund names its order.\",\"body\":null},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}",
+        "signature": null
+      },
+      {
+        "seq": 9,
+        "act_hash": "f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"7d46a5a6dd953396779afd1abb5777c48308da24fe5b85a26e12c6529a596a3e\"},\"signers_last_act\":\"1556f1debe2dc182ebea914bffc0055f8ef776dafdd658acbbd21a04c6e3876d\",\"versions\":[{\"name\":\"refund-within-payment\",\"version\":\"fa871779f3bd\"},{\"name\":\"refunds-name-an-order\",\"version\":\"83cecde8685e\"}]}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQB7CSW4j+/0n4E\n5z4FrLC/+9OXI7npq4zgfoqg29o72+fNKRLDRkvfC33pfm+Gw7SbVmt4VcRcZoqc0IaIFI\nlw8BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 10,
+        "act_hash": "cfd0300399dbdad75bedc60eed8e2eca8e74384d6c76a458469fe1eff80de376",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-3\"}},\"claim\":{\"name\":\"prices-in-cents\",\"kind\":\"invariant\",\"version\":\"404333dfae74\",\"base\":null,\"statement\":\"A price is kept in cents.\",\"body\":null},\"correlation\":\"Prices, round 2\"}",
+        "signature": null
+      },
+      {
+        "seq": 11,
+        "act_hash": "52664755c38b7ea72e174ce6686407e5b07f01fa5408db1f3b1493e8114ec265",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}}",
+        "signature": null
+      },
+      {
+        "seq": 12,
+        "act_hash": "0f816f8de8011664fd5f3b11f79990de418dfacb6893b38290c423e781ec29c0",
+        "act": "proposed",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424100,\"rules\":13,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-order-has-one-address\",\"kind\":\"invariant\",\"version\":\"f8bcd8410bb0\",\"base\":null,\"statement\":\"Each order has one address.\",\"body\":null},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}",
+        "signature": null
+      },
+      {
+        "seq": 13,
+        "act_hash": "66851dfaf9811b4927d84bfbde2de1cb95f83a5b703489c49d8bf6db30092f64",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"checkout-conforms-to-catalog\",\"kind\":\"relationship\",\"version\":\"658fa58e05cc\",\"base\":null,\"statement\":\"Checkout takes the words of the catalog as they are.\",\"body\":null,\"relationship\":{\"pattern\":\"conformist\",\"upstream\":{\"context\":\"catalog@d182b9075a96\",\"roles\":[]},\"downstream\":{\"context\":\"checkout@57a0ffb10150\",\"roles\":[\"conformist\"]}}},\"attach\":{\"repositories\":[\"shop\"]},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}",
+        "signature": null
+      },
+      {
+        "seq": 14,
+        "act_hash": "8eb9e1471969fda4218c6e4d03178c330c76e2fac26a3e4b7f7babd499a48af2",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}",
+        "signature": null
+      },
+      {
+        "seq": 15,
+        "act_hash": "e227e6e68058fbf09047ffce8dd9e03e848b956d049cdd5a0cb38f9b83eb2700",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":14,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-end-to-end\",\"kind\":\"narrative\",\"version\":\"73b61cddc87c\",\"base\":null,\"statement\":\"Refunds, end to end\",\"body\":\"803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b\",\"includes\":[\"status-read-from-events@febbd1c3e80e\"]},\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\"}",
+        "signature": null
+      },
+      {
+        "seq": 16,
+        "act_hash": "aa4cff77f5937c62a126b6b6a9173b693977aa4ad1aa93c2569dabb5b4b5fda4",
+        "act": "noted",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"name\":\"refunds-end-to-end\",\"version\":\"73b61cddc87c\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"words\":\"Say what a refund is.\"}",
+        "signature": null
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [
+      {
+        "fingerprint": "803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b",
+        "bytes": "IyBXaGF0IEJvb20gaXMKCkJvb20ga2VlcHMgY2xhaW1zLgoKQSByZWNvcmQgbmV2ZXIgaG9sZHMgaXRzIHN0YXR1czogYHN0YXR1cy1yZWFkLWZyb20tZXZlbnRzYCBzYXlzIGhvdy4KCi0gQW4gYWdlbnQgcHJvcG9zZXMuCi0gQSBwZXJzb24gYWNjZXB0cy4K"
+      }
+    ],
+    "files": [],
+    "book": [
+      {
+        "name": "refunds-end-to-end",
+        "part": "system",
+        "chapter": "",
+        "section": "",
+        "place": null,
+        "version": "73b61cddc87c",
+        "title": "Refunds, end to end",
+        "status": "proposed",
+        "open_notes": 1,
+        "body": null
+      }
+    ],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/catalog",
+        "repository": "shop",
+        "context": "catalog",
+        "context_version": "d182b9075a96"
+      },
+      {
+        "level": "shop/checkout",
+        "repository": "shop",
+        "context": "checkout",
+        "context_version": "57a0ffb10150"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "system",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d"
+      },
+      {
+        "level": "system",
+        "claim": "prices-in-cents",
+        "version": "404333dfae74"
+      },
+      {
+        "level": "system",
+        "claim": "refund-within-payment",
+        "version": "fa871779f3bd"
+      },
+      {
+        "level": "system",
+        "claim": "refunds-name-an-order",
+        "version": "83cecde8685e"
+      },
+      {
+        "level": "system",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "catalog",
+        "version": "d182b9075a96",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "70df3e04de92",
+        "html": "<p>It owns its part.</p>"
+      },
+      {
+        "claim": "checkout",
+        "version": "57a0ffb10150",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "70df3e04de92",
+        "html": "<p>It owns its part.</p>"
+      },
+      {
+        "claim": "checkout-conforms-to-catalog",
+        "version": "658fa58e05cc",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "ebb856a79647",
+        "html": "<p>Checkout takes the words of the catalog as they are.</p>"
+      },
+      {
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "0017506ab340",
+        "html": "<p>Every amount names its currency.</p>"
+      },
+      {
+        "claim": "prices-in-cents",
+        "version": "404333dfae74",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "6278614094a0",
+        "html": "<p>A price is kept in cents.</p>"
+      },
+      {
+        "claim": "refund-within-payment",
+        "version": "fa871779f3bd",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "e2aa48fa4f54",
+        "html": "<p>A refund never exceeds the payment.</p>"
+      },
+      {
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9deaed190ac4",
+        "html": "<p>Refunds, end to end</p>"
+      },
+      {
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "c033f3ce611f",
+        "html": "<h1>What Boom is</h1>\n"
+      },
+      {
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "3f9b087cc24e",
+        "html": "<p>Boom keeps claims.</p>\n"
+      },
+      {
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "number": 3,
+        "kind": "text",
+        "fingerprint": "bfcb857c0c61",
+        "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n"
+      },
+      {
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "0792f827cfc4",
+        "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n"
+      },
+      {
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "61d3e7607933",
+        "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n"
+      },
+      {
+        "claim": "refunds-name-an-order",
+        "version": "83cecde8685e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "9e287d9b062c",
+        "html": "<p>A refund names its order.</p>"
+      },
+      {
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "46c3b6f4feb2",
+        "html": "<p>A record never holds its status.</p>"
+      }
+    ],
+    "page_claims": [
+      {
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "position": 0,
+        "included": "status-read-from-events",
+        "included_version": "febbd1c3e80e",
+        "paragraph": 3
+      }
+    ],
+    "page_notes": [
+      {
+        "note": "3f5cb7ffa376",
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "paragraph": 2,
+        "entry": 16,
+        "open": 1,
+        "shown": "{\"note\":\"3f5cb7ffa376\",\"claim\":\"refunds-end-to-end\",\"version\":\"73b61cddc87c\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say what a refund is.\",\"at\":1763424000,\"entry\":16,\"elaboration\":null,\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\",\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "page_relationships": [
+      {
+        "claim": "checkout-conforms-to-catalog",
+        "version": "658fa58e05cc",
+        "relationship": "{\"pattern\":\"conformist\",\"upstream\":{\"context\":\"catalog@d182b9075a96\",\"roles\":[]},\"downstream\":{\"context\":\"checkout@57a0ffb10150\",\"roles\":[\"conformist\"]}}",
+        "line": "catalog -> checkout: conformist"
+      }
+    ],
+    "search": [
+      {
+        "name": "catalog",
+        "term": "",
+        "version": "d182b9075a96",
+        "legacy": null,
+        "statement": "It owns its part.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "checkout",
+        "term": "",
+        "version": "57a0ffb10150",
+        "legacy": null,
+        "statement": "It owns its part.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "fa871779f3bd",
+        "legacy": null,
+        "statement": "A refund never exceeds the payment.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "refunds-name-an-order",
+        "term": "",
+        "version": "83cecde8685e",
+        "legacy": null,
+        "statement": "A refund names its order.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      }
+    ],
+    "waiting": [
+      {
+        "name": "checkout-conforms-to-catalog",
+        "term": "",
+        "version": "658fa58e05cc",
+        "author": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "proposed_in": 13
+      },
+      {
+        "name": "money-has-currency",
+        "term": "",
+        "version": "c9eb54c4520d",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 11
+      },
+      {
+        "name": "prices-in-cents",
+        "term": "",
+        "version": "404333dfae74",
+        "author": "{\"agent\":{\"provenance\":\"run-3\"}}",
+        "proposed_in": 10
+      },
+      {
+        "name": "refunds-end-to-end",
+        "term": "",
+        "version": "73b61cddc87c",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 15
+      },
+      {
+        "name": "status-read-from-events",
+        "term": "",
+        "version": "febbd1c3e80e",
+        "author": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "proposed_in": 14
+      }
+    ],
+    "waiting_batches": [
+      {
+        "batch": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+        "shape": "elaboration",
+        "since": 13,
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "kind": "narrative",
+        "title": "Refunds, end to end",
+        "counts": "1 narrative · 1 invariant · 1 relationship",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null,
+        "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35"
+      },
+      {
+        "batch": "money-has-currency@c9eb54c4520d",
+        "shape": "ruling",
+        "since": 11,
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "kind": "invariant",
+        "title": "Every amount names its currency.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[]",
+        "refused": null,
+        "correlation": null
+      },
+      {
+        "batch": "prices-in-cents@404333dfae74",
+        "shape": "ruling",
+        "since": 10,
+        "claim": "prices-in-cents",
+        "version": "404333dfae74",
+        "kind": "invariant",
+        "title": "A price is kept in cents.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-3\"}}",
+        "repositories": "[]",
+        "refused": null,
+        "correlation": "Prices, round 2"
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+        "shape": "elaboration",
+        "claim": "checkout-conforms-to-catalog",
+        "version": "658fa58e05cc",
+        "position": 851968,
+        "kind": "relationship",
+        "status": "proposed",
+        "proposed_in": 13,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+        "shape": "elaboration",
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "position": 983040,
+        "kind": "narrative",
+        "status": "proposed",
+        "proposed_in": 15,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+        "shape": "elaboration",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "position": 917504,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 14,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "money-has-currency@c9eb54c4520d",
+        "shape": "ruling",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 11,
+        "refused": null,
+        "supersedes": null
+      },
+      {
+        "batch": "prices-in-cents@404333dfae74",
+        "shape": "ruling",
+        "claim": "prices-in-cents",
+        "version": "404333dfae74",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 10,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [
+      {
+        "batch": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+        "shape": "elaboration",
+        "note": "3f5cb7ffa376",
+        "claim": "refunds-end-to-end",
+        "entry": 16,
+        "shown": "{\"note\":\"3f5cb7ffa376\",\"claim\":\"refunds-end-to-end\",\"version\":\"73b61cddc87c\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say what a refund is.\",\"at\":1763424000,\"entry\":16,\"elaboration\":null,\"correlation\":\"5e0c3b1f9a2d47c8b6e1d0a4f7c92b35\",\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "closed_batches": [
+      {
+        "number": 3,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "catalog",
+        "version": "d182b9075a96",
+        "kind": "context",
+        "title": "It owns its part.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 5,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "checkout",
+        "version": "57a0ffb10150",
+        "kind": "context",
+        "title": "It owns its part.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 9,
+        "position": 0,
+        "shape": "elaboration",
+        "claim": "refund-within-payment",
+        "version": "fa871779f3bd",
+        "kind": "invariant",
+        "title": "A refund never exceeds the payment.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35"
+      }
+    ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "catalog",
+        "version": "d182b9075a96",
+        "statement": "It owns its part.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "checkout",
+        "version": "57a0ffb10150",
+        "statement": "It owns its part.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
+    "intents": [
+      {
+        "name": "refunds-in-a-day",
+        "state": "in_progress",
+        "words": "2317ef7d94de",
+        "first_in": 6,
+        "changed_in": 6
+      }
+    ],
+    "intent_versions": [
+      {
+        "name": "refunds-in-a-day",
+        "version": "2317ef7d94de",
+        "base": null,
+        "subject": "A person gets a refund within a day.",
+        "body": null,
+        "split_from": null,
+        "proposer": "{\"person\":\"ada\"}",
+        "proposed_in": 6,
+        "status": "accepted",
+        "answer": null,
+        "answered_by": null,
+        "answered_in": null
+      }
+    ],
+    "claim_intents": [
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "fa871779f3bd",
+        "position": 0,
+        "intent": "refunds-in-a-day",
+        "intent_version": "2317ef7d94de"
+      }
+    ],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "a25bbac1472b581122c0f7dedf45d8790a5acd84450d173f65fa6dbc29f45919",
+        "head": "a25bbac1472b581122c0f7dedf45d8790a5acd84450d173f65fa6dbc29f45919"
+      },
+      {
+        "number": 2,
+        "leaf": "10aa18ef626d189b7e2919aa60032392b3547f0d28a16074cfa7405b5326b43c",
+        "head": "3c7e01ec9ad25f5c9a652c1bef0fe7aba60f01c8cbff1c5a92bcc783215ff9de"
+      },
+      {
+        "number": 3,
+        "leaf": "8a1daa97bc50e04805e45631384adafa37d1eaa396f6ae2185ac78df834c8963",
+        "head": "6f691d40642d0effdc4c8ae63e757506c0396de29b1147dc0f1d742347299127"
+      },
+      {
+        "number": 4,
+        "leaf": "7c57d0cc5a022686216171bfebde97fa12da4be237493336c861f3144fa53bce",
+        "head": "e91de335a5b17e2348f4a22ab24311f8c94caf0c269d0a54641faf258047750c"
+      },
+      {
+        "number": 5,
+        "leaf": "f4ec04b8bdd08eed4e6991df75c42b049aa5a783f8d46b14d2fac045a9f0ad7a",
+        "head": "b0f67afe74de776a7eef7082c2eb0a71e420c01ea1e2d7f8080fe3766ed28de0"
+      },
+      {
+        "number": 6,
+        "leaf": "e330a08b4fbc09ac20b696f59251fdc2878618c8b89c0cbe1bd65c33355126b5",
+        "head": "18e12a88a23918fb7e198b30be67ffa26d838a766fbcc3e006362df41961808d"
+      },
+      {
+        "number": 7,
+        "leaf": "47a522194af54c39db7b665d3a22dbe6d9de850337ff888b6e29624c89a36eb3",
+        "head": "34ddcf3001704e1db34e04886ab184c7090fd3b25741d968f99da73069e8b487"
+      },
+      {
+        "number": 8,
+        "leaf": "9deacf1503abfbf637879c418922807fe32ec021cb0412f728ad68b9c27f5540",
+        "head": "7d46a5a6dd953396779afd1abb5777c48308da24fe5b85a26e12c6529a596a3e"
+      },
+      {
+        "number": 9,
+        "leaf": "ca489c07d2033a34038854c810374abc130ef28ed3e73386da6fbaddf81ebf3e",
+        "head": "162a14081f7afa341cc22675737ebb31d9e2f5ec62ab972e499b95ea84f99343"
+      },
+      {
+        "number": 10,
+        "leaf": "93223f4f699ffd2f23f206412633b84f97adbf29a4a452f68a6f440c24a13ea1",
+        "head": "6c4681b84e7f23b9948a9efbea7ef81a7f836e38d32234f9f27ea94d2244f443"
+      },
+      {
+        "number": 11,
+        "leaf": "a1a08b82f7ab3eafcb7c82422845b10bc5633086e0215d85da3aa4f4f2dab5eb",
+        "head": "d7fe42a2be94a2478f7fcf490ca39a41aab35231f7b9250bea6a37b21d71c7fd"
+      },
+      {
+        "number": 12,
+        "leaf": "2707e82db9e7063ea67d8a8eee00a8b179abe9dde2c521a258b9431cb83b263b",
+        "head": "350e9bea424a885cf863de4378c9458858ff06e7f797dc286e3b548394bbaed0"
+      },
+      {
+        "number": 13,
+        "leaf": "80bcb6c848dd15fb2610fe03f2640547ed29e900ee0965424e84e052a2e97ca3",
+        "head": "3ad5ec3a1beb1914a6a11cb370a53c1afbef082d4ad238bf0f78087a6e5dba5b"
+      },
+      {
+        "number": 14,
+        "leaf": "6b98212c500d2aa417628161bb30fca4b531107605dc123db3d4b4ba99b06282",
+        "head": "1a24ed9325ece0904d5b5f0629e2be4c2a8205c3d7c5f91f76475c1c18c9dc8a"
+      },
+      {
+        "number": 15,
+        "leaf": "6cac2e651213d90e81bfa2a561eb5bbdbb430c0764591b6e8b47f52c4affe508",
+        "head": "436ceb8e9fa16d64cdb8204c6c104eaaaa2398e81dd4ce92c4cc6de017089f14"
+      },
+      {
+        "number": 16,
+        "leaf": "dd19af2d8ef3a314fa414cf9e70effabe1c06c778d9e4dc084bbcd99f0f2b648",
+        "head": "91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 4,
+        "hash": "91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "ruling",
+      "claim": "prices-in-cents",
+      "version": "404333dfae74",
+      "kind": "invariant",
+      "correlation": "Prices, round 2",
+      "title": "A price is kept in cents.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-3"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "prices-in-cents",
+          "version": "404333dfae74",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": []
+    },
+    {
+      "shape": "ruling",
+      "claim": "money-has-currency",
+      "version": "c9eb54c4520d",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "Every amount names its currency.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "money-has-currency",
+          "version": "c9eb54c4520d",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": []
+    },
+    {
+      "shape": "elaboration",
+      "claim": "refunds-end-to-end",
+      "version": "73b61cddc87c",
+      "kind": "narrative",
+      "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+      "title": "Refunds, end to end",
+      "counts": "1 narrative · 1 invariant · 1 relationship",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": [],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "checkout-conforms-to-catalog",
+          "version": "658fa58e05cc",
+          "kind": "relationship",
+          "status": "proposed"
+        },
+        {
+          "claim": "status-read-from-events",
+          "version": "febbd1c3e80e",
+          "kind": "invariant",
+          "status": "proposed"
+        },
+        {
+          "claim": "refunds-end-to-end",
+          "version": "73b61cddc87c",
+          "kind": "narrative",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": [
+        {
+          "note": "3f5cb7ffa376",
+          "claim": "refunds-end-to-end",
+          "version": "73b61cddc87c",
+          "paragraph": 2,
+          "fingerprint": "3f9b087cc24e",
+          "selected": null,
+          "person": "ada",
+          "words": "Say what a refund is.",
+          "at": 1763424000,
+          "entry": 16,
+          "elaboration": null,
+          "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+          "status": "open",
+          "answer": null
+        }
+      ]
+    }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "catalog",
+      "version": "d182b9075a96",
+      "kind": "context",
+      "correlation": null,
+      "title": "It owns its part.",
+      "act": "accepted",
+      "number": 3,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "checkout",
+      "version": "57a0ffb10150",
+      "kind": "context",
+      "correlation": null,
+      "title": "It owns its part.",
+      "act": "accepted",
+      "number": 5,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "elaboration",
+      "claim": "refund-within-payment",
+      "version": "fa871779f3bd",
+      "kind": "invariant",
+      "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+      "title": "A refund never exceeds the payment.",
+      "act": "accepted",
+      "number": 9,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "claim": "refunds-end-to-end",
+      "kind": "narrative",
+      "version": "73b61cddc87c",
+      "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+      "paragraphs": [
+        {
+          "number": 0,
+          "kind": "statement",
+          "fingerprint": "9deaed190ac4",
+          "words": "Refunds, end to end",
+          "html": "<p>Refunds, end to end</p>",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 1,
+          "kind": "heading",
+          "fingerprint": "c033f3ce611f",
+          "words": "What Boom is",
+          "html": "<h1>What Boom is</h1>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 2,
+          "kind": "text",
+          "fingerprint": "3f9b087cc24e",
+          "words": "Boom keeps claims.",
+          "html": "<p>Boom keeps claims.</p>\n",
+          "claims": [],
+          "notes": [
+            {
+              "note": "3f5cb7ffa376",
+              "claim": "refunds-end-to-end",
+              "version": "73b61cddc87c",
+              "paragraph": 2,
+              "fingerprint": "3f9b087cc24e",
+              "selected": null,
+              "person": "ada",
+              "words": "Say what a refund is.",
+              "at": 1763424000,
+              "entry": 16,
+              "elaboration": null,
+              "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+              "status": "open",
+              "answer": null
+            }
+          ]
+        },
+        {
+          "number": 3,
+          "kind": "text",
+          "fingerprint": "bfcb857c0c61",
+          "words": "A record never holds its status: status-read-from-events says how.",
+          "html": "<p>A record never holds its status: <code>status-read-from-events</code> says how.</p>\n",
+          "claims": [
+            {
+              "claim": "status-read-from-events",
+              "version": "febbd1c3e80e",
+              "kind": "invariant",
+              "statement": "A record never holds its status.",
+              "status": "proposed"
+            }
+          ],
+          "notes": []
+        },
+        {
+          "number": 4,
+          "kind": "item",
+          "fingerprint": "0792f827cfc4",
+          "words": "An agent proposes.",
+          "html": "<ul>\n<li>An agent proposes.</li>\n</ul>\n",
+          "claims": [],
+          "notes": []
+        },
+        {
+          "number": 5,
+          "kind": "item",
+          "fingerprint": "61d3e7607933",
+          "words": "A person accepts.",
+          "html": "<ul>\n<li>A person accepts.</li>\n</ul>\n",
+          "claims": [],
+          "notes": []
+        }
+      ],
+      "unnamed": [],
+      "others": []
+    }
+  ],
+  "unsent": [],
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [
+        {
+          "narrative": "refunds-end-to-end",
+          "version": "73b61cddc87c",
+          "title": "Refunds, end to end",
+          "status": "proposed",
+          "open_notes": 1,
+          "held": false
+        }
+      ],
+      "sections": []
+    },
+    "repositories": []
+  },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [
+        {
+          "claim": "refund-within-payment",
+          "kind": "invariant",
+          "version": "fa871779f3bd",
+          "statement": "A refund never exceeds the payment.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "refunds-name-an-order",
+          "kind": "invariant",
+          "version": "83cecde8685e",
+          "statement": "A refund names its order.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "money-has-currency",
+          "kind": "invariant",
+          "version": "c9eb54c4520d",
+          "statement": "Every amount names its currency.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "prices-in-cents",
+          "kind": "invariant",
+          "version": "404333dfae74",
+          "statement": "A price is kept in cents.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "status-read-from-events",
+          "kind": "invariant",
+          "version": "febbd1c3e80e",
+          "statement": "A record never holds its status.",
+          "narratives": ["refunds-end-to-end"],
+          "open_notes": 0
+        }
+      ]
+    },
+    {
+      "level": "shop",
+      "repository": "shop",
+      "context": null,
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/catalog",
+      "repository": "shop",
+      "context": {
+        "name": "catalog",
+        "version": "d182b9075a96",
+        "status": "accepted",
+        "statement": "It owns its part.",
+        "globs": ["shop:src/catalog/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/checkout",
+      "repository": "shop",
+      "context": {
+        "name": "checkout",
+        "version": "57a0ffb10150",
+        "status": "accepted",
+        "statement": "It owns its part.",
+        "globs": ["shop:src/checkout/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    }
+  ],
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "prices-in-cents",
+        "version": "404333dfae74",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"prices-in-cents\",\"version\":\"404333dfae74\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAYhXLlownyAOvnB6fA-ufm_XXtZ0nO9zA2J-89jntCJaqO2LhvCUbCHQ9Wk0lpySNabwN9qF8Sqgpijgqp665Z",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "prices-in-cents",
+            "version": "404333dfae74",
+            "author": {
+              "agent": {
+                "provenance": "run-3"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "prices-in-cents",
+        "version": "404333dfae74",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"prices-in-cents\",\"version\":\"404333dfae74\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDBJfw_HMhVwOfhvuo1xmK8xgHVZ2F7hxxBttWkAtnCQ97e1bfq_DUqVWUFGXORZGNZGd-OufRNAHRJtFPUHE5q",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "prices-in-cents",
+            "version": "404333dfae74",
+            "author": {
+              "agent": {
+                "provenance": "run-3"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "prices-in-cents",
+        "version": "404333dfae74",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"prices-in-cents\",\"version\":\"404333dfae74\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDZaulSx_c6XLiau-X78KV-yKrNixXykCmf4ChfG3SJHG0m7Pm6WEsR2mwSRHhJfnrOPjSzAh-6lpXA6XC5YCs1",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "prices-in-cents",
+            "version": "404333dfae74",
+            "author": {
+              "agent": {
+                "provenance": "run-3"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDK-SwAMJT84iQlbNy0bbM4Jd8gtymPK5DSqlVyr94Vv9VwH4JTcb7H9IDiQz0YgN5JYPMyCtYlNOWNymd3pe5J",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "money-has-currency",
+            "version": "c9eb54c4520d",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAPb8-oSHfcG_ESWTSdi7UcK8jReYMUWTiZWMgjee5GR-WBR_00vUUAZgs96STed8DHttZZTEKv4mAlIFnajbya",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "money-has-currency",
+            "version": "c9eb54c4520d",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"money-has-currency\",\"version\":\"c9eb54c4520d\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBjfav9uMXsnDzb78QKmXhQ_0o66MKIuaEz15J3dSVgy22Q_faX4VUrufgIq0a-jwXY0VkX6cWlHd6O8UnrOdKl",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "money-has-currency",
+            "version": "c9eb54c4520d",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"versions\":[{\"name\":\"checkout-conforms-to-catalog\",\"version\":\"658fa58e05cc\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"refunds-end-to-end\",\"version\":\"73b61cddc87c\"}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECKJpcqNOjP1gOmeONltSLq_6MTYW0NPU1RJjucerK7zsHnkGPHBHqOO5dg4JvcefvsdCx1kYeVkHY6P9JCA168",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "checkout-conforms-to-catalog",
+            "version": "658fa58e05cc",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          },
+          {
+            "claim": "status-read-from-events",
+            "version": "febbd1c3e80e",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          },
+          {
+            "claim": "refunds-end-to-end",
+            "version": "73b61cddc87c",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"versions\":[{\"name\":\"checkout-conforms-to-catalog\",\"version\":\"658fa58e05cc\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"refunds-end-to-end\",\"version\":\"73b61cddc87c\"}],\"reason\":\"\",\"round\":\"send_back\",\"notes\":[\"3f5cb7ffa376\"]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB4OgiqJBK6PWH6304YgWHb52bVFx7n5F8Mt3XotPcGwv210A_mIx5adCB81-Mc9xa2qhzEw-NtcR0pCYNWc0WJ",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "checkout-conforms-to-catalog",
+            "version": "658fa58e05cc",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          },
+          {
+            "claim": "status-read-from-events",
+            "version": "febbd1c3e80e",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          },
+          {
+            "claim": "refunds-end-to-end",
+            "version": "73b61cddc87c",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "refunds-end-to-end",
+        "version": "73b61cddc87c",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"versions\":[{\"name\":\"checkout-conforms-to-catalog\",\"version\":\"658fa58e05cc\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"refunds-end-to-end\",\"version\":\"73b61cddc87c\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB20RAbKGgVhoBq2qT-LGM5KhyvZzP_hanH-SQjur0zI5t13VBhzdn7iWu5Z-kibYsrrBU7XI2pOhPQ6D5-g6Su",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "checkout-conforms-to-catalog",
+            "version": "658fa58e05cc",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          },
+          {
+            "claim": "status-read-from-events",
+            "version": "febbd1c3e80e",
+            "author": {
+              "agent": {
+                "provenance": "run-2"
+              }
+            }
+          },
+          {
+            "claim": "refunds-end-to-end",
+            "version": "73b61cddc87c",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "done",
+        "intent": "refunds-in-a-day",
+        "version": "2317ef7d94de",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_marked_done\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"refunds-in-a-day\",\"version\":\"2317ef7d94de\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBxPRcTHlv1Hy3rQVUrRB6au_3ozHUvTVWKJRR__yzMmv-KNxR_zFhd93LG674fI5YISshZm8hqHkO07sI13uHp"
+    },
+    {
+      "asked": {
+        "act": "cancel",
+        "intent": "refunds-in-a-day",
+        "version": "2317ef7d94de",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"intent_canceled\",\"at\":1763424000,\"rules\":14,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":16,\"head\":\"91ccb4bcc96ddb2f7fe9dc2d812e125242cdd891b51e0b4faeac3f5a49c30f35\"},\"signers_last_act\":\"f2ebde0518cedd3cea982283eba7f39599876b8af1e1d34b2825aaf3b182af31\",\"name\":\"refunds-in-a-day\",\"version\":\"2317ef7d94de\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEC8BSKaQWclAh6D3Cx4_cm9UbAgjF-vEnu6a3F6JQPNqX7JwAJrLLupEVzqp9XkPFY_9Dy6MVW_jN2h1Dm3cqPN"
+    }
+  ]
+}

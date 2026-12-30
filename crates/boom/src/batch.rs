@@ -16,7 +16,8 @@ pub fn command(batch: &Batch, signing: &Signing) -> Option<String> {
 /// The one command that accepts each of `batches` that Boom does not
 /// refuse, in one entry that the key signs one time: the head of each
 /// narrative and ruling, then `--cause` with the head of each revision,
-/// each in the order given, and the key as `signing` says; none where
+/// then `--correlation` with the id of each elaboration, each in the order
+/// given, and the key as `signing` says; none where
 /// Boom refuses each of them.
 pub fn accept_command<'a>(
     batches: impl IntoIterator<Item = &'a Batch>,
@@ -24,23 +25,42 @@ pub fn accept_command<'a>(
 ) -> Option<String> {
     let mut targets = Vec::new();
     let mut causes = Vec::new();
+    let mut elaborations = Vec::new();
     for batch in batches.into_iter().filter(|batch| !batch.refused()) {
-        let (list, argument) = match batch.shape {
-            Shape::Revision => (&mut causes, format!("--cause {}", batch.head.target())),
-            Shape::Narrative | Shape::Ruling => (&mut targets, batch.head.target()),
+        let (list, argument) = match (batch.elaboration(), batch.shape) {
+            (Some(id), _) => (&mut elaborations, correlation_argument(id)),
+            (None, Shape::Revision) => (&mut causes, format!("--cause {}", batch.head.target())),
+            (None, _) => (&mut targets, batch.head.target()),
         };
         if !list.contains(&argument) {
             list.push(argument);
         }
     }
-    if targets.is_empty() && causes.is_empty() {
+    if targets.is_empty() && causes.is_empty() && elaborations.is_empty() {
         return None;
     }
     let mut command = String::from("boom accept");
-    for argument in targets.iter().chain(&causes) {
+    for argument in targets.iter().chain(&causes).chain(&elaborations) {
         command.push(' ');
         command.push_str(argument);
     }
     command.push_str(signing.key_words());
     Some(command)
+}
+
+/// The argument that names the correlation id `id` in a command, which a
+/// shell gives boom as it is stored: `--correlation <id>`, or
+/// `--correlation='<id>'` where the id holds a character that a shell could
+/// read or begins with `-`.
+pub fn correlation_argument(id: &str) -> String {
+    let plain = !id.is_empty()
+        && !id.starts_with('-')
+        && id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.:/@".contains(&byte));
+    if plain {
+        format!("--correlation {id}")
+    } else {
+        format!("--correlation='{}'", id.replace('\'', "'\\''"))
+    }
 }

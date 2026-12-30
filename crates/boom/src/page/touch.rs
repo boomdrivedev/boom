@@ -98,8 +98,12 @@ pub fn kept(fields: &[(String, String)]) -> Vec<Filled> {
 }
 
 /// Whether `at` names the place of a form on a page: `p<n>`, a
-/// paragraph's, or `<shape>-<name>`, a batch's, each in kebab case.
+/// paragraph's, or `<shape>-<name>`, a batch's, each in kebab case, or
+/// `elaboration-<id>`, whose correlation id is any text of its length.
 fn a_place(at: &str) -> bool {
+    if let Some(id) = at.strip_prefix("elaboration-") {
+        return crate::judge::check_correlation(id).is_ok();
+    }
     (1..=256).contains(&at.len())
         && at
             .bytes()
@@ -131,7 +135,7 @@ pub struct Place {
 impl Place {
     /// The place as a URL under `base`: `<base><page>#<at>`.
     pub fn url(&self, base: &str) -> String {
-        format!("{base}{}#{}", self.page, self.at)
+        format!("{base}{}#{}", self.page, super::segment(&self.at))
     }
 
     fn field(&self, wanted: &str) -> String {
@@ -169,6 +173,9 @@ pub enum Unwritten {
     /// The send back would name a note that its form did not give the
     /// person: no key was asked.
     NotesChanged,
+    /// The act would take a version that its form did not give the person:
+    /// no key was asked.
+    VersionsChanged,
 }
 
 impl From<Failure> for Unwritten {
@@ -186,7 +193,7 @@ pub enum Ended {
     /// with why: the form's answer says it.
     Before(Failure),
     /// It was let go at its bound, its key's program failed, or it failed
-    /// once the key had signed, or it is a send back whose notes changed:
+    /// once the key had signed, or its batch's notes or versions changed:
     /// its place says so, once, with its form again.
     Told,
     /// The key waits on the person for another act already.
@@ -357,14 +364,19 @@ impl Signing {
                 return Ended::Written;
             }
             // The batch's own form, as it now stands, takes the reason, and
-            // no Try again sends the notes of the form before it.
-            (_, Some(Err(Unwritten::NotesChanged))) => {
+            // no Try again sends the notes or the versions of the form before
+            // it.
+            (_, Some(Err(changed @ (Unwritten::NotesChanged | Unwritten::VersionsChanged)))) => {
                 let form = Filled {
                     at: place.at.clone(),
                     words: place.field("reason"),
                     again: false,
                 };
-                self.tell(place, notes_changed(place), Some(form));
+                let html = match changed {
+                    Unwritten::VersionsChanged => versions_changed(place),
+                    _ => notes_changed(place),
+                };
+                self.tell(place, html, Some(form));
                 return Ended::Told;
             }
             (Phase::Before, Some(Err(Unwritten::Failed(failure)))) => {
@@ -543,6 +555,15 @@ fn unsigned(base: &str, place: &Place, why: &str) -> String {
 fn notes_changed(place: &Place) -> String {
     format!(
         "<div class=\"box asking ended\" role=\"alert\"><p><strong>The batch's open notes changed.</strong> No {} was written, and no key was asked. The form below gives the notes as they now stand: read them, then send it back again.</p></div>\n",
+        place.act
+    )
+}
+
+/// The box of an act that would take a version that its form did not give:
+/// the batch's form under it gives each version as they now stand.
+fn versions_changed(place: &Place) -> String {
+    format!(
+        "<div class=\"box asking ended\" role=\"alert\"><p><strong>The batch's versions changed.</strong> No {} was written, and no key was asked. The batch below gives the versions as they now stand: read them, then act on it again.</p></div>\n",
         place.act
     )
 }

@@ -1,4 +1,5 @@
-//! The batches that wait on a person, computed from the tables: a
+//! The batches that wait on a person, computed from the tables: an
+//! elaboration, two proposed versions or more of one correlation id, a
 //! narrative with each proposed version that it includes, a revision with
 //! its cause, and each other proposed version alone, a
 //! ruling. Each batch is one command that a person's key signs one time
@@ -31,6 +32,9 @@ use crate::Failure;
 /// The shape of a batch, in the order that the batches of one head take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Shape {
+    /// The proposed versions of one correlation id, two or more, each
+    /// narrative with each proposed version it includes.
+    Elaboration,
     /// A proposed narrative, with each proposed version it includes.
     Narrative,
     /// A cause, with each proposed version that names it.
@@ -42,14 +46,20 @@ pub enum Shape {
 impl Shape {
     /// The shape that a row names `name`, where there is one.
     pub(crate) fn from_name(name: &str) -> Option<Shape> {
-        [Shape::Narrative, Shape::Revision, Shape::Ruling]
-            .into_iter()
-            .find(|shape| shape.as_str() == name)
+        [
+            Shape::Elaboration,
+            Shape::Narrative,
+            Shape::Revision,
+            Shape::Ruling,
+        ]
+        .into_iter()
+        .find(|shape| shape.as_str() == name)
     }
 
     /// The shape in one word.
     pub fn as_str(self) -> &'static str {
         match self {
+            Shape::Elaboration => "elaboration",
             Shape::Narrative => "narrative",
             Shape::Revision => "revision",
             Shape::Ruling => "ruling",
@@ -249,6 +259,41 @@ pub fn of_narrative(state: &State, name: &str, version: &Version) -> Takes {
     takes
 }
 
+/// What the accept of the correlation id `id` takes: each proposed version
+/// of `state` that carries it, in the order proposed, and after a narrative
+/// each version that it includes, since the judge accepts the two together.
+pub fn of_correlation(state: &State, id: &str) -> Takes {
+    let mut carrying: Vec<(&str, &Version)> = state
+        .claims
+        .values()
+        .flat_map(|claim| {
+            claim
+                .versions
+                .iter()
+                .map(move |version| (claim.name.as_str(), version))
+        })
+        .filter(|(_, version)| version.status == Status::Proposed)
+        .filter(|(_, version)| version.correlation.as_deref() == Some(id))
+        .collect();
+    carrying.sort_by_key(|(_, version)| version.proposed_in);
+    let mut takes = Takes::default();
+    for (name, version) in carrying {
+        takes.join(of_version(state, name, version));
+    }
+    takes
+}
+
+/// What the accept of `name@version` takes: a narrative's, or the version
+/// alone.
+fn of_version(state: &State, name: &str, version: &Version) -> Takes {
+    if version.proposal.kind == Kind::Narrative {
+        return of_narrative(state, name, version);
+    }
+    let mut takes = Takes::default();
+    takes.add(Named::of(name, version));
+    takes
+}
+
 /// What the accept of the cause `name@version` takes: the cause, then
 /// each version of `state` whose edge `cause` names it, proposed or
 /// accepted, in the order proposed. A superseded or rejected version that
@@ -281,8 +326,13 @@ pub fn of_cause(state: &State, name: &str, version: &Version) -> Takes {
 pub struct Batch {
     /// Its shape.
     pub shape: Shape,
-    /// What it is named for: the narrative, the cause or the one claim.
+    /// What it is named for: the narrative, the cause or the one claim; of
+    /// an elaboration, its oldest narrative, else its oldest version. An
+    /// elaboration's head can change while it waits, so its correlation id
+    /// names it.
     pub head: Named,
+    /// The correlation id of its head's version, where it has one.
+    pub correlation: Option<String>,
     /// The statement of its head: its title.
     pub title: String,
     /// Who proposed its head.
@@ -307,6 +357,20 @@ impl Batch {
     /// Whether Boom refuses its accept.
     pub fn refused(&self) -> bool {
         self.refusal.is_some()
+    }
+
+    /// The correlation id that names it, where it is an elaboration's.
+    pub fn elaboration(&self) -> Option<&str> {
+        self.correlation
+            .as_deref()
+            .filter(|_| self.shape == Shape::Elaboration)
+    }
+
+    /// Its name in a refusal: its head's `<claim>@<version>`, or the
+    /// correlation id of an elaboration.
+    pub fn name(&self) -> String {
+        self.elaboration()
+            .map_or_else(|| self.head.target(), str::to_owned)
     }
 
     /// The proposed versions that it takes, as an act names them.
@@ -342,6 +406,7 @@ impl Batch {
             "claim": self.head.name,
             "version": self.head.version,
             "kind": self.head.kind.as_str(),
+            "correlation": self.correlation,
             "title": self.title,
             "counts": self.counts(),
             "proposer": self.proposer,
@@ -357,9 +422,17 @@ impl Batch {
     /// Its counts in words: what it takes, and what of it is accepted
     /// already.
     pub fn counts(&self) -> String {
+        let mut kinds: Vec<(Kind, usize)> = Vec::new();
+        for named in &self.takes.versions {
+            match kinds.iter_mut().find(|(kind, _)| *kind == named.kind) {
+                Some((_, count)) => *count += 1,
+                None => kinds.push((named.kind, 1)),
+            }
+        }
         Counts {
             shape: self.shape,
             kind: self.head.kind,
+            kinds,
             head_waits: self.head.status == Status::Proposed,
             proposed: self.takes.versions.len(),
             accepted: self
@@ -373,12 +446,26 @@ impl Batch {
     }
 }
 
+/// The kinds in the order in which an elaboration's counts say them.
+const IN_COUNTS: [Kind; 8] = [
+    Kind::Narrative,
+    Kind::Invariant,
+    Kind::Decision,
+    Kind::Assumption,
+    Kind::Term,
+    Kind::Context,
+    Kind::Relationship,
+    Kind::Outline,
+];
+
 /// The numbers that a batch's counts say.
 pub(crate) struct Counts {
     /// The batch's shape.
     pub shape: Shape,
     /// Its head's kind.
     pub kind: Kind,
+    /// Of an elaboration, how many proposed versions it takes of each kind.
+    pub kinds: Vec<(Kind, usize)>,
     /// Whether its head is proposed.
     pub head_waits: bool,
     /// The proposed versions that it takes, its head among them.
@@ -392,6 +479,12 @@ impl Counts {
     /// The counts in words.
     pub(crate) fn words(&self) -> String {
         let mut words = match self.shape {
+            Shape::Elaboration => IN_COUNTS
+                .iter()
+                .filter_map(|kind| self.kinds.iter().find(|(found, _)| found == kind))
+                .map(|(kind, n)| count(*n, kind.as_str(), &format!("{}s", kind.as_str())))
+                .collect::<Vec<_>>()
+                .join(" · "),
             Shape::Narrative => {
                 let included = self.proposed.saturating_sub(1);
                 format!(
@@ -607,18 +700,17 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
         .into_iter()
         .map(|group| {
             let (name, version) = (group.name, group.head);
-            let takes = match group.shape {
-                Shape::Narrative => of_narrative(state, name, version),
-                Shape::Revision => of_cause(state, name, version),
-                Shape::Ruling => {
-                    let mut takes = Takes::default();
-                    takes.add(Named::of(name, version));
-                    takes
-                }
+            let takes = match (group.shape, version.correlation.as_deref()) {
+                (Shape::Elaboration, Some(id)) => of_correlation(state, id),
+                (Shape::Revision, _) => of_cause(state, name, version),
+                // A narrative alone with a correlation id is a ruling, and
+                // its accept is a narrative's.
+                _ => of_version(state, name, version),
             };
             let mut batch = Batch {
                 shape: group.shape,
                 head: Named::of(name, version),
+                correlation: version.correlation.clone(),
                 title: version.proposal.statement.clone(),
                 proposer: version.proposer.clone(),
                 repositories: version.repositories.clone(),
@@ -649,6 +741,8 @@ pub struct Closed {
     pub shape: Shape,
     /// What it is named for: the narrative, the cause or the one claim.
     pub head: Named,
+    /// The correlation id of its head's version, where it has one.
+    pub correlation: Option<String>,
     /// The statement of its head: its title.
     pub title: String,
     /// The act that closed it: `accepted` or `rejected`.
@@ -672,6 +766,7 @@ impl Closed {
             "claim": self.head.name,
             "version": self.head.version,
             "kind": self.head.kind.as_str(),
+            "correlation": self.correlation,
             "title": self.title,
             "act": self.act,
             "number": self.number,
@@ -774,6 +869,7 @@ pub(crate) fn closed_of_act(
         .map(|group| Closed {
             shape: group.shape,
             head: Named::of(group.name, group.head),
+            correlation: group.head.correlation.clone(),
             title: group.head.proposal.statement.clone(),
             act: entry.act.name().to_owned(),
             number,
@@ -795,13 +891,18 @@ struct Group<'a> {
 }
 
 /// The batches of `set`, versions of `state`, the oldest first: each
-/// narrative of the set with the versions of the set that it includes,
+/// correlation id that two versions of the set or more carry, with each
+/// version of the set that a narrative among them includes, whose versions
+/// head no other batch and make no revision; each other narrative of the
+/// set with the versions of the set that it includes,
 /// each cause that `state` holds and that a version of the set names
 /// with the versions of the set that name it, and each other version of
 /// the set alone, a ruling. The batches that wait and the batches that an
 /// act closed are both grouped here, so that a batch closes in the shape
 /// in which it waited
 /// (`proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision`).
+/// A narrative with a correlation id that includes no other version of the
+/// set is a ruling.
 fn grouped<'a>(state: &'a State, set: &[(&'a str, &'a Version)]) -> Vec<Group<'a>> {
     let target = |name: &str, version: &Version| format!("{name}@{}", version.proposal.version);
     let group = |shape: Shape, name: &'a str, head: &'a Version, held: &[&(&str, &Version)]| {
@@ -820,14 +921,48 @@ fn grouped<'a>(state: &'a State, set: &[(&'a str, &'a Version)]) -> Vec<Group<'a
     };
     let mut all = Vec::new();
     let mut held: BTreeSet<String> = BTreeSet::new();
+    let mut carrying: BTreeMap<&str, Vec<&(&'a str, &'a Version)>> = BTreeMap::new();
+    for member in set {
+        if let Some(id) = member.1.correlation.as_deref() {
+            carrying.entry(id).or_default().push(member);
+        }
+    }
+    for mut members in carrying.into_values().filter(|members| members.len() > 1) {
+        members.sort_by_key(|(_, version)| version.proposed_in);
+        let (name, head) = members
+            .iter()
+            .find(|(_, version)| version.proposal.kind == Kind::Narrative)
+            .map_or(*members[0], |found| **found);
+        let taken: Vec<&(&str, &Version)> = set
+            .iter()
+            .filter(|(member, found)| {
+                let named = target(member, found);
+                found.correlation == head.correlation
+                    || members
+                        .iter()
+                        .any(|(_, version)| version.proposal.includes.contains(&named))
+            })
+            .collect();
+        held.extend(taken.iter().map(|(member, found)| target(member, found)));
+        all.push(group(Shape::Elaboration, name, head, &taken));
+    }
+    // What an elaboration's batch holds heads no other batch and makes no
+    // revision, and a narrative or a cause outside it takes it as before,
+    // since its accept does.
+    let of_elaborations = held.clone();
     for (name, version) in set {
-        if version.proposal.kind == Kind::Narrative {
+        if version.proposal.kind == Kind::Narrative
+            && !of_elaborations.contains(&target(name, version))
+        {
             let included: Vec<&(&str, &Version)> = set
                 .iter()
                 .filter(|(member, found)| {
                     version.proposal.includes.contains(&target(member, found))
                 })
                 .collect();
+            if version.correlation.is_some() && included.is_empty() {
+                continue;
+            }
             held.insert(target(name, version));
             held.extend(included.iter().map(|(member, found)| target(member, found)));
             all.push(group(Shape::Narrative, name, version, &included));
@@ -835,9 +970,13 @@ fn grouped<'a>(state: &'a State, set: &[(&'a str, &'a Version)]) -> Vec<Group<'a
     }
     let causes: BTreeSet<&str> = set
         .iter()
+        .filter(|(name, version)| !of_elaborations.contains(&target(name, version)))
         .filter_map(|(_, version)| version.proposal.cause.as_deref())
         .collect();
     for cause in causes {
+        if of_elaborations.contains(cause) {
+            continue;
+        }
         let Some((name, meant)) = cause.split_once('@') else {
             continue;
         };

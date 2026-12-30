@@ -153,7 +153,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}"
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -406,7 +407,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [],
@@ -477,6 +479,7 @@
       "claim": "status-read-from-events",
       "version": "febbd1c3e80e",
       "kind": "invariant",
+      "correlation": null,
       "title": "A record never holds its status.",
       "act": "accepted",
       "number": 3,

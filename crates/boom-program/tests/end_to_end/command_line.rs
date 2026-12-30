@@ -29,6 +29,61 @@ fn no_terminal() {
     assert_eq!(place.acts(), ["registered", "proposed"]);
 }
 
+/// A shell hands boom each correlation id of a command that boom gives as
+/// the id is stored, and runs nothing else: the command of a batch, run
+/// through `sh` with a function `boom` that gives back its arguments, holds
+/// the id, and accepts the batch's two versions.
+#[test]
+fn a_shell_reads_the_command_of_a_correlation_id() {
+    let _slot = super::slot();
+    for id in [
+        "Ada's refunds; round 2",
+        "$(touch ran) `touch ran` \"x\" \\",
+        "-starts-with-a-dash",
+        "run-a",
+    ] {
+        let place = Place::new();
+        let ada = place.made();
+        // The settings name the key, so the command holds no `--key <key>`.
+        place.settings_key(&ada);
+        for (name, statement) in [
+            ("money-has-currency", "Every amount names its currency."),
+            ("prices-in-cents", "A price is kept in cents."),
+        ] {
+            place.json_under(
+                id,
+                &[
+                    "propose",
+                    "invariant",
+                    name,
+                    statement,
+                    "--provenance",
+                    "run-1",
+                ],
+            );
+        }
+        let answer = place.json(&["accept", "--waiting"]);
+        let command = answer["command"].as_str().unwrap();
+        let folder = place.empty_folder("shell");
+        let script = format!("boom() {{ printf '%s\\0' \"$@\"; }}\n{command}");
+        let output = Command::new("sh")
+            .args(["-c", &script])
+            .current_dir(&folder)
+            .output()
+            .expect("the shell runs");
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0, "{command}");
+        let given = String::from_utf8(output.stdout).unwrap();
+        let args: Vec<&str> = given.trim_end_matches('\0').split('\0').collect();
+        let accepted = place.json(&args);
+        assert_eq!(
+            accepted["accepted"].as_array().map(Vec::len),
+            Some(2),
+            "{command}: {accepted}"
+        );
+    }
+}
+
 /// `boom --version` of a copy of the built binary: the version that
 /// `boom.version` beside it holds, then the tree and the build, and those
 /// two alone where the file is absent or holds no version

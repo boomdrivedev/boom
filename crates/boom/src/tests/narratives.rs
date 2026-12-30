@@ -407,6 +407,7 @@ fn an_open_note_shown() {
             "at": 1_763_424_000u64,
             "entry": note["entry"],
             "elaboration": null,
+            "correlation": null,
             "status": "open",
             "answer": null,
         }])

@@ -1067,6 +1067,7 @@ fn a_rejected_ruling_as_json() {
             "claim": AMOUNTS,
             "version": amounts,
             "kind": "invariant",
+            "correlation": null,
             "title": "Amounts are kept in cents.",
             "act": "rejected",
             "number": last_number(&place),
