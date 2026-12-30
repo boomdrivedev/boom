@@ -1,0 +1,953 @@
+ge::words_in_two_paragraphs ... ok
+test tests::page_acts::a_batch_that_waits_no_more ... ok
+test tests::page_acts::a_batch_that_the_judge_refuses ... ok
+test tests::page_acts::a_batch_whose_notes_an_accepted_version_answers ... ok
+test tests::page_acts::a_note_answered_after_the_page_was_drawn ... ok
+test tests::page_acts::a_note_on_an_earlier_version_at_the_form ... ok
+test tests::page_acts::accept_from_the_page ... ok
+test tests::page_acts::a_note_written_after_the_page_was_drawn ... ok
+test tests::page_acts::an_accept_from_the_page_is_the_judges ... ok
+test tests::page_acts::a_send_back_from_the_page_is_the_judges ... ok
+test tests::page_acts::an_act_from_another_site ... ok
+test tests::page_acts::no_key_in_the_settings ... ok
+test tests::page_acts::drop_from_the_page ... ok
+test tests::page_acts::the_acts_on_a_narratives_page ... ok
+test tests::page_acts::the_accept_of_a_proposed_version_with_the_key_in_the_settings ... ok
+test tests::page_acts::send_back_from_the_page ... ok
+test tests::page_acts::three_acts_under_a_narrative_batch ... ok
+test tests::page_sends::a_back_that_leaves_the_page ... ok
+test tests::page_sends::a_claims_page_with_a_note_not_yet_sent ... ok
+test tests::page_acts::the_notes_at_the_form ... ok
+test tests::page_sends::a_send_where_the_page_knows_no_person ... ok
+test tests::page_sends::a_send_from_a_claims_page ... ok
+test tests::page_sends::a_send_from_another_site ... ok
+test tests::page_sends::a_send_from_the_book ... ok
+test tests::page_sends::no_key_in_the_settings ... ok
+test tests::page_sends::each_view_gives_the_count ... ok
+test tests::page_sends::a_send_with_nothing_to_send ... ok
+test tests::page_sends::no_note_to_send ... ok
+test tests::page_sends::two_persons_and_the_key_of_the_settings ... ok
+test tests::page_sends::the_book_with_two_notes_not_yet_sent ... ok
+test tests::page_touch::a_batchs_reason_kept_by_the_page_of_the_answer ... ok
+test tests::page_touch::a_form_kept_by_the_page_of_the_answer ... ok
+test tests::page_touch::a_key_that_is_not_plugged_in_says_what_to_do ... ok
+test tests::page_touch::a_key_that_answers_records_the_accept_once ... ok
+test tests::page_touch::a_note_while_the_key_of_an_act_waits ... ok
+test tests::page_touch::a_key_that_never_answers_asks_for_the_touch_then_times_out ... ok
+test tests::page_touch::an_accept_whose_key_never_answers_times_out_at_its_batch ... ok
+test tests::page_touch::another_act_while_the_key_waits ... ok
+test tests::page_touch::another_failure_of_the_keys_program ... ok
+test tests::page_touch::the_passphrase_program_named_while_the_key_waits ... ok
+test tests::page_touch::a_touch_after_the_bound_writes_nothing ... ok
+test tests::persons::a_head_that_the_tree_does_not_give ... ok
+test tests::persons::a_claim_named_twice_is_refused ... ok
+test tests::page_touch::try_again_sends_the_notes_of_the_form ... ok
+test tests::persons::a_key_registered_to_another_is_refused ... ok
+test tests::persons::a_note_signed_and_a_note_with_no_signature ... ok
+test tests::page_touch::another_note_after_the_timeout ... ok
+test tests::persons::a_passkey_that_the_store_does_not_register ... ok
+test tests::persons::a_passkeys_key_registers ... ok
+test tests::persons::a_passkeys_accept_of_rule_set_6 ... ok
+test tests::persons::a_plain_key_file_is_refused ... ok
+test tests::persons::a_passkeys_signature_without_presence ... ok
+test tests::persons::a_person_accepts_an_agents_proposal ... ok
+test tests::persons::a_read_up_to_at_its_own_entry ... ok
+test tests::persons::a_register_by_someone_not_an_owner_is_refused ... ok
+test tests::persons::a_reject_with_no_reason_is_refused ... ok
+test tests::persons::a_signature_verifies_with_no_boom ... ok
+test tests::persons::a_store_made_registers_its_first_owner ... ok
+test tests::persons::a_signed_act_dropped ... ok
+test tests::persons::a_signed_act_of_rule_set_2_with_no_read ... ok
+test tests::persons::a_withdrawal_with_no_signature ... ok
+test tests::persons::an_accept_after_the_registration_names_it ... ok
+test tests::persons::an_accept_again_appends_nothing ... ok
+test tests::persons::an_accept_names_what_its_person_had_read ... ok
+test tests::persons::an_agents_accept_is_refused ... ok
+test tests::persons::an_accept_signed_by_a_passkey ... ok
+test tests::persons::an_agents_proposal_with_no_provenance_is_refused ... ok
+test tests::persons::an_agents_proposal_names_its_provenance ... ok
+test tests::persons::an_owner_registers_a_second_person ... ok
+test tests::persons::made_again_with_another_key_is_refused ... ok
+test tests::persons::made_twice_with_the_same_key_adds_nothing ... ok
+test tests::persons::another_person_accepts_it ... ok
+test tests::persons::no_one_accepts_their_own_proposal ... ok
+test tests::persons::signed_by_a_key_not_registered_is_refused ... ok
+test tests::persons::one_accept_with_one_bad_version_counts_for_nothing ... ok
+test tests::persons::one_of_them_refused_signs_and_appends_nothing ... ok
+test tests::persons::the_first_owners_first_act_names_no_last_act ... ok
+test tests::persons::one_accept_reads_as_an_accept_of_each_in_the_views_and_a_replay ... ok
+test tests::pins::a_bolt_may_pin_a_beta_set ... ok
+test tests::pins::a_bolt_that_requires_the_pins_is_reported ... ok
+test tests::pins::main_pins_a_set_of_the_stable_branch_alone ... ignored, boomdrivedev/schemas has no stable branch yet
+test tests::persons::signed_without_presence_is_refused ... ok
+test tests::plan_words::a_plan_word_in_the_body ... ok
+test tests::plan_words::a_plan_word_in_the_statement ... ok
+test tests::persons::the_last_signed_act_that_did_not_count ... ok
+test tests::plan_words::no_plan_word ... ok
+test tests::published::an_empty_variable_is_named ... ok
+test tests::published::an_unset_variable_is_named ... ok
+test tests::published::the_folder_of_a_given_set ... ok
+test tests::persons::three_accepted_together ... ok
+test tests::plan_words::the_warnings_as_json ... ok
+test tests::plan_words::the_same_version_again ... ok
+test tests::query::a_rejected_version_is_not_given ... ok
+test tests::query::a_version_that_came_in_as_history_is_not_given ... ok
+test tests::query::an_accept_written_by_hand_binds_nothing ... ok
+test tests::query::a_status_edited_in_the_views_is_built_again_by_verify ... ok
+test tests::query::a_statement_edited_in_the_views_is_built_again_by_verify ... ok
+test tests::query::an_amendment_waiting_gives_the_standing_words ... ok
+test tests::query::an_amendment_accepted_replaces_its_base ... ok
+test tests::query::answered_in_words ... ok
+test tests::query::if_declared_outside_a_repository_answers_nothing ... ok
+test tests::query::answered_as_json ... ok
+test tests::query::if_declared_with_a_repository_is_refused ... ok
+test tests::query::declared_by_the_repository ... ok
+test tests::query::if_declared_with_nothing_declared_answers_nothing ... ok
+test tests::query::if_declared_with_nothing_declared_answers_null_json ... ok
+test tests::query::if_declared_refuses_a_declaration_it_cannot_read ... ok
+test tests::query::if_declared_with_delivery_off_answers_nothing ... ok
+test tests::query::if_declared_answers_as_without_it ... ok
+test tests::query::nothing_stands ... ok
+test tests::query::neither_named_nor_declared_is_refused ... ok
+test tests::relationships::accept::a_context_not_accepted ... ok
+test tests::query::what_stands_for_a_repository ... ok
+test tests::relationships::accept::another_version_of_a_context_accepted ... ok
+test tests::query::the_same_log_the_same_answer ... ok
+test tests::relationships::accept::contexts_and_their_relationship_in_one_accept ... ok
+test tests::relationships::by_hand::a_relationship_of_a_later_rule_set ... ok
+test tests::relationships::by_hand::a_relationship_of_rule_set_10 ... ok
+test tests::relationships::by_hand::a_relationship_with_a_field_that_boom_does_not_know ... ok
+test tests::relationships::find::a_relationship_that_waits ... ok
+test tests::relationships::by_hand::two_relationships_from_two_machines ... ok
+test tests::relationships::find::relationships_after_the_contexts ... ok
+test tests::relationships::find::found_by_a_contexts_name ... ok
+test tests::relationships::find::the_relationships_for_a_file ... ok
+test tests::relationships::find::the_relationships_of_a_repository ... ok
+test tests::relationships::find::the_rules_after_a_relationship ... ok
+test tests::relationships::judged::the_levels_after_a_relationship ... ok
+test tests::relationships::judged::the_page_of_a_relationship ... ok
+test tests::relationships::page::the_claims_filtered_to_relationships ... ok
+test tests::relationships::page::the_relationships_on_a_contexts_page ... ok
+test tests::relationships::by_hand::each_refusal_of_an_entry_by_hand ... ok
+test tests::relationships::page::a_relationship_read_before_its_accept ... ok
+test tests::relationships::page::two_relationships_on_a_contexts_page ... ok
+test tests::relationships::pair::a_first_relationship_with_no_term ... ok
+test tests::relationships::pair::a_second_relationship_with_no_term ... ok
+test tests::relationships::pair::a_shared_kernel_beside_an_upstream_and_a_downstream_side ... ok
+test tests::relationships::pair::a_term_that_crosses_already ... ok
+test tests::relationships::pair::after_a_rejection ... ok
+test tests::relationships::pair::an_amendment_and_a_second_relationship_in_one_accept ... ok
+test tests::relationships::pair::an_amendment_that_drops_its_terms ... ok
+test tests::relationships::pair::an_amendment_that_takes_the_others_term ... ok
+test tests::relationships::pair::an_amendment_that_turns_the_sides ... ok
+test tests::relationships::pair::another_version_of_the_term ... ok
+test tests::relationships::pair::each_upstream_of_the_other ... ok
+test tests::relationships::pair::the_only_relationship_with_no_term ... ok
+test tests::relationships::propose::a_context_that_the_store_does_not_hold ... ok
+test tests::relationships::propose::a_downstream_side_with_no_role ... ok
+test tests::relationships::propose::a_customer_and_a_supplier ... ok
+test tests::relationships::pair::the_term_between_other_contexts ... ok
+test tests::relationships::propose::a_name_of_another_kind ... ok
+test tests::relationships::propose::a_pattern_on_an_invariant ... ok
+test tests::relationships::propose::a_relationship_that_names_its_intent ... ok
+test tests::relationships::propose::a_rejected_context ... ok
+test tests::relationships::propose::a_relationship_with_a_repository_named ... ok
+test tests::relationships::propose::a_shared_kernel_proposed ... ok
+test tests::relationships::propose::a_relationship_with_no_pattern ... ok
+test tests::relationships::propose::a_version_from_before_relationships ... ok
+test tests::relationships::propose::a_term_defined_by_a_third_context ... ok
+test tests::relationships::propose::a_term_of_the_context_that_defines_it ... ok
+test tests::relationships::propose::a_word_that_is_no_term ... ok
+test tests::relationships::propose::a_word_of_two_repositories ... ok
+test tests::relationships::propose::a_term_that_crosses ... ok
+test tests::relationships::propose::an_elaboration_as_the_origin ... ok
+test tests::relationships::propose::an_upstream_and_a_downstream_context ... ok
+test tests::relationships::propose::contexts_of_two_repositories ... ok
+test tests::relationships::propose::equal_content_in_another_order_of_roles ... ok
+test tests::relationships::propose::equals_with_a_side ... ok
+test tests::relationships::propose::no_downstream_context ... ok
+test tests::relationships::propose::one_context_two_times ... ok
+test tests::relationships::propose::one_more_role ... ok
+test tests::relationships::propose::separate_ways ... ok
+test tests::relationships::propose::the_guides_context_and_relationship ... ok
+test tests::relationships::propose::two_contexts_that_wait ... ok
+test tests::relationships::propose::one_term_two_times ... ok
+test tests::relationships::propose::the_role_of_the_pattern ... ok
+test tests::relationships::propose::two_equals_in_the_other_order ... ok
+test tests::relationships::show::a_line_of_two_equals ... ok
+test tests::relationships::show::a_context_of_it_out_of_date ... ok
+test tests::relationships::show::a_line_with_two_sides ... ok
+test tests::relationships::show::a_relationship_shown ... ok
+test tests::relationships::show::a_relationship_with_no_body ... ok
+test tests::relationships::waiting::a_context_accepted_before_its_relationship ... ok
+test tests::relationships::show::the_relationships_of_a_context ... ok
+test tests::relationships::waiting::a_narrative_that_includes_a_relationship_and_its_contexts ... ok
+test tests::repositories::a_person_who_is_not_an_owner_is_refused ... ok
+test tests::repositories::a_remote_in_no_known_form_is_refused ... ok
+test tests::repositories::a_remote_taken_is_refused ... ok
+test tests::repositories::an_agent_is_refused ... ok
+test tests::repositories::a_set_changes_the_delivery_and_a_repeat_appends_nothing ... ok
+test tests::relationships::show::two_relationships_of_the_same_two_contexts ... ok
+test tests::repositories::an_owner_registers_a_repository ... ok
+test tests::resident::ends::a_commands_ask_to_end ... ok
+test tests::resident::ends::a_take_over ... ok
+test tests::resident::newest::a_boom_host_of_no_version ... ok
+test tests::resident::newest::a_boom_host_of_no_version_where_no_record_is_there ... ok
+test tests::repositories::the_views_and_a_replay_agree ... ok
+test tests::resident::newest::a_record_that_a_person_removes ... ok
+test tests::resident::newest::an_older_boom_host_starts_none ... ok
+test tests::resident::refuses::a_take_over_by_a_command_of_the_same_version ... ok
+test tests::resident::newest::the_record_rises ... ok
+test tests::resident::refuses::an_ask_to_end_that_names_no_version ... ok
+test tests::resident::refuses::a_command_of_no_version_asks_boom_host_to_end ... ok
+test tests::resident::refuses::an_older_command_asks_boom_host_to_end ... ok
+test tests::relationships::waiting::another_relationship_accepted ... ok
+test tests::resident::refuses::an_older_booms_verify ... ok
+test tests::resident::take_over::a_boom_host_of_another_version ... ok
+test tests::resident::take_over::a_bolts_prerelease ... ok
+test tests::resident::start::a_write_from_a_boom_older_than_the_newest_boom_host ... ok
+test tests::resident::take_over::a_boom_host_of_no_version ... ok
+test tests::resident::take_over::a_boom_host_of_the_same_version_and_another_revision ... ok
+test tests::resident::take_over::the_hello_of_a_prerelease ... FAILED
+test tests::resident::take_over::a_newer_boom_host ... ok
+test tests::resident::take_over::a_command_of_no_version ... ok
+test tests::rounds::a_drop_and_a_send_back ... ok
+test tests::rounds::a_drop_with_no_reason ... ok
+test tests::rounds::a_narrative_with_two_open_notes ... ok
+test tests::rounds::a_note_of_another_narrative ... ok
+test tests::rounds::a_note_answered_by_a_version_that_stands ... ok
+test tests::rounds::a_reject_that_says_neither ... ok
+test tests::rounds::a_note_whose_answer_is_sent_back ... ok
+test tests::rounds::no_note_and_a_reason ... ok
+test tests::rounds::a_round_under_rule_set_3 ... ok
+test tests::rounds::no_note_and_no_reason ... ok
+test tests::rules::a_narrative_of_rule_set_2_with_no_images ... ok
+test tests::rules::a_decision_that_names_images ... ok
+test tests::rounds::notes_with_no_signature ... ok
+test tests::rounds::the_notes_before_the_key ... ok
+test tests::rules::a_narrative_that_names_images_under_rule_set_2 ... ok
+test tests::rules::a_proposal_and_its_accept_written_before_a_narrative_bound_one_level_count ... ok
+test tests::rules::a_reject_of_a_draft_signed_before_a_newer_draft_superseded_it_counts ... ok
+test tests::rules::a_proposal_written_under_the_rule_that_a_narrative_binds_one_level_is_refused ... ok
+test tests::rules::an_entry_boom_writes_names_the_rule_set_it_was_written_under ... ok
+test tests::rules::an_entry_of_a_rule_set_this_boom_does_not_hold_has_no_judgment ... ok
+test tests::rules::an_accept_of_a_draft_signed_before_a_newer_draft_superseded_it_counts ... ok
+test tests::rules_text::a_level_with_no_rule ... ok
+test tests::rules::an_accept_and_a_reject_of_a_superseded_draft_under_the_rule_are_refused ... ok
+test tests::rules_text::a_context_with_no_invariant ... ok
+test tests::rules_text::a_rule_amended ... ok
+test tests::rules_text::a_narrative_and_an_outline ... ok
+test tests::rules_text::a_rule_taken_out_of_force ... ok
+test tests::rules_text::a_store_that_cannot_be_read ... ok
+test tests::rules_text::a_word_that_boom_does_not_know ... ok
+test tests::rules_text::a_rule_that_moves_to_another_repository ... ok
+test tests::rules_text::a_term_of_the_repository_in_place_of_the_whole_systems ... ok
+test tests::rules_text::a_version_that_waits ... ok
+test tests::rules_text::an_invariant_of_the_repository_and_a_context ... ok
+test tests::rules_text::another_repository_named ... ok
+test tests::rules_text::answered_as_json ... ok
+test tests::rules_text::delivery_off ... ok
+test tests::rules_text::asked_on_standard_input ... ok
+test tests::rules_text::entries_that_change_nothing_of_the_text ... ok
+test tests::rules_text::no_repository ... ok
+test tests::rules_text::no_decision_and_no_assumption ... ok
+test tests::rules_text::no_rule_of_a_context ... ok
+test tests::rules_text::nothing_of_the_repository_before_the_rules_of_the_whole_system ... ok
+test tests::rules_text::the_entry_of_the_kinds_asked_for ... ok
+test tests::rules_text::the_kinds_of_a_repository_over_an_example ... ok
+test tests::rules_text::the_first_lines ... ok
+test tests::rules_text::the_newest_entry_that_changed_the_text_with_a_context ... ok
+test tests::rules_text::more_rules_than_a_harness_shows ... ok
+test tests::rules_text::the_rules_of_a_work_over_an_example ... ok
+test tests::rules_text::the_newest_entry_that_changed_the_text_with_a_term ... ok
+test tests::rules_text::the_newest_entry_that_changed_the_text ... ok
+test tests::rules_text::the_rules_of_a_repository ... ok
+test tests::rules_text::the_tables_built_again ... ok
+test tests::rules_text::the_whole_order ... ok
+test tests::search::a_limit_of_none_is_refused ... ok
+test tests::search::a_proposal_is_not_given ... ok
+test tests::search::a_repository_and_every_repository_are_refused ... ok
+test tests::search::a_statement_edited_in_the_views ... ok
+test tests::search::a_version_that_came_in_as_history_is_not_given ... ok
+test tests::search::across_every_repository ... ok
+test tests::search::an_altered_body_stops_the_search ... ok
+test tests::search::an_amendment_waiting_gives_the_standing_words ... ok
+test tests::search::answered_as_json ... ok
+test tests::search::answered_in_words ... ok
+test tests::search::declared_by_the_repository ... ok
+test tests::search::equal_matches_by_kind_and_name ... ok
+test tests::search::every_word_is_found ... ok
+test tests::search::found_by_an_old_versions_scenarios ... ok
+test tests::search::found_by_its_legacy_id ... ok
+test tests::search::found_by_its_name ... ok
+test tests::search::found_by_its_section ... ok
+test tests::scale::a_command_reads_only_the_versions_it_needs ... ok
+test tests::search::found_by_its_statement ... ok
+test tests::search::found_in_its_body ... ok
+test tests::search::in_the_repository_it_works_in ... ok
+test tests::search::limited ... ok
+test tests::search::no_word_to_search_is_refused ... ok
+test tests::search::neither_named_declared_nor_all_is_refused ... ok
+test tests::search::nothing_matches ... ok
+test tests::search::nothing_is_kept ... ok
+test tests::search::the_same_log_the_same_answer ... ok
+test tests::search::words_not_a_query_language ... ok
+test tests::send::a_put_sends_the_bytes_and_both_headers ... ok
+test tests::send::the_words_of_a_refused_put_hold_no_part_of_its_url ... ok
+test tests::send::a_put_names_an_images_type_and_an_svg_as_an_attachment ... ok
+test tests::sends::a_failed_send::a_cloud_that_does_not_answer ... ok
+test tests::sends::a_failed_send::a_commit_soon_after_a_failed_send ... ok
+test tests::sends::a_failed_send::boom_host_bounds_its_sends_at_15_seconds_and_waits_a_minute ... ok
+test tests::sends::a_failed_send::a_cloud_that_refuses_every_connection ... ok
+test tests::sends::at_a_commit::a_commit_to_a_drive_of_the_hosts_own_host_toml ... ok
+test tests::sends::at_a_commit::a_commit_to_a_drive_that_no_account_holds ... ok
+test tests::sends::at_a_commit::a_drive_with_no_cloud ... ok
+test tests::sends::at_a_commit::a_file_that_the_cloud_holds ... ok
+test tests::sends::at_a_commit::a_file_that_the_cloud_does_not_hold ... ok
+test tests::sends::at_a_commit::more_files_than_one_ask ... ok
+test tests::sends::refused_token::a_token_that_the_ask_for_uploads_refuses_is_dropped ... ok
+test tests::sends::refused_token::boom_host_holds_a_refused_token_an_hour ... ok
+test tests::sends::refused_token::a_refused_token ... ok
+test tests::sends::waiting_events::a_send_that_failed_at_the_commit ... ok
+test tests::sends::waiting_events::a_file_sent_once ... ok
+test tests::sends::waiting_events::an_event_that_waited_while_boom_host_was_down ... ok
+test tests::settled::the_position_with_no_boom_host ... ok
+test tests::signatures::a_key_whose_program_cannot_be_run_does_not_sign ... ok
+test tests::signatures::a_new_entry_names_its_rule_set ... ok
+test tests::signatures::a_passkeys_signature_verifies ... ok
+test tests::signatures::a_passkeys_signature_whose_s_is_high_verifies ... ok
+test tests::signatures::a_plain_keys_signature_is_refused ... ok
+test tests::signatures::a_rule_set_that_this_boom_does_not_hold ... ok
+test tests::signatures::a_security_keys_signature_verifies ... ok
+test tests::signatures::a_signature_in_another_namespace_is_refused ... ok
+test tests::signatures::a_signature_without_presence_is_refused ... ok
+test tests::signatures::a_signed_accept_of_rule_set_1_names_no_read_and_counts ... ok
+test tests::settled::an_entry_that_comes_in_before_one_that_waits ... ok
+test tests::signatures::an_unsigned_note_of_rule_set_1_counts ... ok
+test tests::signatures::ssh_keygen_is_asked_to_sign_in_the_namespace_boom ... ok
+test tests::signatures::each_refusal_of_a_passkeys_signature ... ok
+test tests::slow_sends::a_read_during_a_slow_send ... ok
+test tests::slow_sends::a_commit_during_a_slow_send ... ok
+test tests::slow_sends::a_store_that_stops_during_a_send ... ok
+test tests::stopped::a_hook_at_the_first_edit_in_a_context ... ok
+test tests::scale::the_views_and_a_full_replay_agree ... ok
+test tests::stopped::a_note_from_a_page_of_a_stopped_store ... ok
+test tests::stopped::a_hook_at_the_start_of_a_session ... ok
+test tests::stopped::a_page_of_a_store_stopped_by_a_rule_set ... ok
+test tests::stopped::a_page_of_a_stopped_store ... ok
+test tests::slow_sends::a_send_longer_than_the_idle_time ... ok
+test tests::stopped::a_position_after_the_stop_is_refused ... ok
+test tests::stopped::a_page_that_a_stopped_store_lacks ... ok
+test tests::stopped::a_query_of_a_store_that_is_not_stopped ... ok
+test tests::stopped::a_position_never_passes_the_stop ... ok
+test tests::stopped::a_query_of_a_stopped_store ... ok
+test tests::stopped::a_read_through_another_process_gives_the_stop ... ok
+test tests::stopped::a_read_of_a_stopped_store_says_that_it_is_stale ... ok
+test tests::stopped::a_read_of_a_store_stopped_by_a_rule_set ... ok
+test tests::stopped::a_wait_on_a_round_that_ended_before_the_stop ... ok
+test tests::stopped::a_server_gives_no_stop_of_an_earlier_call ... ok
+test tests::stopped::a_wait_past_a_stop_exits_3 ... ok
+test tests::stopped::a_write_and_a_verify_of_a_store_stopped_by_a_rule_set ... ok
+test tests::stopped::a_tool_that_reads_a_stopped_store ... ok
+test tests::stopped::a_wait_that_waits_as_the_store_stops ... ok
+test tests::stopped::a_write_to_a_stopped_store_is_refused_before_a_key_is_asked ... ok
+test tests::stopped::boom_host_refuses_an_entry_of_a_later_rule_set ... ok
+test tests::stopped::boom_host_refuses_a_commit_to_a_stopped_store ... ok
+test tests::stopped::boom_host_says_a_stop_once ... ok
+test tests::stopped::the_tables_stay_as_before_an_entry_of_a_later_rule_set ... ok
+test tests::stopped::the_tables_fill_whole_once_the_event_is_read ... ok
+test tests::stopped::the_tables_fill_whole_once_the_rule_set_is_known ... ok
+test tests::stopped::verify_of_an_entry_changed_before_the_stop ... ok
+test tests::stopped::the_tables_stay_as_before_the_stop ... ok
+test tests::stopped::verify_of_a_stopped_store ... ok
+test tests::store::a_drive_named_is_its_own_store ... ok
+test tests::store::a_body_larger_than_256_kib ... ok
+test tests::store::a_body_read_back_is_its_bytes ... ok
+test tests::store::a_holder_refuses_a_commit ... ok
+test tests::store::a_holders_socket_goes_with_the_store ... ok
+test tests::store::a_read_goes_on_once_the_holder_lets_go ... ok
+test tests::store::a_kept_file_of_a_drive_that_no_account_holds ... ok
+test tests::store::a_read_waits_for_a_holder_of_another_revision ... ok
+test tests::store::a_read_waits_for_a_holder_of_another_version ... ok
+test tests::store::a_read_while_a_command_holds_the_store ... ok
+test tests::store::a_store_of_a_drive_of_the_cloud_lies_in_the_folder ... ok
+test tests::scale::a_command_does_not_grow_with_the_log ... ok
+test tests::store::a_store_named_outright_is_used_and_nothing_else_made ... ok
+test tests::store::a_write_after_a_read_through_a_holder_commits_once_the_store_is_free ... ok
+test tests::store::an_append_and_its_views_are_one_transaction ... ok
+test tests::store::an_altered_blob_is_unreadable ... ok
+test tests::store::an_old_ledger_file_beside_it_is_named ... ok
+test tests::store::no_store_yet_exits_3_and_makes_nothing ... ok
+test tests::store::an_event_whose_file_the_machine_does_not_keep_alone ... ok
+test tests::store::an_event_that_the_cloud_would_refuse_is_refused_alone ... ok
+test tests::store::a_store_that_an_earlier_boom_made_opens_where_it_lies ... ok
+test tests::store::one_body_two_versions_one_blob ... ok
+test tests::store::the_default_store_falls_back_to_local_share ... ok
+test tests::store::the_default_store_is_under_xdg_data_home ... ok
+test tests::store::two_proposals_at_once_both_land ... ok
+test tests::store::two_drives_that_no_account_holds ... ok
+test tests::store::tables_of_a_boom_that_wrote_no_page ... ok
+test tests::store::views_behind_the_log_count_the_entry_another_program_commits ... ok
+test tests::store::views_deleted_change_no_answer ... ok
+test tests::store::views_of_an_older_form_are_built_again ... ok
+test tests::supersede::a_claim_that_supersedes_itself ... ok
+test tests::store::tables_of_a_boom_that_wrote_no_map ... ok
+test tests::supersede::a_claim_with_no_accepted_version ... ok
+test tests::supersede::a_new_claim_replaces_an_invariant ... ok
+test tests::supersede::a_new_claim_of_another_kind ... ok
+test tests::supersede::a_new_claim_with_no_statement ... ok
+test tests::supersede::a_new_claim_accepted ... ok
+test tests::supersede::a_duplicate_retired_by_the_claim_to_keep ... ok
+test tests::supersede::a_proposal_that_waits ... ok
+test tests::supersede::a_supersession_answered_as_json ... ok
+test tests::supersede::a_superseded_claim_shown ... ok
+test tests::supersede::a_term_superseded ... ok
+test tests::supersede::a_supersession_that_answers_a_note ... ok
+test tests::supersede::a_supersession_that_leaves_a_note_open ... ok
+test tests::supersede::a_version_no_longer_accepted_from_another_program ... ok
+test tests::supersede::a_version_that_supersedes_shown ... ok
+test tests::supersede::one_accept_names_both_claims ... ok
+test tests::supersede::new_words_for_the_claim_to_keep ... ok
+test tests::supersede::the_accept_lists_the_claim_it_supersedes ... ok
+test tests::supersede::an_accepted_claim_of_another_kind ... ok
+test tests::sync::the_object_orders_the_entries ... ok
+test tests::supersede::the_claim_named_moved_on ... ok
+test tests::tables::search_reads_its_table ... ok
+test tests::supersede::the_duplicate_leaves_force ... ok
+test tests::tables::what_waits ... ok
+test tests::terms::a_store_in_a_folder_that_cannot_be_written ... ok
+test tests::terms::a_repository_with_its_own_term ... ok
+test tests::tables::the_book_read_from_its_table ... ok
+test tests::terms::a_term_does_not_replace_its_own_word ... ok
+test tests::terms::a_repository_with_its_own_term_for_the_word ... ok
+test tests::terms::a_term_binds_one_repository_or_the_whole_system ... ok
+test tests::terms::a_term_of_another_repository_is_not_checked ... ok
+test tests::terms::a_term_of_the_whole_system ... ok
+test tests::terms::a_term_of_another_repository_is_not_given ... ok
+test tests::terms::a_term_with_no_body_and_no_replaces ... ok
+test tests::terms::a_term_proposed ... ok
+test tests::terms::a_term_of_the_whole_system_with_the_name_of_an_invariant ... ok
+test tests::terms::a_term_of_the_whole_system_in_each_repository ... ok
+test tests::terms::a_write_in_no_registered_repository ... ok
+test tests::terms::a_word_of_the_whole_system_and_of_a_repository ... ok
+test tests::terms::a_version_from_before_terms_keeps_its_fingerprint ... ok
+test tests::terms::a_write_with_an_old_word ... ok
+test tests::terms::an_amendment_of_a_term_of_the_whole_system ... ok
+test tests::terms::an_amendment_across_bindings ... ok
+test tests::terms::an_old_word_found ... ok
+test tests::terms::an_old_word_found_as_json ... ok
+test tests::terms::an_edit_of_a_file_that_holds_an_old_word ... ok
+test tests::terms::no_store_when_asked ... ok
+test tests::terms::another_tool ... ok
+test tests::terms::no_repository_found ... ok
+test tests::terms::no_old_word ... ok
+test tests::terms::one_name_space_for_the_other_kinds ... ok
+test tests::terms::only_a_term_replaces_words ... ok
+test tests::terms::searched_in_a_repository_and_in_all ... ok
+test tests::terms::one_accept_takes_a_new_version_of_one_word_in_two_repositories ... ok
+test tests::terms::one_word_in_two_repositories ... ok
+test tests::terms::the_same_words_in_another_order_give_one_version ... ok
+test tests::terms::the_old_words_stay_in_the_log ... ok
+test tests::terms::the_term_of_the_whole_system_in_a_repository ... ok
+test tests::tree::a_leaf_computed_from_its_event ... ok
+test tests::terms::the_views_behind_the_log_are_not_written ... ok
+test tests::terms::two_files_of_two_repositories ... ok
+test tests::verify::a_changed_entry_leaves_the_tables_as_they_were ... ok
+test tests::verify::a_table_edited_by_hand_is_built_again ... ok
+test tests::verify::an_older_entry_changed_is_found_and_nothing_written ... ok
+test tests::tree::each_head_is_the_tree_of_rfc_9162 ... ok
+test tests::verify::an_entry_changed_and_the_tables_lost_is_found ... ok
+test tests::verify::a_verify_that_stops_in_the_middle_loses_nothing ... ok
+test tests::verify::no_command_reads_the_batches_rows ... ok
+test tests::verify::no_command_reads_the_pages_rows ... ok
+test tests::verify::no_command_reads_the_maps_rows ... ok
+test tests::verify::nothing_differs_where_the_tables_were_kept_in_step ... ok
+test tests::verify::verify_answered_as_json_on_a_new_store ... ok
+test tests::verify::tables_dropped_are_built_again_and_named ... ok
+test tests::verify::the_tables_lost_from_a_log_unchanged ... ok
+test tests::verify::the_log_is_the_same_after_the_tables_are_built_again ... ok
+test tests::views::a_claim_that_is_not_a_narrative ... ok
+test tests::views::a_name_that_does_not_resolve ... ok
+test tests::views::a_context_of_two_repositories ... ok
+test tests::views::a_book_after_a_rejected_book ... ok
+test tests::views::a_narrative_given_two_times ... ok
+test tests::views::a_narrative_not_in_the_outline ... ok
+test tests::views::a_narrative_that_changes_its_level ... ok
+test tests::views::a_narrative_out_of_date ... ok
+test tests::views::a_rejected_narrative ... ok
+test tests::views::a_narratives_open_notes_in_the_book ... ok
+test tests::views::a_repository_with_no_narrative ... ok
+test tests::views::a_second_book ... ok
+test tests::views::a_view_that_boom_does_not_compute ... ok
+test tests::views::an_outline_proposed ... ok
+test tests::views::an_outline_accepted_with_its_narratives ... ok
+test tests::views::an_outline_that_the_tables_do_not_hold ... ok
+test tests::views::an_outline_with_a_repository ... ok
+test tests::views::no_narrative ... ok
+test tests::views::narratives_on_a_decision ... ok
+test tests::views::another_order_is_another_version ... ok
+test tests::views::no_view ... ok
+test tests::views::proposed_in_a_worktree_of_a_repository ... ok
+test tests::views::the_order_of_the_chapters ... ok
+test tests::views::the_book_in_words ... ok
+test tests::views::the_book_shown_as_the_judge_gives_it ... ok
+test tests::views::the_book_of_another_outline ... ok
+test tests::views::the_outlines_order ... ok
+test tests::wait::a_drop ... ok
+test tests::views::three_levels ... ok
+test tests::views::the_same_book_from_two_runs ... ok
+test tests::wait::a_newer_draft ... ok
+test tests::wait::a_reject_that_says_neither ... ok
+test tests::wait::a_send_back ... ok
+test tests::wait::a_note_with_no_selected_words ... ok
+test tests::wait::a_send_back_of_an_invariant_with_a_note_on_selected_words ... ok
+test tests::wait::a_withdrawal ... ok
+test tests::wait::a_version_accepted_already ... ok
+test tests::wait::a_send_back_with_two_notes ... ok
+test tests::wait::no_store ... ok
+test tests::wait::each_refusal_of_boom_waits_input ... ok
+test tests::wait::an_accept_and_a_drop_of_one_origin ... ok
+test tests::wait::one_act_on_two_batches_of_one_origin ... ok
+test tests::wait::one_act_on_two_batches_of_two_origins ... ok
+test tests::wait::an_accept_while_boom_wait_waits_with_no_boom_host ... ok
+test tests::wait::the_person_accepts_while_boom_wait_waits ... ok
+test tests::wait::the_words_of_a_send_back ... ok
+test tests::withdraw::a_key_given ... ok
+test tests::wait::the_time_ends ... ok
+test tests::wait::the_rounds_of_an_origin ... ok
+test tests::withdraw::a_person_withdraws_their_proposal ... ok
+test tests::withdraw::a_signed_withdrawal ... ok
+test tests::withdraw::a_narrative_that_includes_a_withdrawn_version ... ok
+test tests::withdraw::a_version_that_is_not_proposed ... ok
+test tests::withdraw::a_withdrawal_from_another_program ... ok
+test tests::withdraw::a_withdrawal_with_no_author ... ok
+test tests::withdraw::a_withdrawn_version_amended ... ok
+test tests::withdraw::a_withdrawn_version_accepted_or_rejected ... ok
+test tests::withdraw::a_withdrawn_version_shown ... ok
+test tests::withdraw::an_old_draft_does_not_wait ... ok
+test tests::withdraw::an_agent_withdraws_its_proposal ... ok
+test tests::withdraw::an_old_draft_withdrawn ... ok
+test tests::withdraw::no_word_with_no_proposed ... ok
+test tests::withdraw::another_authors_proposal ... ok
+test tests::withdraw::each_version_that_waits ... ok
+test tests::withdraw::no_reason ... ok
+test tests::withdraw::the_age_of_a_version ... ok
+test tests::withdraw::one_of_several_refused ... ok
+test tests::withdraw::one_of_three_rejects_refused ... ok
+test tests::withdraw::several_withdrawn_together ... ok
+test tests::withdraw::the_views_and_a_replay_agree ... ok
+test tests::withdraw::words_among_the_versions_that_wait ... ok
+test version::tests::a_prerelease ... ok
+test version::tests::a_version_beside_the_executable ... ok
+test version::tests::no_version ... ok
+test version::tests::the_flakes_cases_are_what_boom_reads ... ok
+test version::tests::the_line ... ok
+test version::tests::the_order ... ok
+test tests::withdraw::two_versions_of_one_claim_rejected ... ok
+test version::tests::through_a_link ... ok
+test tests::withdraw::withdrawn_again ... ok
+test tests::withdraw::three_rejected_together ... ok
+
+failures:
+
+---- tests::resident::take_over::the_hello_of_a_prerelease stdout ----
+
+thread 'tests::resident::take_over::the_hello_of_a_prerelease' (590921154) panicked at crates/boom/src/tests/resident.rs:99:41:
+called `Result::unwrap()` on an `Err` value: NotRun("a boom host runs for the folder /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpqzK2Qi/boom")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    tests::resident::take_over::the_hello_of_a_prerelease
+
+test result: FAILED. 1729 passed; 1 failed; 3 ignored; 0 measured; 0 filtered out; finished in 245.57s
+
+--- stderr ---
+    Blocking waiting for file lock on build directory
+   Compiling libc v0.2.191
+   Compiling zeroize v1.9.2
+   Compiling subtle v2.6.1
+   Compiling smallvec v1.16.6
+   Compiling serde v1.0.229
+   Compiling generic-array v0.14.7
+   Compiling rand_core v0.10.1
+   Compiling bytes v1.12.2
+   Compiling crypto-common v0.1.7
+   Compiling getrandom v0.2.17
+   Compiling block-buffer v0.10.4
+   Compiling getrandom v0.4.3
+   Compiling errno v0.3.15
+   Compiling digest v0.10.7
+   Compiling cpufeatures v0.2.17
+   Compiling rand_core v0.6.4
+   Compiling bitflags v2.13.2
+   Compiling zerofrom v0.1.8
+   Compiling sha2 v0.10.9
+   Compiling signal-hook-registry v1.4.9
+   Compiling mio v1.2.5
+   Compiling socket2 v0.6.5
+   Compiling stable_deref_trait v1.2.1
+   Compiling futures-core v0.3.34
+   Compiling tokio v1.53.2
+   Compiling futures-sink v0.3.34
+   Compiling yoke v0.8.4
+   Compiling ahash v0.8.16
+   Compiling futures-channel v0.3.34
+   Compiling parking_lot_core v0.9.12
+   Compiling zerovec v0.11.9
+   Compiling futures-io v0.3.34
+   Compiling futures-task v0.3.34
+   Compiling slab v0.4.12
+   Compiling parking_lot v0.12.5
+   Compiling futures-util v0.3.34
+   Compiling signature v2.2.0
+   Compiling cpufeatures v0.3.1
+   Compiling der v0.7.10
+   Compiling thiserror v2.0.21
+   Compiling tinystr v0.8.5
+   Compiling fluent-uri v0.4.1
+   Compiling ff v0.13.1
+   Compiling litemap v0.8.3
+   Compiling writeable v0.6.4
+   Compiling utf_types v1.0.0
+   Compiling icu_locale_core v2.4.0
+   Compiling utf8_iter v1.1.0
+   Compiling sec1 v0.7.3
+   Compiling group v0.13.0
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling crypto-bigint v0.5.5
+   Compiling rustls-pki-types v1.16.0
+   Compiling elliptic-curve v0.13.8
+   Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
+   Compiling curve25519-dalek v4.1.3
+   Compiling ed25519 v2.2.3
+   Compiling email_address v0.2.10
+   Compiling hmac v0.12.1
+   Compiling http v1.6.0
+   Compiling log v0.4.35
+   Compiling untrusted v0.9.0
+   Compiling rfc6979 v0.4.0
+   Compiling ed25519-dalek v2.2.0
+   Compiling icu_normalizer_data v2.4.0
+   Compiling ring v0.17.14
+   Compiling icu_properties_data v2.4.0
+   Compiling spki v0.7.3
+   Compiling inout v0.1.4
+   Compiling ecdsa v0.16.9
+   Compiling icu_properties v2.4.0
+   Compiling cipher v0.4.4
+   Compiling rustls-webpki v0.103.17
+   Compiling icu_normalizer v2.4.0
+   Compiling ssh-encoding v0.2.0
+   Compiling primeorder v0.13.6
+   Compiling sha2 v0.11.1
+   Compiling ssh-cipher v0.2.0
+   Compiling p256 v0.13.2
+   Compiling rustls v0.23.48
+   Compiling httparse v1.10.1
+   Compiling http-body v1.1.0
+   Compiling ssh-key v0.6.7
+   Compiling jsonschema-value v0.60.2
+   Compiling referencing v0.60.2
+   Compiling idna_adapter v1.2.2
+   Compiling form_urlencoded v1.2.3
+   Compiling winnow v1.0.5
+   Compiling idna v1.1.0
+   Compiling time-core v0.1.9
+   Compiling tower-service v0.3.3
+   Compiling powerfmt v0.2.1
+   Compiling try-lock v0.2.5
+   Compiling num-conv v0.2.2
+   Compiling core-foundation-sys v0.8.7
+   Compiling deranged v0.5.9
+   Compiling want v0.3.2
+   Compiling url v2.5.9
+   Compiling jsonschema v0.60.2
+   Compiling time v0.3.55
+   Compiling toml_parser v1.1.7+spec-1.1.0
+   Compiling weir-sign v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling livestore-core v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling fastrand v2.5.0
+   Compiling atomic-waker v1.1.2
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling sha1_smol v1.0.1
+   Compiling hyper v1.13.0
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling uuid v1.29.3
+   Compiling livestore-schema v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling libsqlite3-sys v0.35.0
+   Compiling security-framework-sys v2.17.0
+   Compiling core-foundation v0.10.1
+   Compiling rustix v1.1.6
+   Compiling tokio-rustls v0.26.6
+   Compiling futures-executor v0.3.34
+   Compiling sync_wrapper v1.0.3
+   Compiling tower-layer v0.3.3
+   Compiling base64 v0.23.1
+   Compiling ipnet v2.12.3
+   Compiling jiff-core v0.1.8
+   Compiling rusqlite v0.37.0
+   Compiling hyper-util v0.1.21
+   Compiling jiff v0.2.46
+   Compiling tower v0.5.3
+   Compiling thiserror v1.0.69
+   Compiling strum v0.27.2
+   Compiling futures v0.3.34
+   Compiling tempfile v3.27.0
+   Compiling security-framework v3.7.0
+   Compiling derive_builder v0.20.2
+   Compiling weir-drive-id v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling webpki-roots v1.0.12
+   Compiling chacha20 v0.10.2
+   Compiling syn v3.0.10
+   Compiling utf8parse v0.2.2
+   Compiling base64 v0.21.7
+   Compiling serde_json_canonicalizer v0.4.1
+   Compiling anstyle-parse v1.0.0
+   Compiling rand v0.10.4
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling croner v4.0.3
+   Compiling weir-bounded v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling livestore-sqlite v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling tower-http v0.6.11
+   Compiling hyper-rustls v0.27.10
+   Compiling jsonschema-value v0.61.2
+   Compiling http-body-util v0.1.5
+   Compiling tokio-util v0.7.20
+   Compiling referencing v0.61.2
+   Compiling sha1 v0.11.0
+   Compiling fancy-regex v0.20.2
+   Compiling version-ranges v0.1.3
+   Compiling is_terminal_polyfill v1.70.2
+   Compiling colorchoice v1.0.5
+   Compiling anstyle v1.0.14
+   Compiling anstyle-query v1.1.5
+   Compiling dyn-clone v1.0.20
+   Compiling schemars v0.8.22
+   Compiling jsonschema v0.61.2
+   Compiling weir-instance v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling anstream v1.0.0
+   Compiling codespace v0.1.1
+   Compiling tungstenite v0.30.0
+   Compiling livestore-sync v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling reqwest v0.13.5
+   Compiling weir-cadence v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling tlog_tiles v0.2.0
+   Compiling signed_note v0.2.0
+   Compiling webpki-roots v0.26.11
+   Compiling regress v0.12.0
+   Compiling weir-duration v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling clap_lex v1.1.2
+   Compiling weir-policy v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling clap_builder v4.6.7
+   Compiling tokio-tungstenite v0.30.0
+   Compiling weir-tree v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling nix v0.32.0
+   Compiling getrandom v0.3.4
+   Compiling backon v1.7.0
+   Compiling pulldown-cmark v0.13.6
+   Compiling clap v4.6.8
+   Compiling weir-attach v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling process-wrap v11.0.0
+   Compiling livestore-sync-cf v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling weir-capture v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling nix v0.31.4
+   Compiling livestore v0.0.0 (https://github.com/afterthought/livestore-contrib?rev=edeedc8a6522c08229500c429f71e0ccf4d11b4f#edeedc8a)
+   Compiling hashlink v0.12.2
+   Compiling httpdate v1.0.3
+   Compiling signature v3.0.0
+   Compiling chunked_transfer v1.5.0
+   Compiling weir-decide v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling ascii v1.1.0
+   Compiling arraydeque v0.5.1
+   Compiling yaml-rust2 v0.13.0
+   Compiling tiny_http v0.12.0
+   Compiling ed25519 v3.0.0
+   Compiling weir-delivery v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling boom-judge v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F131/crates/judge)
+   Compiling curve25519-dalek v5.0.0
+   Compiling prettyplease v0.3.0
+   Compiling weir-branch v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling ed25519-dalek v3.0.0
+   Compiling weir-resident v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling typespace v0.1.4
+   Compiling typify-impl v0.10.2
+   Compiling typify v0.10.2
+   Compiling weir-schema v0.0.0 (https://github.com/boomdrivedev/weir?rev=959b478c4697c192c0923b3e5150c2c28c5e950e#959b478c)
+   Compiling boom v0.0.0 (/Users/chuck/.local/share/boomdrive/repositories/boomdrivedev/boom/boom.git/sluice/.places/sluice+2Ftry+2Fmain+2F131/crates/boom)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 27s
+     Running unittests src/lib.rs (target/debug/deps/boom-d9ccd2ebe8481198)
+2026-12-30T10:53:56Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpcvQ7aW/boom
+2026-12-30T10:53:56Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54336 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:56Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpggqOW5/boom
+2026-12-30T10:53:56Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpsqQuFR/boom
+2026-12-30T10:53:56Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp0plH2x/boom
+2026-12-30T10:53:56Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54339 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:56Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54342 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54348 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: the Boom of the drive d-1 arrived whole, to entry 1
+2026-12-30T10:53:57Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:57Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:57Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:57Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:57Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:57Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:57Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpcvQ7aW/boom
+2026-12-30T10:53:57Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpFIIhpk/boom
+2026-12-30T10:53:57Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54336 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:57Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:57Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54365 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: the Boom of the drive d-1 arrived whole, to entry 1
+2026-12-30T10:53:57Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpJu0d6L/boom
+2026-12-30T10:53:57Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54367 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpKj5m45/boom
+2026-12-30T10:53:57Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54367 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpmHCbHV/boom
+2026-12-30T10:53:57Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54377 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54369 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:57Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:57Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:57Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpMkpMz5/boom
+2026-12-30T10:53:58Z boom host: the cloud's log of the drive d-1 begins with another first entry than this computer's store, which is set aside whole in /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpmHCbHV/boom/aside/20261230T105358Z
+2026-12-30T10:53:58Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54384 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:58Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54369 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:58Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpMOOSwP/boom
+2026-12-30T10:53:58Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54397 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpObBVww/boom
+2026-12-30T10:53:58Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpA15Bme/boom
+2026-12-30T10:53:58Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54416 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:58Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpE23a5m/boom
+2026-12-30T10:53:58Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54405 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:58Z boom host: the Boom of the drive d-1 arrived whole, to entry 1
+2026-12-30T10:53:58Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmphMlSvM/boom
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54407 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:58Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54414 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:58Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpy7qzGE/boom
+2026-12-30T10:53:58Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpA15Bme/boom
+2026-12-30T10:53:58Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:58Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:58Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:59Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:9 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:59Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54405 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:59Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:59Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:59Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpUnwmcA/boom
+2026-12-30T10:53:59Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpoNSFIM/boom
+2026-12-30T10:53:59Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54437 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:59Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54439 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:59Z boom host: the Boom of the drive d-1 arrived whole, to entry 3
+2026-12-30T10:53:59Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:59Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpUnwmcA/boom
+2026-12-30T10:53:59Z boom host: the Boom of the drive d-1 arrived whole, to entry 1
+2026-12-30T10:53:59Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:9 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:53:59Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:53:59Z boom host: ends: asked to end by 999.0.0, pid 93989
+This accept takes 1 version in one entry:
+  invariant money-has-currency@c9eb54c4520d
+2026-12-30T10:54:19Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:54:39Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpQAE9QK/boom
+2026-12-30T10:54:39Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:54708 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:54:40Z boom host: the sync of the drive d-1 failed at 2026-12-30T10:54:39Z: IsOfflineError: Open: upgrade headers: no sync token of boom_d-1: the cloud did not say whether its log of boom_d-1 begins with this computer's first entry: Socket(SocketError { kind: Upgrade, message: "HTTP error: 404 Not Found" }); 1 event waits to push
+2026-12-30T10:54:40Z boom host: the send of files of the drive d-1 failed: the file 97e33b9d8f55b98bf396b30e6f8915d77d07df07281aec715f780bb26641291f is not kept beside the store
+2026-12-30T10:54:40Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:54:49Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpUt3vDk/boom
+2026-12-30T10:54:49Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:54:49Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:54:49Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp7JcONJ/boom
+2026-12-30T10:54:49Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:54:49Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:54:50Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpG2wRka/boom
+2026-12-30T10:54:50Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:54:50Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:10Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpJsxiXN/boom
+2026-12-30T10:55:10Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:10Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:10Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpHtlJb5/boom
+2026-12-30T10:55:10Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:10Z boom host: ends: asked to end by 99.0.0, pid 93989
+2026-12-30T10:55:10Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpqZajMd/boom
+2026-12-30T10:55:10Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:10Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:10Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpSAawcq/boom
+2026-12-30T10:55:10Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:10Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:10Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpPalXdB/boom
+2026-12-30T10:55:10Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:9 as hst-21fe31dfa154a261626bf854046fd227
+2026-12-30T10:55:10Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:11Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpglz7mK/boom
+2026-12-30T10:55:11Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:11Z boom host: ends: asked to end by 99.0.0, pid 93989
+2026-12-30T10:55:11Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpONL99k/boom
+2026-12-30T10:55:11Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:11Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:12Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpenIbCV/boom
+2026-12-30T10:55:12Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:12Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:12Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpLtTOoJ/boom
+2026-12-30T10:55:12Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpNJnAMV/boom
+2026-12-30T10:55:12Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:12Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:12Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpZB1LuC/boom
+2026-12-30T10:55:12Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:12Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:12Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:12Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:12Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp8MZH21/boom
+2026-12-30T10:55:12Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:12Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpZP1cXr/boom
+2026-12-30T10:55:12Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:55:12Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:15Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpW4MGjS/boom
+2026-12-30T10:55:15Z boom host: the store of the drive local opened, synced with the cloud at http://127.0.0.1:9 as hst-21fe31dfa154a261626bf854046fd227
+2026-12-30T10:55:15Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:16Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp7eZGSH/boom
+2026-12-30T10:55:16Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp4sHj46/boom
+2026-12-30T10:55:16Z boom host: the store of the drive local opened, synced with the cloud at http://127.0.0.1:9 as hst-21fe31dfa154a261626bf854046fd227
+2026-12-30T10:55:16Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:55:16Z boom host: the store of the drive local opened, synced with the cloud at http://127.0.0.1:9 as hst-21fe31dfa154a261626bf854046fd227
+2026-12-30T10:55:17Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:13Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpWgtQyC/boom
+2026-12-30T10:57:13Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:9 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:57:15Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:16Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpv9Z5JI/boom
+2026-12-30T10:57:16Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:56007 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:57:16Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:20Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp4Teqws/boom
+2026-12-30T10:57:21Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:56164 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:57:21Z boom host: the Boom of the drive d-1 arrived whole, to entry 1
+2026-12-30T10:57:21Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:21Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp4Teqws/boom
+2026-12-30T10:57:22Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:56164 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:57:22Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:22Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmp4Teqws/boom
+2026-12-30T10:57:22Z boom host: the store of the drive d-1 opened, synced with the cloud at http://127.0.0.1:56164 as hst-35d0ad6d71de7903e19a3af9675a99d2
+2026-12-30T10:57:22Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:30Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpW8qUpU/boom
+2026-12-30T10:57:31Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpEwIAQc/boom
+2026-12-30T10:57:31Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:57:31Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:31Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:57:31Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:32Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpFOxDPo/boom
+2026-12-30T10:57:32Z boom host: boom host of no version, tree unknown, leads the stores of /private/tmp/sluice-501/d7736ef256/098d3e46e4/.tmpd4QLWf/boom
+2026-12-30T10:57:32Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:57:32Z boom host: the store of the drive local opened with no backend: nothing of it leaves this machine
+2026-12-30T10:57:32Z boom host: ends: asked to end by 999.0.0, pid 93989
+2026-12-30T10:57:32Z boom host: ends: asked to end by 999.0.0, pid 93989
+error: test failed, to rerun pass `-p boom --lib`
