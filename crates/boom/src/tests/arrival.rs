@@ -558,8 +558,11 @@ fn a_second_first_entry_that_the_cloud_refuses() {
     assert!(init.stderr.contains(&aside), "{init:?}");
     assert_eq!(init.stderr.lines().count(), 1, "{init:?}");
 
+    // With no `--json`, standard error holds only what boom has to tell.
+    let told = on_drive(place, &["log"]);
+    assert_eq!((told.code, told.stderr.as_str()), (0, ""), "told once");
     let log = on_drive(place, &["log", "--json"]);
-    assert_eq!((log.code, log.stderr.as_str()), (0, ""), "told once");
+    assert_eq!(log.code, 0, "{log:?}");
     assert!(!log.stdout.contains("\"bo\""), "{log:?}");
     assert_eq!(entries(place), 3);
     assert_eq!(joined.object.log().len(), 3);

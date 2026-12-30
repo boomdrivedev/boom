@@ -206,6 +206,7 @@ session, and an amendment binds what its base binds.
 | `--origin <file>` | A file, or `git:<repository>@<commit>:<path>` | The exploration, mockup or session output that the claim came from |
 | `--cause <claim>` | The claim whose change forced this version | Each version of a revision |
 | `--intent <intent>` | An intent version that the claim came from | Each intent version that the elaboration served |
+| `--no-intent` | No intent | A next version that serves none of the intents of the version before it |
 | `--provenance <text>` | Your session | Your place, your session id, and the person's words with their date |
 
 A name stores the accepted version of a claim, or its newest version
@@ -214,8 +215,20 @@ when none is accepted. Name `<name>@<version>` to link another version.
 A claim of an elaboration names each intent version that it served with
 `--intent`, any number of times. A name stores the intent's words, or
 its newest version where none is accepted. `boom intents` gives each
-intent with its state. The intents are part of the version's content,
-so a new version names only the intents that you give it.
+intent with its state.
+
+A next version serves the intents of the version that it amends, each at
+its newest version, when you give no `--intent`. An intent that a person
+ended, such as a done or a canceled one, is not carried over. Where the
+version serves other intents, name every one of them with `--intent`:
+they replace those of the version before. Where it serves none, say
+`--no-intent`, or `no_intent` in the MCP tool.
+
+Read what the answer says of the intents, in `serves`: which ones the
+version serves, where they came from, and which were not carried over. A
+claim that serves no intent starts no planning by itself. So when the
+answer says that it serves none and it serves one, propose it again with
+`--amends` the version you just proposed and `--intent`.
 
 The provenance carries the person's words: `the user, 2026-11-24: "<the
 words>"`. A ruling's statement is the person's approved sentence.

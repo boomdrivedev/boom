@@ -110,7 +110,10 @@ fn a_second_boom_host_exits_3() {
     );
     // The first runs on: it holds the folder's lock still.
     assert!(host::lock(&place.store).is_err());
-    drop(lock);
+    // It lets go as `boom host` does, by an unlock: a program that another
+    // test starts at this moment holds a copy of the open file until it
+    // runs, and a closed file alone keeps the lock while a copy is open.
+    lock.unlock().unwrap();
     assert!(host::lock(&place.store).is_ok());
 }
 
@@ -342,7 +345,9 @@ impl StandIn {
                 }
                 drop(listener);
                 std::fs::remove_file(host::socket(&folder)).unwrap();
-                drop(lock);
+                // An unlock, as `boom host` ends with: a closed file alone keeps
+                // the lock while a program that another test starts holds a copy.
+                lock.unlock().unwrap();
                 for thread in serving {
                     let _ = thread.join();
                 }
@@ -1403,7 +1408,9 @@ fn serving_idle(folder: &Path, idle: std::time::Duration) -> std::thread::JoinHa
             tasks.wait().await;
         });
         std::fs::remove_file(host::socket(&at)).unwrap();
-        drop(lock);
+        // An unlock, as `boom host` ends with: a closed file alone keeps
+        // the lock while a program that another test starts holds a copy.
+        lock.unlock().unwrap();
     });
     host::answers(folder).unwrap();
     thread

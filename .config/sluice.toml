@@ -32,7 +32,7 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 # workflows, which `sluice init actions --force` writes from it. sluice
 # refuses a comment there that it did not write, so the version stands here.
 [pools.forge]
-github = { workflow = ".github/workflows/sluice.yml", action = "75d2ebbfb17e05ddce3367d74c13dc93c9114bbe" } # v2.0.0
+github = { workflow = ".github/workflows/sluice.yml", action = "b82aaa5baf80ff032b1fff0ff209e8b90b35089d" } # sluice-03e7f72
 signer = "forge"
 runners = { pool-macos-arm64 = "macos-15", linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
 setup = "proto"
@@ -57,11 +57,10 @@ require = [
   # asks for them.
   # "#check-fast",
   "#check-openspec",
-  # A merge into a bolt waits for no archive, up to five minutes, also once
-  # main asks for them again.
-  # Off since 28 December 2026: GitHub's jobs can't fetch moon's plugins at
-  # their old address. They come back, all together, once a Sluice that gives
-  # the new address runs in those jobs.
+  # Off since 29 December 2026, until deneb's Sluice is the one that checks after
+  # a merge: a merge into a bolt waits for no archive, and main builds them. Then
+  # they come back here, all together, as checks that run after the merge
+  # (a-bolts-merge-builds-the-same-files-as-a-merge-into-main).
   # "site:archive",
   # "program:dist-x86_64-linux",
   # "program:dist-aarch64-linux",
@@ -89,9 +88,8 @@ require = [
   "#check-static",
   "#check-fast",
   "#check-openspec",
-  # Off since 28 December 2026: GitHub's jobs can't fetch moon's plugins at
-  # their old address. They come back, all together, once a Sluice that gives
-  # the new address runs in those jobs.
+  # Off since 30 December 2026, until GitHub's jobs run the Sluice that deneb
+  # runs. Then they come back here, all together.
   # "site:archive",
   # "program:dist-x86_64-linux",
   # "program:dist-aarch64-linux",

@@ -397,6 +397,7 @@ withdrawn by its author: a duplicate, by entry 15
 ```text
 boom supersede <name> <new-name> [<statement>] [--kind <kind>] [--body <file>]
                [--reason <text>] [--answers <note>=<words>]...
+               [--intent <intent>... | --no-intent]
                (--provenance <text> | --key <key>)
 ```
 
@@ -442,6 +443,7 @@ $ boom supersede billing-owns-invoices invoice-writers \
     --reason "Refunds issue their own credit notes." --provenance run-2
 invariant invoice-writers@6f5583f4232b is proposed, by entry 4
 it binds shop
+it serves no intent: it is a first version, and the proposal names none; --intent names one
 supersedes: billing-owns-invoices@8b4f037293f0
 reason: Refunds issue their own credit notes.
 a person accepts it with: boom accept invoice-writers@6f5583f4232b --key <key>
@@ -463,6 +465,10 @@ supersedes and the reason.
   "repositories": ["shop"],
   "contexts": [],
   "source": [],
+  "intents": [],
+  "intents_from": null,
+  "intents_left": [],
+  "serves": ["it serves no intent: it is a first version, and the proposal names none; --intent names one"],
   "supersedes": "billing-owns-invoices",
   "supersedes_version": "8b4f037293f0",
   "reason": "Refunds issue their own credit notes.",
@@ -790,6 +796,26 @@ that the claim came from. A name stores the intent's words, or its
 newest version where none is accepted. A version that names its
 intents is a `v5.Proposed`, and `boom show <name>@<version>` gives each
 intent with its subject and its state now.
+
+A next version that names no intent serves those of the version that it
+amends, each at its newest version. An intent that a person ended, such
+as a done or a canceled one, is not carried over. `--no-intent` proposes
+a version that serves none. The answer says which intents the version
+serves and where they came from, or that it serves none:
+
+```console
+$ boom propose invariant each-order-ships-in-a-day "Each order ships within a day, weekends too." \
+    --amends 2b7e90c4d1f5 --provenance run-3
+invariant each-order-ships-in-a-day@9d3c51a7e048 is proposed, by entry 9
+it binds shop
+intent: orders-ship-in-a-day@51f7d3e8a2c6, carried over from each-order-ships-in-a-day@2b7e90c4d1f5, which serves orders-ship-in-a-day@0c96b2f1d7e4
+a person accepts it with: boom accept each-order-ships-in-a-day@9d3c51a7e048 --key <key>
+```
+
+With `--json`, `serves` gives the same lines and `intents` the intent
+versions. `intents_from` is `proposal`, `base` for the version that it
+amends, or null for a first version that names none, and `intents_left`
+gives each intent that was not carried over, with its state.
 
 ## `boom intent accept`
 

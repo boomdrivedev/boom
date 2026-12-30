@@ -951,7 +951,7 @@ The reads that the materializer makes for an event, the rows that they give, the
 
 #### Scenario: One entry of each kind on two logs
 
-- **WHEN** boom's test makes a made-up log of 100 entries and one of 1,000, and adds to each one entry of each kind, on claims, persons and intents that the logs do not name
+- **WHEN** boom's test makes a made-up log of 100 entries and one of 1,000, adds to each a claim that waits and whose name sorts behind the others, since SQLite takes one step more for a seek that ends at a greater key than for one that ends with the index, and then adds to each one entry of each kind, on claims, persons and intents that the logs do not name
 - **THEN** each kind makes as many reads, gets as many rows but those of the tree's edge and of the outline, writes as many rows but those of the tree, and takes SQLite as many steps but those of the tree and of a read that names the outline, on both
 
 #### Scenario: The count at the size of a working store

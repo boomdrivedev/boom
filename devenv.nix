@@ -229,6 +229,9 @@ let
   };
 in
 {
+  # LikeC4, its viewer and check-structure, which root:lint-structure runs.
+  imports = [ "${inputs.boomdrive}/nix/devenv/structure.nix" ];
+
   packages = [
     allium
     pkgs.git
