@@ -10,12 +10,7 @@ when it starts and ends.
 
 ### Requirement: boom host leads boom's stores
 
-`boom host` SHALL open the boom store of each drive that an ask names, through `weir-resident`, and hold it while it runs. Where an account's `host.toml` names the drive, the store SHALL sync with the drive's object. The store of a drive that no account holds, whatever its id, one that the host's own `host.toml` lists among them, and that of the drive `local` SHALL have no backend. One `boom host` SHALL run for each folder that `--store` names: a second SHALL exit 3 and say that one runs.
-
-#### Scenario: A second boom host
-
-- **WHEN** `boom host --store <folder>` runs, and a second `boom host --store <folder>` starts
-- **THEN** the second exits 3 and says that a `boom host` runs for that folder, and the first runs on
+`boom host` SHALL open the boom store of each drive that an ask names, through `weir-resident`, and hold it while it runs. Where an account's `host.toml` names the drive, the store SHALL sync with the drive's object. The store of a drive that no account holds, whatever its id, one that the host's own `host.toml` lists among them, and that of the drive `local` SHALL have no backend.
 
 #### Scenario: A drive that host.toml names
 
@@ -36,6 +31,20 @@ when it starts and ends.
 
 - **WHEN** `boom host` opens the store of the drive `local`
 - **THEN** the store has no backend and opens no connection
+
+### Requirement: One boom host runs for each folder
+
+One `boom host` SHALL run for each folder that `--store` names, and hold the folder's lock while it runs. A `boom host` that starts and finds the lock held SHALL ask for it again for up to 1 second, since a command that looks whether the folder is free holds the lock for an instant. Where the lock is held still, it SHALL exit 3 and say that one runs.
+
+#### Scenario: A second boom host
+
+- **WHEN** `boom host --store <folder>` runs, and a second `boom host --store <folder>` starts
+- **THEN** the second exits 3 and says that a `boom host` runs for that folder, and the first runs on
+
+#### Scenario: A boom host that starts while a command looks
+
+- **WHEN** a command holds the folder's lock for an instant to look whether the folder is free, and `boom host --store <folder>` starts in that instant
+- **THEN** `boom host` takes the lock once the command lets it go, and answers on `host.sock`
 
 ### Requirement: A command asks boom host where it answers
 
