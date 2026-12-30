@@ -199,7 +199,9 @@ fn serving(folder: &Path, speaks: boom::store::Speaks) -> std::thread::JoinHandl
             tasks.wait().await;
         });
         std::fs::remove_file(host::socket(&at)).unwrap();
-        drop(lock);
+        // An unlock, as `boom host` ends with: a closed file alone keeps
+        // the lock while a program that another test starts holds a copy.
+        lock.unlock().unwrap();
     });
     host::answers(folder).unwrap();
     thread
