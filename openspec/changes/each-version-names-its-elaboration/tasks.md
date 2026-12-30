@@ -44,14 +44,30 @@ at least one test.
 - [ ] 6.1 The judge's page gives `correlation`. A test named `judges_page_` proves the first scenario of judge's "A page gives the correlation id of its version": `sluice exec main -- moon run boom:test-files -- tests::correlations::judges_page_` passes
 - [ ] 6.2 `boom page` says "Made in" on the page of a narrative and of any other claim, and serves the list of the elaboration's versions (design, decision 8). Tests named `made_in_` prove each scenario of "The page says what a version was made in", with an id that holds `<`, `/`, `?` and `%`: `sluice exec main -- moon run boom:test-files -- tests::correlations::made_in_` passes
 
-## 7. The examples
+## 7. The elaboration's batch
 
-- [ ] 7.1 `crates/boom/src/tests/examples.rs` holds the scenario of the example `correlation-ids`, the check of what the examples hold asks for versions with an id, and `write_examples` has written `examples/` again: each old example keeps its events and gains the field and the column alone. Tests named `correlation_ids_` prove both scenarios of ledger-examples' "The examples hold versions with a correlation id": `sluice exec main -- moon run boom:test-files -- tests::examples::correlation_ids_` passes
-- [ ] 7.2 Boom makes each example's rows of its events, and the examples hold rule sets 0 to 14 and `v7.Proposed`: `sluice exec main -- moon run boom:test-files -- tests::examples::an_example_replayed` and `sluice exec main -- moon run boom:test-files -- tests::examples::what_the_examples_hold` pass
-- [ ] 7.3 The WebAssembly test, `crates/judge/tests/wasm/examples.test.mjs`, holds the page of a version of `correlation-ids` to its `correlation`: `devenv shell -- biome lint crates/judge/tests/wasm/examples.test.mjs` passes, and `judge:test` runs the test at the verify stage
+- [ ] 7.1 `Shape::Elaboration`, with `grouped`, what its accept takes, its head, its counts and `correlation` on each waiting and closed batch (design, decision 9). Tests named `batch_` prove each scenario of judge's "The versions of one correlation id wait as one batch", the first two of "An elaboration's batch has a head and its id", and "An elaboration accepted whole": `sluice exec main -- moon run boom:test-files -- tests::correlations::batch_` passes
+- [ ] 7.2 `batch_rows.rs` writes the same batches as rows, with `correlation` in `waiting_batches` and `closed_batches`. Tests named `rows_` prove "The rows of an elaboration's batch", hold the rows to the judge's batches after each of a run of proposals, accepts, rejects, withdrawals and notes, and prove "An elaboration with many versions": `sluice exec main -- moon run boom:test-files -- tests::correlations::rows_` passes
+- [ ] 7.3 An act names an elaboration's batch by its id, in the judge and in the module's `act`, alone and among several, and a version proposed after `fixed` refuses it (design, decision 10). Tests named `act_` prove "An elaboration's batch by its id": `sluice exec main -- moon run boom:test-files -- tests::correlations::act_` passes
+- [ ] 7.4 `boom accept --correlation` takes the versions, and each command that boom gives quotes the id. Tests named `accept_` prove each scenario of persons-acts' two requirements, with ids that hold a space, a quote, `$(` and a leading `-`: `sluice exec main -- moon run boom:test-files -- tests::correlations::accept_` passes
+- [ ] 7.5 The view "Waiting on you" gives an elaboration's batch, its box and its form, and signs no act on a version that the form did not give. Tests named `view_` prove each scenario of narrative-page's first two new requirements, and "An elaboration": `sluice exec main -- moon run boom:test-files -- tests::correlations::view_` passes
+- [ ] 7.6 The page of an id gives the batch's acts, the page of a version in it links there, and `boom page --correlation` opens it. Tests named `page_` prove each scenario of "The page of a correlation id gives its batch": `sluice exec main -- moon run boom:test-files -- tests::correlations::page_` passes
+- [ ] 7.7 The batches of versions with no id stay as they were: `sluice exec main -- moon run boom:test-files -- tests::batches::` passes
 
-## 8. The documents
+## 8. The examples
 
-- [ ] 8.1 `README.md` says what a correlation id is, how a version gets it, and which commands read by it, and names five events that stop and rule set 14: `grep -c -e 'BOOM_CORRELATION' -e '--correlation' README.md` prints 2 or more
-- [ ] 8.2 `CLAUDE.md` says the same in the paragraphs that hold the events, the origins, `boom wait` and `boom acts`, and no longer lists `v7.Proposed` among the events that boom does not read: `grep -c 'BOOM_CORRELATION' CLAUDE.md` prints 1 or more
-- [ ] 8.3 The site's page of commands gives `--correlation` and `--after` for `boom query`, `--correlation` for `boom wait` and `boom acts`, and the variable for `boom propose`, each with an example that boom's own answer gave: `grep -c -e 'BOOM_CORRELATION' -e '--correlation' site/src/content/docs/commands.md` prints 4 or more
+- [ ] 8.1 `crates/boom/src/tests/examples.rs` holds the scenario of the example `correlation-ids`, the check of what the examples hold asks for versions with an id, and `write_examples` has written `examples/` again: each old example keeps its events and gains the field and the column alone. Tests named `correlation_ids_` prove both scenarios of ledger-examples' "The examples hold versions with a correlation id": `sluice exec main -- moon run boom:test-files -- tests::examples::correlation_ids_` passes
+- [ ] 8.2 Boom makes each example's rows of its events, and the examples hold rule sets 0 to 14 and `v7.Proposed`: `sluice exec main -- moon run boom:test-files -- tests::examples::an_example_replayed` and `sluice exec main -- moon run boom:test-files -- tests::examples::what_the_examples_hold` pass
+- [ ] 8.3 The WebAssembly test, `crates/judge/tests/wasm/examples.test.mjs`, holds the page of a version of `correlation-ids` to its `correlation`, and the act on an elaboration's batch by its id: `devenv shell -- biome lint crates/judge/tests/wasm/examples.test.mjs` passes, and `judge:test` runs the test at the verify stage
+
+## 9. The documents
+
+- [ ] 9.1 `README.md` says what a correlation id is, how a version gets it, and which commands read by it, and names five events that stop and rule set 14: `grep -c -e 'BOOM_CORRELATION' -e '--correlation' README.md` prints 2 or more
+- [ ] 9.2 `CLAUDE.md` says the same in the paragraphs that hold the events, the origins, the batches, `boom wait` and `boom acts`, and no longer lists `v7.Proposed` among the events that boom does not read: `grep -c 'BOOM_CORRELATION' CLAUDE.md` prints 1 or more
+- [ ] 9.3 The site's page of commands gives `--correlation` and `--after` for `boom query`, `--correlation` for `boom wait`, `boom acts`, `boom accept` and `boom page`, and the variable for `boom propose`, each with an example that boom's own answer gave: `grep -c -e 'BOOM_CORRELATION' -e '--correlation' site/src/content/docs/commands.md` prints 4 or more
+
+## 10. The pin, once the forms are published
+
+This task alone needs the publish (design, "What waits for the publish").
+
+- [ ] 10.1 `devenv.yaml` and `devenv.lock` pin a commit of the branch `stable` of the published schemas whose Boom store holds `correlation` in version 7's `Proposed`, the Rust of the events is written from it, and an event that the older pin lacked has a reading. `root:pins` stands in main's `require`, with the network, and its test is no longer ignored: `devenv shell -- headwater check` passes

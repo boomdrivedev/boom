@@ -30,6 +30,8 @@ See `proposal.md` for why. What shapes the approach:
 **Non-Goals:**
 
 - What the proposal names under "Left out". No code here depends on it.
+- What a person's accept means. An elaboration's batch is one more way to
+  gather versions into an `accepted` entry of the form that boom has.
 - Any meaning in the id. Boom asks neither Rollway nor flume what it is.
 
 ## Decisions
@@ -89,7 +91,7 @@ of version 8 shows for the first.
 ### 5. One column
 
 `versions` gains `correlation`, null where there is none, with the index
-`versions_correlation`. The materializer writes it, and both reads of a claim,
+`versions_correlation` over it and `status`. The materializer writes it, and both reads of a claim,
 whole and short, give it as `Version::correlation`. A changed schema builds a
 store's tables again from its log, which weir does at the open. A reader that
 runs no judge, such as the cloud's page, takes the column as it is
@@ -135,6 +137,68 @@ chose, so the page escapes it in each place.
 A note's one form and the judge's page give `correlation` too, so flume takes
 a sent note back to its elaboration, and the cloud asks Rollway for the name.
 
+### 9. A batch of the shape `elaboration`
+
+`grouped` in `batch.rs` makes these first: each id that two versions or more
+of the set carry. The versions that such a batch holds head no other batch and
+make no revision; a narrative or a cause outside it takes them as before,
+since its accept does. The waiting and the closed batches both go through
+`grouped`, so both get the shape. The accept takes, after each narrative of
+the id, what it includes, since the judge accepts the two together.
+
+One version alone waits as it would with no id, and a lone narrative that
+includes nothing else proposed is a ruling, as the claim on batches has it.
+Its accept is still worked out as a narrative's, so a rejected version that
+it includes still refuses it.
+
+An id is no claim, and the module, the rows and `boom page` name a batch by a
+claim and its version. So the batch has a head, its oldest narrative or else
+its oldest version, which gives the title. The head can change while the batch
+waits, so the id and not the head names it: in the rows' key, in the page's
+form and in an act, where `act::Head` gains the form by the id.
+
+`batch_rows.rs` finds the other waiting versions of an id through
+`versions_correlation`, an index over `correlation` and `status`, so an
+elaboration that has been open for weeks costs what it has waiting and not
+what it ever proposed.
+
+- Not taken: the newest version as the head. The title would change at each
+  proposal.
+
+### 10. Nobody signs what they did not see
+
+A narrative's version fixes what it includes. An elaboration's batch grows
+while a person reads it. So its form names each version that it shows, and an
+act that would take another asks for no key and gives the form again, as it
+does for a note that a send back's form did not give. In a terminal, `boom
+accept` lists what it takes before the key signs, as today. The module refuses
+a version proposed after the `fixed` that its caller gives.
+
+The id is any text, and Boom prints a command that holds it. Each command
+quotes it for a shell, and gives it as `--correlation=<id>` where it begins
+with `-`.
+
+## What waits for the publish
+
+The code of this change is on hold until a person publishes the forms of an
+elaboration's life. This is what needs them, and what does not.
+
+| Part | Needs the publish |
+|---|---|
+| The judge, the events, the tables, the batch, every command and page (tasks 1 to 9) | no. The pinned set holds `correlation` in `v7.Proposed` and `v8.Proposed`, and the value comes from a variable that any launcher or test can set |
+| The pin on the branch `stable` (task 10) | yes. The branch comes with the publish, and `each-pin-on-main-is-on-its-dependency-channel` holds main to it |
+
+Outside boom, the value waits too. The launch offer that names the elaboration
+is one of the forms, and flume can give the elaboration's id only once the
+offer holds it. Until then flume gives the place's own id, or sets no
+variable, and boom does the right thing with each: a place's versions are one
+batch, or a version has no id. Nothing in boom changes on the day that the
+elaboration's id arrives. The versions written before keep what they carry.
+
+The published forms change no field of Boom's store. Where the published set
+holds an event of Boom's store that the pinned one lacks, task 10 gives it a
+reading in `READINGS`, `stop` unless the set marks it skippable, and no more.
+
 ## Risks / Trade-offs
 
 - [An older boom stops at the first entry of rule set 14, also one with no
@@ -145,6 +209,9 @@ a sent note back to its elaboration, and the cloud asks Rollway for the name.
   `--origin elaboration:…` gets a refusal at each proposal] → The words say
   that the id names the elaboration, so the agent drops the argument. flume's
   kinds drop it in the change that sets the variable.
+- [A reader of the batches' rows does not know the shape `elaboration`] → It
+  is told in the proposal's impact. No version carries an id before flume hands
+  one over, so the shape appears only then.
 - [Each example's notes and pages gain a field] → The writer keeps every
   event and writes the rest again, so the diff of an old example is that field
   and the column alone.
