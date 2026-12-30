@@ -57,15 +57,10 @@ require = [
   # asks for them.
   # "#check-fast",
   "#check-openspec",
-  # A merge into a bolt waits for no archive, up to five minutes, also once
-  # main asks for them again.
-  # Off since 28 December 2026: GitHub's jobs can't fetch moon's plugins at
-  # their old address. They come back, all together, once a Sluice that gives
-  # the new address runs in those jobs.
-  # "site:archive",
-  # "program:dist-x86_64-linux",
-  # "program:dist-aarch64-linux",
-  # "program:dist-aarch64-darwin",
+  "site:archive",
+  "program:dist-x86_64-linux",
+  "program:dist-aarch64-linux",
+  "program:dist-aarch64-darwin",
 ]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
