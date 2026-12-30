@@ -102,12 +102,11 @@ model {
     host -[calls]-> ledger 'reads and writes'
     host -[calls]-> kept 'reads and writes'
     plugin -[calls]-> command 'runs'
-    command -[calls]-> boomdrive.weir 'signs and opens stores with'
-    page -[calls]-> boomdrive.weir 'opens stores with'
-    host -[calls]-> boomdrive.weir 'opens and syncs stores with'
-    judge -[calls]-> boomdrive.weir 'checks events and signatures with'
+    command -[calls]-> boomdrive.weir 'builds in'
+    page -[calls]-> boomdrive.weir 'builds in'
+    host -[calls]-> boomdrive.weir 'builds in'
     host -[calls]-> boomdrive.cloud 'syncs entries and files with'
-    site -[calls]-> boomdrive.site-theme 'takes its look from'
+    site -[calls]-> boomdrive.site-theme 'builds in'
     site -[calls]-> cloudflare 'is served by'
   }
   // From what has no code.
