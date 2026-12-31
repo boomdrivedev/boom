@@ -414,7 +414,24 @@ claims that hold.
   body's fingerprint, and it makes a name from the subject's first words where
   none is given. Where an intent that is proposed or in progress has the
   same subject, spaces and case apart, it gives that intent alone, as
-  `stands`, and nothing to sign. The module reads the tables
+  `stands`, and nothing to sign. Where the words of an act or a note look
+  like a key or a password, by the same look as at the terminal, the module
+  gives nothing to sign, and its `Error` has `secret`: the `field`, the
+  `line`, `from` and `to`, the letters that hold it, and the name of its
+  `form`, with no part of the value. A page can mark those letters:
+
+  ```js
+  try {
+    return JSON.parse(judge.act(JSON.stringify(asked), read));
+  } catch (error) {
+    if (!error.secret) throw error;
+    const { field, from, to } = error.secret; // "/body", 14, 54
+    mark(field, from, to);
+    say("This looks like a key or a password, so it isn't kept. Take it out and send again.");
+  }
+  ```
+
+  The module reads the tables
   through a function that its host gives, so a page or a cloud object
   makes boom's tables and shows what waits, what a person closed, a
   narrative with its notes and the book, and writes a person's act and

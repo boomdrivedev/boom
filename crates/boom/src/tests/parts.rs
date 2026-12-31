@@ -95,7 +95,7 @@ impl Five {
         let answer = self
             .place
             .opened()
-            .read(|db| boom_judge::host::act(&asked.to_string(), db));
+            .read(|db| boom_judge::host::act(&asked.to_string(), db).map_err(boom::Failure::from));
         match answer {
             Ok(given) => {
                 let given: Value = serde_json::from_str(&given).unwrap();

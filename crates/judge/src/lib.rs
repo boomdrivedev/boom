@@ -60,6 +60,7 @@ pub mod page;
 pub mod relationship;
 pub mod repository;
 pub mod round;
+pub mod secret;
 pub mod sends;
 pub mod sign;
 pub mod tables;

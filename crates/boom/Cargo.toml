@@ -51,11 +51,6 @@ weir-bounded = { git = "https://github.com/boomdrivedev/weir", rev = "959b478c46
 # store holds and the check of a new entry reads by
 # (weir-instance-holds-the-one-check-of-a-value-against-its-version).
 weir-instance = { workspace = true }
-# weir's one set of forms of a secret, by which boom looks at what an entry
-# newly holds before a person's key signs it, at the revision above. It has
-# no dependency of its own
-# (a-capability-is-built-once-in-the-context-responsible-for-it).
-weir-words = { git = "https://github.com/boomdrivedev/weir", rev = "959b478c4697c192c0923b3e5150c2c28c5e950e" }
 # The put of a file's bytes to the cloud's object storage by its presigned
 # URL: reqwest, rustls on ring and webpki's roots at the releases and the
 # features that weir-attach takes, so the build holds one copy of each,
