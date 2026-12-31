@@ -795,10 +795,10 @@ runs in GitHub's jobs. No slow tier is in any gate (the user,
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
 
 `.config/headwater.toml` alone names where each pin of another repository of
-ours comes from: a branch for `boomdrive`, `plugin-openspec`, `weir` and
-`schemas`, a channel of Timber for `flume`, `headwater` and `sluice`. No
-build reads it. A new pin of such a repository gets its entry there in the
-same commit. `root:pins` runs `headwater check`, which asks GitHub whether
+ours comes from: a branch for `boomdrive`, `plugin-openspec`, `weir`,
+`schemas` and the fork `livestore-contrib`, a channel of Timber for `flume`,
+`headwater` and `sluice`. No build reads it. A new pin of such a repository
+gets its entry there in the same commit. `root:pins` runs `headwater check`, which asks GitHub whether
 the branch ever held the pinned commit, and the host's Timber whether the
 channel ever held the pinned version. A change of any lock or manifest that
 holds a pin runs it. It has no layer's tag and is in no gate until an outside

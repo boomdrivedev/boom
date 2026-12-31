@@ -73,8 +73,19 @@ fn the_pin_is_one_commit_and_no_branch() {
     }
 }
 
-/// The start of the identity of each repository of ours.
-const OURS: &str = "pkg:github/boomdrivedev/";
+/// The owner of each repository of ours that boom pins: the family's, and
+/// that of the fork of LiveStore's Rust crates.
+const OWNERS: [&str; 2] = ["boomdrivedev", "afterthought"];
+
+/// The identity of the repository that `path`, what follows the host in a
+/// pin's address, names, where one of [`OWNERS`] owns it.
+fn ours(path: &str) -> Option<String> {
+    let (owner, rest) = path.split_once('/')?;
+    let repository = rest.split(['/', '?', '#']).next()?;
+    OWNERS
+        .contains(&owner)
+        .then(|| format!("pkg:github/{owner}/{}", repository.trim_end_matches(".git")))
+}
 
 /// Each identity that an entry of `bound`, headwater's settings, names, one
 /// time for each naming, sorted. Each entry names a branch or a channel.
@@ -101,21 +112,14 @@ fn pinned(devenv: &str, cargo: &str) -> BTreeSet<String> {
     let read = yaml_rust2::YamlLoader::load_from_str(devenv).unwrap();
     let inputs = read[0]["inputs"].as_hash().unwrap();
     let urls = inputs.values().filter_map(|input| input["url"].as_str());
-    let from_devenv = urls.filter_map(|url| url.strip_prefix("github:boomdrivedev/"));
+    let from_devenv = urls.filter_map(|url| url.strip_prefix("github:"));
     let lock: toml::Value = toml::from_str(cargo).unwrap();
     let packages = lock["package"].as_array().unwrap();
     let sources = packages
         .iter()
         .filter_map(|package| package.get("source")?.as_str());
-    let from_cargo =
-        sources.filter_map(|source| source.strip_prefix("git+https://github.com/boomdrivedev/"));
-    from_devenv
-        .chain(from_cargo)
-        .map(|rest| {
-            let repository = rest.split(['/', '?', '#']).next().unwrap();
-            format!("{OURS}{}", repository.trim_end_matches(".git"))
-        })
-        .collect()
+    let from_cargo = sources.filter_map(|source| source.strip_prefix("git+https://github.com/"));
+    from_devenv.chain(from_cargo).filter_map(ours).collect()
 }
 
 /// `.config/headwater.toml` names each repository of ours that boom pins one
@@ -143,13 +147,27 @@ fn a_pin_of_ours_is_read_from_each_lock() {
 name = "crate"
 source = "git+https://github.com/boomdrivedev/crates?rev=1#1"
 [[package]]
+name = "forked"
+source = "git+https://github.com/afterthought/fork.git?rev=2#2"
+[[package]]
+name = "foreign"
+source = "git+https://github.com/elsewhere/crates?rev=3#3"
+[[package]]
 name = "registry"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 [[package]]
 name = "local"
 "#;
-    let expected = ["crates", "tagged", "whole"].map(|name| format!("{OURS}{name}"));
-    assert_eq!(pinned(devenv, cargo), BTreeSet::from(expected));
+    let expected = [
+        "pkg:github/afterthought/fork",
+        "pkg:github/boomdrivedev/crates",
+        "pkg:github/boomdrivedev/tagged",
+        "pkg:github/boomdrivedev/whole",
+    ];
+    assert_eq!(
+        pinned(devenv, cargo),
+        BTreeSet::from(expected.map(str::to_owned))
+    );
 }
 
 /// `root:pins` has headwater's settings and each lock and manifest that

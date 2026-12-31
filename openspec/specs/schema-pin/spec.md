@@ -67,7 +67,7 @@ The gate of `main` and of each bolt SHALL fail each JSON file in boom's tree tha
 
 ### Requirement: Each producer that boom pins has one entry
 
-`.config/headwater.toml` SHALL name each repository of `boomdrivedev` that `devenv.yaml` or `Cargo.lock` pins, in one entry: a branch, or a channel of Timber. It SHALL name no other repository.
+`.config/headwater.toml` SHALL name each repository of ours that `devenv.yaml` or `Cargo.lock` pins, those of `boomdrivedev` and the fork that holds LiveStore's Rust crates, in one entry: a branch, or a channel of Timber. It SHALL name no other repository.
 
 #### Scenario: The producers named
 

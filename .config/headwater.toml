@@ -19,6 +19,12 @@ branch = "main"
 identities = ["pkg:github/boomdrivedev/schemas"]
 branch = "main"
 
+# LiveStore's Rust crates, from our fork, at the revision that weir's workspace
+# names (each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision).
+[[git]]
+identities = ["pkg:github/afterthought/livestore-contrib"]
+branch = "rust-write-cost-for-pins"
+
 # Pinned at a version that Timber publishes.
 [[timber]]
 identities = [
