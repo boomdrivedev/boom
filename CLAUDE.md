@@ -233,8 +233,8 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive an account's `host.toml` names; a command
 asks it first on `host.sock`, else opens the store alone, and only a
-write to a drive that an account's `host.toml` names starts it, or a
-command that waits for such a drive's Boom. Where the store of such a
+write to a drive that an account's `host.toml` names starts it, a read of
+such a drive that had an older one end, or a command that waits for its Boom. Where the store of such a
 drive is not made or holds no entry, boom host makes it and pulls the
 log, marks it with the file `arriving` until it is whole, and runs no
 read, commit or look on it meanwhile. A command waits up to 10 seconds,
@@ -259,7 +259,8 @@ version where it is there, starts none, says why and exits 3
 (`an-older-client-never-ends-a-newer-resident`). A command of a newer
 version than the `boom host` that answers has it take over, and an older
 command, and one of no version, uses it as it is and never ends it;
-boom host refuses an ask to end from them. `boom host --managed`
+boom host refuses an ask to end from them. A read that had an older one end
+starts the new one where the drive syncs. `boom host --managed`
 (`crates/boom/src/managed.rs`), which the computer's service manager starts
 and starts again, asks the `boom host` that a command started to end, waits for
 it, named by its process id after 30 seconds, and takes its place. It never
@@ -268,7 +269,8 @@ only where a newer version has run, 75 after each run that ended. A command
 whose `boom host` ends goes on through the next one and writes no commit twice
 (`the-service-manager-starts-each-resident`). A command wakes boom host by
 weir-resident's wake alone (`host::wake`): the user's service manager starts
-it, it is given the variables that weir gives each resident and no other
+it, it is given the accounts folder that the command reads as `--accounts`, the
+variables that weir gives each resident and `XDG_CONFIG_HOME`
 (`host::NEEDS`), and it goes on when what ran the command ends. Only one
 whose folder lies in the command's temporary folder, a test's, belongs to
 the run. Where the service manager refuses or fails, or the command may not

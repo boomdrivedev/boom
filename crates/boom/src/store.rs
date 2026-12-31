@@ -153,10 +153,10 @@ impl fmt::Debug for Starter {
     }
 }
 
-/// Wakes `boom host`: the program of this process. The accounts folder goes
-/// by the variables that weir gives each resident.
-pub fn start_host(folder: &Path, _accounts: Option<&Path>) -> Result<crate::host::Woken, Failure> {
-    crate::host::start_process(folder)
+/// Wakes `boom host`, the program of this process, for the folder `folder`
+/// and the accounts folder that this command reads.
+pub fn start_host(folder: &Path, accounts: Option<&Path>) -> Result<crate::host::Woken, Failure> {
+    crate::host::start_process(folder, accounts)
 }
 
 /// The events of boom's store that each store opens offering, against
@@ -339,8 +339,10 @@ impl Location {
         let host = crate::host::socket(&self.folder);
         let mut client = match crate::host::Client::find(&host, &self.identity) {
             crate::host::Found::Answers(client, _) => client,
-            crate::host::Found::StartsNone(words) => return Err(self.brought_by_none(&words)),
-            crate::host::Found::Silent => {
+            crate::host::Found::StartsNone(words) | crate::host::Found::ShutOff(words) => {
+                return Err(self.brought_by_none(&words))
+            }
+            crate::host::Found::Silent | crate::host::Found::Ended => {
                 if let Some(refused) = starts_none(self) {
                     return Err(Failure::not_run(format!(
                         "the Boom of the drive {} is not whole on this computer yet, and boom starts no boom host to bring it: {refused}",
@@ -741,6 +743,11 @@ impl Alone {
                             crate::host::Greeted::Another(..) => ask_holder = false,
                             crate::host::Greeted::Silent => {}
                         }
+                    }
+                    if let Some(why) =
+                        crate::host::held_out_of_reach(&location.folder, &location.store())
+                    {
+                        return Err(Failure::not_run(why));
                     }
                     waited_on(location);
                     std::thread::sleep(LOOK_EVERY);
@@ -1211,7 +1218,8 @@ fn kept(location: &Location) -> Option<Access> {
 /// the one that `boom host` leads where it answers, else the store
 /// opened alone, or for a read, read through the command that holds it
 /// alone. For a write to a drive that an account's `host.toml` names,
-/// where no `boom host` answers, it starts one, unless weir-resident's
+/// where no `boom host` answers, and for a read of one that had an older `boom
+/// host` end, it starts one, unless weir-resident's
 /// reach says that this boom starts none, as one older than the newest
 /// version that has run as `boom host` in the folder, or of no version
 /// where that version is recorded: it then says why on the command's
@@ -1222,40 +1230,63 @@ fn kept(location: &Location) -> Option<Access> {
 /// (the-service-manager-starts-each-resident), where the command may not open
 /// the socket of `boom host`, and where the service manager starts none for
 /// it, as in a sandbox
-/// (a-resident-that-the-service-manager-runs-belongs-to-the-host). Besides such a write,
-/// only a command that waits for a drive's Boom to come from the cloud
-/// starts `boom host` ([`Location::arrive`]).
+/// (a-resident-that-the-service-manager-runs-belongs-to-the-host). Where none
+/// runs then, its line says that the drive syncs nothing meanwhile. Besides
+/// the two, only a command that waits for a drive's Boom to come from the
+/// cloud starts `boom host` ([`Location::arrive`]).
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     if let Some(kept) = kept(location) {
         return Ok(kept);
     }
     let host = crate::host::socket(&location.folder);
-    match crate::host::Client::find(&host, &location.identity) {
+    let ended = match crate::host::Client::find(&host, &location.identity) {
         crate::host::Found::Answers(client, words) => {
             if let Some(words) = words {
                 say_once(&words);
             }
             return Ok(hosted(client, location));
         }
-        crate::host::Found::StartsNone(words) => {
+        crate::host::Found::ShutOff(words) => {
             if writes && location.attached() {
                 say_once(&words);
             }
             return alone(location, writes);
         }
-        crate::host::Found::Silent => {}
-    }
-    if writes && location.attached() {
-        if let Some(refused) = starts_none(location) {
-            say(&format!("boom starts no boom host: {refused}"));
+        crate::host::Found::StartsNone(words) => {
+            if location.attached() {
+                say_once(&syncs_nothing(location, &words));
+            }
             return alone(location, writes);
         }
-        match started(location)? {
-            Started::Answers(client) => return Ok(hosted(client, location)),
-            Started::None(words) => say_once(&words),
+        crate::host::Found::Ended => true,
+        crate::host::Found::Silent => false,
+    };
+    if (writes || ended) && location.attached() {
+        if let Some(refused) = starts_none(location) {
+            let words = format!("boom starts no boom host: {refused}");
+            say(&syncs_nothing(location, &words));
+            return alone(location, writes);
+        }
+        match started(location) {
+            Ok(Started::Answers(client)) => return Ok(hosted(client, location)),
+            Ok(Started::None(words)) => say_once(&syncs_nothing(location, &words)),
+            // A read needs no `boom host`: it says why none runs, and answers.
+            Err(Failure::NotRun(why) | Failure::Refused(why)) if !writes => {
+                say_once(&syncs_nothing(location, &why));
+            }
+            Err(failure) => return Err(failure),
         }
     }
     alone(location, writes)
+}
+
+/// `words`, which say why no `boom host` runs for the drive at `location`,
+/// with what follows from it.
+fn syncs_nothing(location: &Location, words: &str) -> String {
+    format!(
+        "{words}; the drive {} sends and receives nothing until a boom host runs",
+        location.drive
+    )
 }
 
 /// Why this boom starts no `boom host` for the store at `location`, where
@@ -1285,15 +1316,17 @@ fn started(location: &Location) -> Result<Started, Failure> {
         }
         crate::host::Woken::StartsNone(words) => return Ok(Started::None(words)),
     }
-    let host = crate::host::socket(&location.folder);
-    crate::host::Client::connect(&host, &location.identity)
-        .map(Started::Answers)
-        .ok_or_else(|| {
-            Failure::not_run(format!(
-                "boom host did not answer at {}",
-                location.folder.display()
-            ))
-        })
+    let Some((client, words)) = crate::host::Client::woken(&location.folder, &location.identity)
+    else {
+        return Err(Failure::not_run(format!(
+            "boom host did not answer at {}",
+            location.folder.display()
+        )));
+    };
+    if let Some(words) = words {
+        say_once(&words);
+    }
+    Ok(Started::Answers(client))
 }
 
 fn hosted(client: crate::host::Client, location: &Location) -> Access {

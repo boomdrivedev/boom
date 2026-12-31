@@ -158,6 +158,10 @@ const WAIT: Duration = Duration::from_secs(30);
 /// How often a command looks again at a `boom host` it waits for.
 const LOOK_AGAIN: Duration = Duration::from_millis(25);
 
+/// How often a command that waits for the `boom host` that it woke looks
+/// whether that one runs still, which can ask the service manager.
+const RUNS_LOOK: Duration = Duration::from_millis(250);
+
 /// How long a `boom host` that starts asks again for its folder's lock
 /// before it says that another runs. A command holds the lock for an
 /// instant only, where it looks whether the folder is free or keeps the
@@ -2377,11 +2381,17 @@ pub enum Found {
     Answers(Client, Option<String>),
     /// None, and the command may start one.
     Silent,
+    /// None, since the older one that a command started has ended at this
+    /// command's ask. The command starts one in its place, a read too
+    /// (the-service-manager-starts-each-resident).
+    Ended,
     /// None, and the command starts none, for the reason in these words: the
     /// one that ended at its ask was started by the service manager, which
-    /// started no other in time (the-service-manager-starts-each-resident),
-    /// or the command may not open the socket, so one may run.
+    /// started no other in time (the-service-manager-starts-each-resident).
     StartsNone(String),
+    /// The command may not open the socket, as these words say, so one may
+    /// run, and the command starts none.
+    ShutOff(String),
 }
 
 /// What a socket answered to a `hello`.
@@ -2412,7 +2422,7 @@ impl Client {
     pub fn connect(socket: &Path, identity: &Identity) -> Option<Client> {
         match Client::find(socket, identity) {
             Found::Answers(client, _) => Some(client),
-            Found::Silent | Found::StartsNone(_) => None,
+            Found::Silent | Found::Ended | Found::StartsNone(_) | Found::ShutOff(_) => None,
         }
     }
 
@@ -2438,7 +2448,7 @@ impl Client {
                 }
                 (Greeted::Silent, Some(folder)) if closed && follows(folder, until) => continue,
                 (Greeted::Silent, Some(_)) => {
-                    shut_off(socket).map_or(Found::Silent, Found::StartsNone)
+                    shut_off(socket).map_or(Found::Silent, Found::ShutOff)
                 }
                 (Greeted::Another(..) | Greeted::Silent, _) => Found::Silent,
             };
@@ -2450,7 +2460,10 @@ impl Client {
     /// reaches it: used as it is, or asked one time to take over. Once it
     /// has gone, the one that a service manager starts next is waited for
     /// until `until` where a service manager started it, and one that took
-    /// its place already is used, and asked nothing that ends it.
+    /// its place already is used, and asked nothing that ends it. Where that
+    /// one is older too, the command says so with both versions, whether or
+    /// not it says that a service manager started it: an older boom host
+    /// never says that.
     fn reached(
         mut self,
         folder: &Path,
@@ -2487,16 +2500,41 @@ impl Client {
                         crate::managed::named(theirs)
                     ))
                 }
-                Greeted::Silent => return Found::Silent,
+                Greeted::Silent => return Found::Ended,
             };
-            let words = (next.managed && older(&version)).then(|| {
-                format!(
-                    "the service manager starts {}, which is older than this boom {own}: update the service",
-                    crate::managed::named(&version)
-                )
-            });
+            let words = next.older(folder, &own, &version);
             return Found::Answers(next, words);
         }
+    }
+
+    /// The `boom host` that answers the socket of `folder` once a command of
+    /// `identity` woke one, with what the command says of it, if anything. It
+    /// is used as it is, and asked nothing that ends it, whatever its version.
+    pub(crate) fn woken(folder: &Path, identity: &Identity) -> Option<(Client, Option<String>)> {
+        match Client::greet(&socket(folder), identity) {
+            Greeted::Answers(client) => Some((client, None)),
+            Greeted::Another(client, theirs) => {
+                let words = client.older(folder, &identity.word(), &theirs);
+                Some((client, words))
+            }
+            Greeted::Silent => None,
+        }
+    }
+
+    /// What a command of the version `own` says of this connection's `boom
+    /// host` of the version `theirs`, where that one is the older and is used
+    /// as it is.
+    fn older(&self, folder: &Path, own: &str, theirs: &str) -> Option<String> {
+        let reach = weir_resident::version::reach(folder, own, Some(theirs));
+        let theirs = crate::managed::named(theirs);
+        (reach == Reach::TakeOver).then(|| match self.managed {
+            true => format!(
+                "the service manager starts {theirs}, which is older than this boom {own}: update the service"
+            ),
+            false => format!(
+                "{theirs} runs here, which is older than this boom {own}: where a service starts it, update the service"
+            ),
+        })
     }
 
     /// What the process at `socket` answers to a `hello` of `identity`,
@@ -2823,11 +2861,12 @@ fn lock_is_free(folder: &Path) -> bool {
 }
 
 /// The variables that `boom host` needs beside those that weir gives any
-/// resident: none. Its folder is its argument, and which drives sync, with
-/// which cloud and key, is in each account's `host.toml`, under
-/// `XDG_CONFIG_HOME` or `HOME`, which weir gives. Its calls take no proxy and
-/// trust the roots that boom is built with, so no variable of either counts.
-pub const NEEDS: &[&str] = &[];
+/// resident: the configuration folder of its waker. Its own folder and the
+/// accounts folder, whose `host.toml` files say which drives sync, with which
+/// cloud and key, are its arguments, so it reads the ones that the command
+/// reads. Its calls take no proxy and trust the roots that boom is built with,
+/// so no variable of either counts.
+pub const NEEDS: &[&str] = &["XDG_CONFIG_HOME"];
 
 /// What came of a wake of `boom host`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -2839,30 +2878,49 @@ pub enum Woken {
     StartsNone(String),
 }
 
-/// Wakes `boom host` for the folder `folder`, the program of this process,
-/// and returns once it answers or after [`WAIT`].
-pub fn start_process(folder: &Path) -> Result<Woken, Failure> {
+/// Wakes `boom host` for the folder `folder` and the accounts folder
+/// `accounts`, the program of this process, and returns once it answers or
+/// after [`WAIT`].
+pub fn start_process(folder: &Path, accounts: Option<&Path>) -> Result<Woken, Failure> {
     let program = std::env::current_exe()
         .map_err(|error| Failure::not_run(format!("boom cannot name its own program: {error}")))?;
-    start_process_of(&program, folder)
+    start_process_of(&program, folder, accounts)
 }
 
-/// Wakes `boom host --store <folder>` from the program `program`, as
-/// [`wake`] does, for the computer or for the run whose scratch holds the
-/// folder ([`serves`]).
-pub fn start_process_of(program: &Path, folder: &Path) -> Result<Woken, Failure> {
+/// Wakes `boom host --store <folder> --accounts <accounts>` from the program
+/// `program`, as [`wake`] does, for the computer or for the run whose scratch
+/// holds the folder ([`serves`]).
+pub fn start_process_of(
+    program: &Path,
+    folder: &Path,
+    accounts: Option<&Path>,
+) -> Result<Woken, Failure> {
     let log = crate::host_log::take(folder)?;
     drop(log);
-    wake(program, folder, serves(folder, &std::env::temp_dir()))
+    let home = account_home();
+    let serves = serves(folder, &std::env::temp_dir(), home.as_deref());
+    wake(program, folder, accounts, serves)
+}
+
+/// The home folder of the user's account, as the system names it, whatever
+/// `HOME` says: a test's `HOME` can lie in its temporary folder.
+fn account_home() -> Option<PathBuf> {
+    let user = nix::unistd::User::from_uid(nix::unistd::getuid());
+    Some(user.ok()??.dir)
 }
 
 /// Whom the `boom host` of the folder `folder` serves: the run whose
 /// temporary folder `temporary` holds it, as a test's, and else the computer
-/// (a-resident-that-the-service-manager-runs-belongs-to-the-host).
-pub fn serves(folder: &Path, temporary: &Path) -> Serves {
+/// (a-resident-that-the-service-manager-runs-belongs-to-the-host). A temporary
+/// folder that holds `home`, the home folder of the user's account, is no
+/// run's.
+pub fn serves(folder: &Path, temporary: &Path, home: Option<&Path>) -> Serves {
+    let home = home.and_then(|home| home.canonicalize().ok());
     let within = match (folder.canonicalize(), temporary.canonicalize()) {
         (Ok(folder), Ok(temporary)) => {
-            temporary.parent().is_some() && folder.starts_with(&temporary)
+            temporary.parent().is_some()
+                && folder.starts_with(&temporary)
+                && !home.is_some_and(|home| home.starts_with(&temporary))
         }
         _ => false,
     };
@@ -2873,8 +2931,9 @@ pub fn serves(folder: &Path, temporary: &Path) -> Serves {
     }
 }
 
-/// Wakes `boom host --store <folder>` from the program `program` by
-/// weir-resident's wake, and returns once it answers. One that serves the
+/// Wakes `boom host --store <folder> --accounts <accounts>` from the program
+/// `program` by weir-resident's wake, and returns once it answers, or once it
+/// has ended with no other in its place, with its last words. One that serves the
 /// computer is started by the user's service manager, so it is no child of
 /// this command and holds nothing of it but what [`NEEDS`] says. One that
 /// still ends is waited for, and the next one started. Its output goes to
@@ -2882,18 +2941,31 @@ pub fn serves(folder: &Path, temporary: &Path) -> Serves {
 /// `host.log.1` ([`crate::host_log::take`]). Where weir starts none, boom
 /// starts none in its place
 /// (a-resident-that-the-service-manager-runs-belongs-to-the-host).
-pub fn wake(program: &Path, folder: &Path, serves: Serves) -> Result<Woken, Failure> {
+pub fn wake(
+    program: &Path,
+    folder: &Path,
+    accounts: Option<&Path>,
+    serves: Serves,
+) -> Result<Woken, Failure> {
     // The host starts in the home folder, where a relative path is another.
-    let folder = std::path::absolute(folder).map_err(|error| {
-        Failure::not_run(format!(
-            "the folder {} has no whole path: {error}",
-            folder.display()
-        ))
-    })?;
+    let whole = |path: &Path| {
+        std::path::absolute(path).map_err(|error| {
+            Failure::not_run(format!(
+                "the folder {} has no whole path: {error}",
+                path.display()
+            ))
+        })
+    };
+    let folder = whole(folder)?;
+    let accounts = accounts.map(whole).transpose()?;
+    let mut args = vec!["host".as_ref(), "--store".as_ref(), folder.as_os_str()];
+    if let Some(accounts) = &accounts {
+        args.extend(["--accounts".as_ref(), accounts.as_os_str()]);
+    }
     let woken = weir_resident::wake::wake(&Wake {
         name: NAME,
         program,
-        args: &["host".as_ref(), "--store".as_ref(), folder.as_os_str()],
+        args: &args,
         state: &folder,
         log: Path::new(crate::host_log::LOG),
         needs: NEEDS,
@@ -2901,13 +2973,15 @@ pub fn wake(program: &Path, folder: &Path, serves: Serves) -> Result<Woken, Fail
         children: weir_resident::wake::Children::EndWithIt,
     });
     match woken {
-        Ok(woken) => {
-            answers(&folder)?;
-            Ok(Woken::Answers(match woken.held() {
+        // Where the look fails, the wait has its bound still.
+        Ok(mut woken) => match answers_while(&folder, || woken.runs().unwrap_or(true))? {
+            true => Ok(Woken::Answers(match woken.held() {
                 Held::NoManager(why) => Some(unmanaged(why)),
-                Held::Run | Held::Service(_) => None,
-            }))
-        }
+                Held::Service(service) => with_no_screen(service),
+                Held::Run => None,
+            })),
+            false => Ok(Woken::StartsNone(ended_at_once(&folder))),
+        },
         // Another command, or the service of `--managed`, started one.
         Err(_) if std::os::unix::net::UnixStream::connect(socket(&folder)).is_ok() => {
             Ok(Woken::Answers(None))
@@ -2921,6 +2995,32 @@ pub fn wake(program: &Path, folder: &Path, serves: Serves) -> Result<Woken, Fail
 fn unmanaged(why: &str) -> String {
     format!(
         "boom host runs as a process of this command's, since {why}: where it ends with what ran the command, the next command that writes starts it again"
+    )
+}
+
+/// What a command says of the `boom host` that launchd started as `service`,
+/// where nobody was signed in at the screen, as over SSH: it runs in the user's
+/// domain and not in that of the screen, where the keychain does not open by
+/// itself, and it stays there while an event waits, also once the person signs
+/// in. None for any other service.
+pub fn with_no_screen(service: &str) -> Option<String> {
+    service.starts_with("user/").then(|| {
+        format!(
+            "boom host started with nobody signed in at the screen, where the keychain may not open, so it may send and receive nothing: once you are signed in there, end it with `launchctl bootout {service}`, and the next command that writes starts it again"
+        )
+    })
+}
+
+/// Why a woken `boom host` of the folder `folder` answers nobody: it has
+/// ended, with the last line of its log.
+fn ended_at_once(folder: &Path) -> String {
+    let log = folder.join(crate::host_log::LOG);
+    let said = crate::host_log::last_words(&log)
+        .map(|last| format!(", and its last words are: {last}"))
+        .unwrap_or_default();
+    format!(
+        "boom starts no boom host: the one that it woke ended before it answered{said} ({})",
+        log.display()
     )
 }
 
@@ -2941,12 +3041,41 @@ pub(crate) fn unwoken(why: &Unwoken) -> String {
 /// sandbox laid a device over it. None where nothing answers there, or where
 /// something does.
 fn shut_off(socket: &Path) -> Option<String> {
+    let error = refused_by_the_system(socket)?;
+    Some(format!(
+        "boom starts no boom host: this command may not open the socket of the one that may run, {}, {OUTSIDE} ({error})",
+        socket.display()
+    ))
+}
+
+/// What a command does that may not open the socket of `boom host`.
+const OUTSIDE: &str =
+    "as in a sandbox: run the command outside of the sandbox, or let the sandbox open that socket";
+
+/// The error with which the system keeps this command from the socket
+/// `socket`, where it does.
+fn refused_by_the_system(socket: &Path) -> Option<std::io::Error> {
     use std::os::unix::fs::FileTypeExt;
     let error = std::os::unix::net::UnixStream::connect(socket).err()?;
     let covered = std::fs::metadata(socket).is_ok_and(|file| file.file_type().is_char_device());
-    (covered || error.kind() == ErrorKind::PermissionDenied).then(|| {
+    (covered || error.kind() == ErrorKind::PermissionDenied).then_some(error)
+}
+
+/// Why a command that finds the store at `store` held cannot have it, and
+/// waits for nothing: a `boom host` runs for the folder `folder`, and the
+/// command may not open its socket. None where none runs there, or where the
+/// socket opens.
+pub(crate) fn held_out_of_reach(folder: &Path, store: &Path) -> Option<String> {
+    let socket = socket(folder);
+    let error = refused_by_the_system(&socket)?;
+    let runs = match File::open(folder.join(LOCK)) {
+        Ok(_) => !lock_is_free(folder),
+        Err(error) => error.kind() != ErrorKind::NotFound,
+    };
+    runs.then(|| {
         format!(
-            "boom starts no boom host: this command may not open the socket of the one that may run, {}, as in a sandbox: run the command outside of the sandbox, or let the sandbox open that socket ({error})",
+            "boom host holds the store at {}, and this command may not open its socket, {}, {OUTSIDE} ({error})",
+            store.display(),
             socket.display()
         )
     })
@@ -2955,10 +3084,26 @@ fn shut_off(socket: &Path) -> Option<String> {
 /// Returns once a `boom host` of the folder `folder` answers its socket,
 /// or not run after [`WAIT`].
 pub fn answers(folder: &Path) -> Result<(), Failure> {
+    answers_while(folder, || true).map(|_| ())
+}
+
+/// Whether a `boom host` of the folder `folder` answers its socket: false once
+/// the one that was woken has ended, as `runs` says, and no other holds the
+/// folder's lock, or not run after [`WAIT`].
+fn answers_while(folder: &Path, mut runs: impl FnMut() -> bool) -> Result<bool, Failure> {
     let until = std::time::Instant::now() + WAIT;
+    let mut look = std::time::Instant::now();
     while std::time::Instant::now() < until {
+        // Read before the socket, so one that answered and ended counts.
+        let ended = look.elapsed() >= RUNS_LOOK && {
+            look = std::time::Instant::now();
+            !runs() && lock_is_free(folder)
+        };
         if std::os::unix::net::UnixStream::connect(socket(folder)).is_ok() {
-            return Ok(());
+            return Ok(true);
+        }
+        if ended {
+            return Ok(false);
         }
         std::thread::sleep(LOOK_AGAIN);
     }

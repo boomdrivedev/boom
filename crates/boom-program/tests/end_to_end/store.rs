@@ -185,7 +185,7 @@ fn boom_host_started_as_its_own_process() {
     // A package of a version, so a command of that version's ask to end
     // passes (an-older-client-never-ends-a-newer-resident).
     let program = packaged(&place, "0.45.0");
-    boom::host::start_process_of(&program, &place.store).unwrap();
+    boom::host::start_process_of(&program, &place.store, None).unwrap();
     let ours = command_of("0.45.0");
     let mut client = boom::host::Client::connect(&boom::host::socket(&place.store), &ours)
         .expect("boom host answers");
@@ -223,7 +223,7 @@ fn boom_host_started_as_its_own_process() {
         "{log}"
     );
     // A second boom host keeps the first one's log as host.log.1.
-    boom::host::start_process_of(&program, &place.store).unwrap();
+    boom::host::start_process_of(&program, &place.store, None).unwrap();
     let mut client = boom::host::Client::connect(&boom::host::socket(&place.store), &ours)
         .expect("boom host answers");
     client.end(&place.store, &ours).unwrap();
@@ -277,7 +277,8 @@ fn a_boom_host_that_serves_the_computer() {
     // Cargo gives each test this variable, so the waker has it.
     assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
     let said = || std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
-    match boom::host::wake(&program, &place.store, Serves::Computer).unwrap() {
+    let accounts = place.dir.path().join("accounts of the waker");
+    match boom::host::wake(&program, &place.store, Some(&accounts), Serves::Computer).unwrap() {
         Woken::StartsNone(words) => {
             assert!(words.starts_with("boom starts no boom host: "), "{words}");
             assert!(words.contains("`boom host`"), "{words}");
@@ -290,6 +291,8 @@ fn a_boom_host_that_serves_the_computer() {
             assert!(woken.contains(" boom host: woken by "), "{log}");
             assert!(woken.contains("HOME"), "{log}");
             assert!(!woken.contains("CARGO"), "{log}");
+            let given = std::env::var_os("XDG_CONFIG_HOME").is_some();
+            assert_eq!(woken.contains("XDG_CONFIG_HOME"), given, "{log}");
             if words.is_none() {
                 let mark = std::fs::read_to_string(place.store.join("resident/run")).unwrap();
                 let pid = mark
@@ -303,10 +306,89 @@ fn a_boom_host_that_serves_the_computer() {
                 let parent = String::from_utf8_lossy(&parent.stdout).trim().to_owned();
                 assert!(!parent.is_empty(), "the boom host {pid} is gone");
                 assert_ne!(parent, std::process::id().to_string());
+                // It reads the accounts that its waker reads, by name.
+                let run = std::process::Command::new("ps")
+                    .args(["-ww", "-o", "args=", "-p", pid])
+                    .output()
+                    .unwrap();
+                let run = String::from_utf8_lossy(&run.stdout).trim().to_owned();
+                let named = format!("--accounts {}", accounts.display());
+                assert!(run.ends_with(&named), "{run}");
             }
             ended_by(&place, "0.45.0");
         }
     }
+}
+
+/// The `boom host` that a command wakes, and one that a service starts with
+/// `--managed`, read the accounts folder that they are given and none of their
+/// own configuration, so a command and its `boom host` never read two.
+#[test]
+fn a_boom_host_reads_the_accounts_that_it_is_given() {
+    let _slot = super::slot();
+    let attached = |place: &Place| {
+        let accounts = place.dir.path().join("elsewhere/flume/accounts");
+        let account = accounts.join("acc-1");
+        std::fs::create_dir_all(&account).unwrap();
+        std::fs::write(
+            account.join("host.toml"),
+            r#"format = "weir-attachment/1"
+host_id = "hst-21fe31dfa154a261626bf854046fd227"
+account_id = "acc-1"
+cloud_origin = "http://127.0.0.1:9"
+
+[[drives]]
+id = "d-1"
+stores = ["boom"]
+"#,
+        )
+        .unwrap();
+        accounts
+    };
+    let opened = |place: &Place, said: &dyn Fn() -> String| {
+        let identity = command_of("0.45.0");
+        let socket = boom::host::socket(&place.store);
+        let mut client = match boom::host::Client::greet(&socket, &identity) {
+            boom::host::Greeted::Answers(client) | boom::host::Greeted::Another(client, _) => {
+                client
+            }
+            boom::host::Greeted::Silent => panic!("no boom host answers"),
+        };
+        // No cloud answers, so the store opens and gives no rows.
+        let _ = client.read("d-1", "SELECT 1", &[]);
+        let said = said();
+        assert!(
+            said.contains("the store of the drive d-1 opened, synced with the cloud"),
+            "{said}"
+        );
+        drop(client);
+        ended_by(place, "0.45.0");
+    };
+
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let program = packaged(&place, "0.45.0");
+    let log = place.store.join(boom::host_log::LOG);
+    let accounts = attached(&place);
+    boom::host::start_process_of(&program, &place.store, Some(&accounts)).unwrap();
+    opened(&place, &|| std::fs::read_to_string(&log).unwrap());
+
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let accounts = attached(&place);
+    let log = place.store.join("managed.log");
+    let _managed = in_place(&place, &program)
+        .args(["host", "--managed", "--store"])
+        .arg(&place.store)
+        .arg("--accounts")
+        .arg(&accounts)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::fs::File::create(&log).unwrap())
+        .spawn()
+        .map(HostProcess)
+        .unwrap();
+    boom::host::answers(&place.store).unwrap();
+    opened(&place, &|| std::fs::read_to_string(&log).unwrap());
 }
 
 /// A copy of the built binary in a package of `version`, with
@@ -575,7 +657,7 @@ fn a_boom_host_after_a_run_that_left_no_line() {
     first.0.wait().unwrap();
     drop(first);
 
-    boom::host::start_process_of(&program, &place.store).unwrap();
+    boom::host::start_process_of(&program, &place.store, None).unwrap();
     let said = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
     let line = said
         .lines()

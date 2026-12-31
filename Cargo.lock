@@ -216,6 +216,7 @@ dependencies = [
  "livestore-schema",
  "livestore-sync",
  "livestore-sync-cf",
+ "nix 0.31.4",
  "p256",
  "pulldown-cmark",
  "reqwest",

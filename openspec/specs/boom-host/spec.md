@@ -134,7 +134,7 @@ Where no `boom host` answers, a command SHALL open the drive's store itself, wit
 
 ### Requirement: Only a write to a drive that host.toml names starts boom host
 
-Where no `boom host` answers, a command that writes to a drive whose store syncs SHALL start `boom host`, and commit through it, unless the command is older than the newest version that has run as `boom host` or may start none. A read SHALL start none, but where it waits for the Boom of a drive that the computer joined. A write to a drive that no account holds, or to the drive `local`, SHALL start none.
+Where no `boom host` answers, a command that writes to a drive whose store syncs SHALL start `boom host`, and commit through it, unless the command is older than the newest version that has run as `boom host` or may start none. A read SHALL start none, except in place of an older one that it had end, or where it waits for the Boom of a drive that the computer joined. A write to a drive that no account holds, or to the drive `local`, SHALL start none.
 
 #### Scenario: A write to a drive of the cloud
 
@@ -151,6 +151,11 @@ Where no `boom host` answers, a command that writes to a drive whose store syncs
 - **WHEN** no `boom host` runs, an account's `host.toml` names the drive `<id>`, whose store here is whole, and `boom query --drive <id> --repository shop` runs
 - **THEN** no `boom host` runs after it
 
+#### Scenario: A read in place of an older boom host
+
+- **WHEN** a `boom host` of `0.44.0` that a command started runs, an account's `host.toml` names the drive `<id>`, and a boom of `0.45.0` runs `boom log --drive <id>`
+- **THEN** the older one ends, and a `boom host` of `0.45.0` answers after the read
+
 #### Scenario: A write to the drive local
 
 - **WHEN** no `boom host` runs, and `boom propose` runs for the drive `local`
@@ -163,7 +168,7 @@ Where no `boom host` answers, a command that writes to a drive whose store syncs
 
 ### Requirement: The boom host that a command wakes belongs to the computer
 
-A command SHALL wake `boom host` by weir-resident's wake alone, which has the user's service manager start it, launchd or systemd. It SHALL be no child of the command, and SHALL go on when what ran the command ends. Where the user has no service manager, the command SHALL say so and that the next write wakes it again. A `boom host` whose folder lies in the temporary folder of the command that wakes it SHALL belong to that run, keep its environment, and end with it.
+A command SHALL wake `boom host` by weir-resident's wake alone, by which the user's service manager starts it. It SHALL go on when what ran the command ends. Where the user has no service manager, the command SHALL say so and that the next write wakes it again. A `boom host` whose folder lies in the temporary folder of the command that wakes it SHALL belong to that run and end with it, unless that temporary folder holds the home folder of the user's account.
 
 #### Scenario: An agent whose command woke it
 
@@ -175,9 +180,32 @@ A command SHALL wake `boom host` by weir-resident's wake alone, which has the us
 - **WHEN** a test whose folder of boom's stores lies in its temporary folder wakes `boom host`
 - **THEN** no service manager is asked, and `boom host` is a process of the test's run
 
-### Requirement: boom host is given no variable of its waker's
+#### Scenario: A temporary folder above the home folder
 
-boom SHALL name no variable for `boom host` beyond those that weir gives each resident, and SHALL give its folder as an argument, by its whole path. `boom host` SHALL read which drives sync, with which cloud and key, from each account's `host.toml`, found by `XDG_CONFIG_HOME` or `HOME`, which weir gives. Its calls SHALL take no proxy and trust the roots built into boom.
+- **WHEN** `TMPDIR` names the home folder, or a folder above it, and a command wakes `boom host` for a folder in the home folder
+- **THEN** it belongs to the computer
+
+### Requirement: A command says that the keychain may not open
+
+Where launchd starts the `boom host` that a command wakes in the user's domain, since nobody is signed in at the screen, the command SHALL say in one line that the keychain may not open there, so that nothing may be sent, and how to end that `boom host` once the person is signed in.
+
+#### Scenario: A write over SSH
+
+- **WHEN** launchd starts `boom host` as `user/501/<label>`
+- **THEN** the command's line names the keychain and `launchctl bootout user/501/<label>`
+
+### Requirement: boom host reads the accounts that its waker reads
+
+A command that wakes `boom host` SHALL give it its folder as `--store` and the accounts folder that the command reads as `--accounts`, each by its whole path. `boom host`, with `--managed` or not, SHALL read which drives sync, with which cloud and key, from the `host.toml` files of the folder that `--accounts` names, else of `flume/accounts/` in the configuration folder.
+
+#### Scenario: Accounts in another folder
+
+- **WHEN** `boom host`, or `boom host --managed`, starts with `--accounts <folder>`, whose account's `host.toml` names the drive `d-1`, and its own configuration folder holds no account
+- **THEN** it opens the store of `d-1`, synced with the cloud
+
+### Requirement: boom host is given no more of its waker's than it needs
+
+Of its waker's variables, boom SHALL name for `boom host` `XDG_CONFIG_HOME` alone, beyond those that weir gives each resident. The calls of `boom host` SHALL take no proxy and trust the roots built into boom.
 
 #### Scenario: A waker with a token
 
@@ -186,7 +214,7 @@ boom SHALL name no variable for `boom host` beyond those that weir gives each re
 
 ### Requirement: A command starts no boom host where it may not
 
-Where the service manager refuses or fails to start `boom host`, or the command may not open the socket `host.sock`, the command SHALL start none itself. It SHALL say why and what to do in one line on its standard error. A write SHALL then commit with the store opened alone, and its events wait for the next `boom host`. A command that waits for a drive's Boom SHALL exit 3 with that line.
+Where the service manager refuses or fails to start `boom host`, or the command may not open the socket `host.sock`, the command SHALL start none itself. It SHALL say why in one line on its standard error, and, where none runs, that the drive sends and receives nothing meanwhile. A write, and a read that had an older one end, SHALL then go on with the store opened alone. A command that waits for a drive's Boom SHALL exit 3 with that line.
 
 #### Scenario: A write that the service manager refuses
 
@@ -198,10 +226,33 @@ Where the service manager refuses or fails to start `boom host`, or the command 
 - **WHEN** `boom propose --drive <id>` runs where the system does not let it open `host.sock`
 - **THEN** it wakes no `boom host`, names the socket and says to run the command outside of the sandbox, and goes on with the store opened alone
 
+#### Scenario: A read whose new boom host is refused
+
+- **WHEN** `boom log --drive <id>` has an older `boom host` end, and the service manager refuses to start the new one
+- **THEN** it exits 0 with the log, and its one line names the refusal and that the drive sends and receives nothing
+
 #### Scenario: A first command in a sandbox
 
 - **WHEN** the computer has no store of the drive `d-1`, which an account's `host.toml` names, and `boom log --drive d-1` runs where the service manager refuses
 - **THEN** it exits 3 with one line that names `d-1` and why, and makes no store
+
+### Requirement: A store held out of reach is named at once
+
+Where a command finds a store held while a `boom host` runs for its folder, and the system does not let the command open `host.sock`, the command SHALL wait for nothing, exit 3, and name the store, the socket and the way on.
+
+#### Scenario: A read in a sandbox
+
+- **WHEN** `boom host` holds the store of `<id>`, and `boom log --drive <id>` runs where the system does not let it open `host.sock`
+- **THEN** it exits 3 at once, names the socket and says to run the command outside of the sandbox
+
+### Requirement: A boom host that ends as it starts is named at once
+
+Where the `boom host` that a command woke has ended before it answered, and no other holds the folder's lock, the command SHALL wait no longer. It SHALL say so in one line, with the last line of `host.log`, and go on as where none may be started.
+
+#### Scenario: A boom host that cannot start
+
+- **WHEN** a command wakes `boom host`, which writes why it cannot start and exits 3
+- **THEN** the command's line gives those words, and the command does not wait 30 seconds
 
 ### Requirement: A wake waits for a boom host that ends
 
@@ -374,12 +425,17 @@ Where a `boom host` closes the connection of a command and another takes its pla
 
 ### Requirement: A newer command waits for the service's next boom host
 
-Where a command has a `boom host` end that says `managed`, it SHALL wait up to 30 seconds for the next one, use it as it is and start none. Where the next one is older than the command too, the command SHALL name both versions and say to update the service. Where none comes, a write SHALL say so and open the store alone.
+Where a command has a `boom host` end that says `managed`, it SHALL wait up to 30 seconds for the next one, use it as it is and start none. Where the next one is older than the command too, whether or not it says `managed`, the command SHALL name both versions and say to update the service. Where none comes, a command for a drive that syncs SHALL say so and open the store alone.
 
 #### Scenario: A service that still starts the older boom
 
 - **WHEN** `boom host --managed` of `0.44.0` leads the folder, a command of `0.45.0` runs, and the service manager starts `0.44.0` again
 - **THEN** the command goes on through that one, asks it nothing that ends it, and says to update the service, naming `0.44.0` and `0.45.0`
+
+#### Scenario: A service with no --managed
+
+- **WHEN** a command of `0.45.0` has a `boom host` of `0.44.0` end that does not say `managed`, and one of `0.44.0` answers in its place
+- **THEN** the command goes on through that one, and names `0.44.0` and `0.45.0` and says to update the service
 
 ### Requirement: boom host sends a commit's files before it commits
 
@@ -653,7 +709,7 @@ boom SHALL open the store of each drive in `stores/boom_<drive>/` of the folder 
 
 ### Requirement: A newer command has boom host take over, and an older one uses it as it is
 
-Where `boom host` answers with a version older than the command's, and the command is not older than the newest version that has run, the command SHALL ask it one time to take over, and go on as where none answers once it has ended. A command older than `boom host`, or of no version, SHALL use it as it is, and ask it nothing that ends it.
+Where `boom host` answers with a version older than the command's, and the command is not older than the newest version that has run, the command SHALL ask it one time to take over, and once it has ended start the new one where the drive syncs. A command older than `boom host`, or of no version, SHALL use it as it is, and ask it nothing that ends it.
 
 #### Scenario: A bolt's prerelease
 

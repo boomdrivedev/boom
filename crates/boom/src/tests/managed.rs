@@ -127,7 +127,7 @@ fn command(folder: &Path, drive: &str) -> Hosted {
     let identity = of(Some("0.45.0"));
     match Client::find(&host::socket(folder), &identity) {
         Found::Answers(client, _) => Hosted::of_host(client, drive, folder, &identity),
-        Found::Silent | Found::StartsNone(_) => panic!("no boom host answers"),
+        _ => panic!("no boom host answers"),
     }
 }
 

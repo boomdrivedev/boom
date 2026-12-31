@@ -80,6 +80,10 @@ livestore-schema.workspace = true
 # first entry of a drive's log, at weir's source and revision
 # (each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision).
 livestore-sync-cf = { git = "https://github.com/afterthought/livestore-contrib", rev = "e25663e62255c4c09cedadc5088c56ec6d2f4d22" }
+# The home folder of the user's account, by which a wake of boom host tells a
+# run's temporary folder from one above that home, at the release that weir
+# takes.
+nix = { version = "0.31", default-features = false, features = ["user"] }
 tokio.workspace = true
 tokio-util.workspace = true
 # The times of the lines of boom host's log, in UTC, as weir's

@@ -107,18 +107,34 @@ pub fn take(folder: &Path) -> Result<std::fs::File, Failure> {
 /// Whether the log `log` holds a line that no wake of weir-resident's wrote
 /// before a `boom host` ran.
 fn holds_a_hosts_line(log: &Path) -> bool {
-    let of_a_wake = |line: &[u8]| {
-        let line = String::from_utf8_lossy(line);
+    hosts_lines(log).next().is_some()
+}
+
+/// The last line that a `boom host` wrote to the log `log`, where one did.
+pub(crate) fn last_words(log: &Path) -> Option<String> {
+    let last = hosts_lines(log)
+        .filter(|line| !line.trim().is_empty())
+        .last()?;
+    Some(last.trim().to_owned())
+}
+
+/// The lines of the log `log` that no wake of weir-resident's wrote before a
+/// `boom host` ran.
+fn hosts_lines(log: &Path) -> impl Iterator<Item = String> {
+    let of_a_wake = |line: &String| {
         [" boom host: woken by ", " boom host: started no resident: "]
             .iter()
             .any(|words| line.contains(words))
     };
-    std::fs::File::open(log).is_ok_and(|file| {
-        BufReader::new(file)
-            .split(b'\n')
-            .map_while(Result::ok)
-            .any(|line| !of_a_wake(&line))
-    })
+    std::fs::File::open(log)
+        .into_iter()
+        .flat_map(|file| {
+            BufReader::new(file)
+                .split(b'\n')
+                .map_while(Result::ok)
+                .map(|line| String::from_utf8_lossy(&line).into_owned())
+        })
+        .filter(move |line| !of_a_wake(line))
 }
 
 /// What `boom host` last said of each drive's sync and of each drive's

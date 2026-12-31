@@ -436,6 +436,12 @@ enum Command {
         /// be started again, and 0 where a newer boom host is to run.
         #[arg(long)]
         managed: bool,
+        /// The accounts folder, whose accounts' host.toml files name the
+        /// drives that sync: by default `flume/accounts/` under
+        /// `$XDG_CONFIG_HOME`, or under `~/.config`. A command that starts
+        /// boom host names the one that it reads.
+        #[arg(long, value_name = "FOLDER")]
+        accounts: Option<PathBuf>,
     },
     /// Serve the page of a narrative on 127.0.0.1, where a person reads it
     /// with the claims it includes and writes a note on a paragraph, and
@@ -1304,7 +1310,7 @@ where
         }
         return mcp(cli.json, cli.store.as_deref(), &served);
     }
-    if let Command::Host { managed } = &cli.command {
+    if let Command::Host { managed, accounts } = &cli.command {
         if cli.json {
             return failed(
                 false,
@@ -1320,9 +1326,9 @@ where
             );
         }
         let served = store::resolve(cli.store.as_deref(), None, env).and_then(|location| {
-            let accounts = location
-                .accounts
+            let accounts = accounts
                 .as_deref()
+                .or(location.accounts.as_deref())
                 .map(|accounts| crate::host::Accounts::at(accounts, &location.folder));
             if *managed {
                 return crate::managed::run(

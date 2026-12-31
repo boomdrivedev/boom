@@ -459,10 +459,12 @@ claims that hold.
   manager refuses, or the command may not open the socket of `boom host`,
   as in a sandbox, boom starts none: it says why in one line and commits
   with the store opened alone, and the next `boom host` sends the events.
-  A read starts none, but where it waits for the Boom of a
+  The command gives `boom host` the accounts folder that it reads, as
+  `--accounts`. A read starts none, but in place of an older one that it
+  had end, or where it waits for the Boom of a
   drive that the computer joined. A command of a newer version than the
-  `boom host` that answers it has it take over, one time, and goes on as
-  where none answers once it has ended. An older command, and one of no
+  `boom host` that answers it has it take over, one time, and starts the
+  new one where the drive syncs. An older command, and one of no
   version, uses it as it is and never ends it, and `boom host` refuses
   an ask to end from them, naming why. A write from a boom older than
   the newest version that has run as `boom host` starts none, says why
