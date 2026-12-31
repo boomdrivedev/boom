@@ -390,8 +390,8 @@ claims that hold.
   level gives the context with its statement and its paths. The crate
   writes the
   signed part of a person's accept, send back or drop of a batch that
-  waits, and of their accept, reject, split, mark done, reopen or cancel
-  of an intent, from the tables alone, and the bytes that a signature
+  waits, of their accept, reject, split, mark done, reopen or cancel
+  of an intent, and of a new intent of their own, from the tables alone, and the bytes that a signature
   signs over it, which a passkey signs as its challenge. `boom page` and
   `boom intent` write their acts through it, so the machine and a page sign one signed part for
   one act. It prepares a person's note too, with its name and no bytes to
@@ -408,7 +408,13 @@ claims that hold.
   design book, each level with its claims, as `levels`, the signed part of a person's act with the bytes that
   its signature signs beside them, as `authors`, the authors of a
   person's act, and, as `note`, the signed part of a person's note, as
-  JSON text, and reads the tables
+  JSON text. For a member's new intent, `act` takes `propose` with its
+  subject and, where given, its name and its body: it gives the same signed
+  part as `boom intent propose --key`, with the name, the version and the
+  body's fingerprint, and it makes a name from the subject's first words where
+  none is given. Where an intent that is proposed or in progress has the
+  same subject, spaces and case apart, it gives that intent alone, as
+  `stands`, and nothing to sign. The module reads the tables
   through a function that its host gives, so a page or a cloud object
   makes boom's tables and shows what waits, what a person closed, a
   narrative with its notes and the book, and writes a person's act and

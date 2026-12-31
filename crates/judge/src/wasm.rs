@@ -168,7 +168,13 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// `act` `accept`, `reject` or `split` of the `version` that waits, or
 /// `done`, `reopen` or `cancel` of the `version` that is the intent's
 /// words; a split gives `into`, the two intents that it makes, each its
-/// `name` and `subject`. Either gives `stopped`, the object that the
+/// `name` and `subject`. A person's new intent is `act` `propose` with its
+/// `subject` and, where it has them, `intent`, its name, and `body`, the
+/// rest of its words; the answer then gives too the name as `intent`, the
+/// `version` and the body's fingerprint as `body`, or, where an intent that
+/// is proposed or in progress has the same subject, `stands` alone, with
+/// that `intent`, its `version` and its `state`, and nothing to sign.
+/// Either gives `stopped`, the object that the
 /// function `stopped` gave of the event that stopped the host's tables,
 /// where one did, and the judge then gives nothing to sign. Gives JSON
 /// text of `signed`, the signed part as the person's key
