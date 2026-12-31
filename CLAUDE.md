@@ -305,6 +305,13 @@ file only once its bytes match its size and fingerprint. The files of a
 drive that no account holds, whatever its id, stay on the machine, sent
 and fetched by nothing; the host's own `host.toml`, which lists those
 drives, attaches none.
+Where a drive's rules are signed in another place, a person says so by
+hand in the file `signed-elsewhere/<drive>` of the folder of boom's stores,
+which holds the place's name in one line: `crates/boom/src/elsewhere.rs`
+reads it, `Store::goes_on` and `Host::at_base` refuse each write by it, exit
+2, before a key is asked, and each read and the sync go on. `boom status`
+gives whether it stands, is absent or is unreadable. A new way to write
+goes through one of the two.
 `boom import ledger <file>`
 moves a ledger that boom kept in one SQLite file whole into a drive's
 store, each entry at its number, and leaves the file as it was. It holds

@@ -99,6 +99,20 @@ Each command SHALL first ask `boom host` on the socket `host.sock` in the folder
 - **WHEN** a commit through `boom host` waits on the send of its file, and an event that stops the tables lands meanwhile
 - **THEN** `boom host` refuses the commit, naming that event, and commits nothing of it
 
+### Requirement: boom host takes no commit for a drive whose rules are signed elsewhere
+
+`boom host` SHALL read the file `signed-elsewhere/<drive>` at each `commit` and each `look`, and refuse both while the file stands, with the words that a command gives, whatever version asks. So a file laid down, changed or taken away while it holds the store SHALL count at the next ask. It SHALL say each change of the file, its loss among them, in one line of its log.
+
+#### Scenario: A file laid down while boom host runs
+
+- **WHEN** `boom host` holds the store of a drive, the drive's file is then laid down, and a command commits a proposal through `boom host`
+- **THEN** `boom host` refuses with the place's name, and the log holds the same events as before
+
+#### Scenario: A file that is gone
+
+- **WHEN** `boom host` holds the store of a drive whose file stood, and the file is gone
+- **THEN** `boom host` writes one line that names the drive and says that its store takes entries from this computer
+
 ### Requirement: boom host says whether a store takes an act
 
 `boom host` SHALL answer the ask `look`, which gives a drive and events, with whether the drive's store takes each event at a commit, as the cloud speaks the store. It SHALL commit nothing. Where the store does not take one, it SHALL refuse with the words of the commit's refusal and what to do. A command that reads through `boom host` SHALL ask it before a person's key signs. Where a `boom host` does not know the ask, the command SHALL hold the events to what its own boom offers.

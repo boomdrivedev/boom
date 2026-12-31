@@ -11,7 +11,7 @@ nothing, so an agent or another tool can call boom and read its answer
 
 ### Requirement: The commands
 
-Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `rules`, `terms check`, `note`, `withdraw`, `wait`, `page`, `host`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each SHALL be a thin command line over the library's engine.
+Boom SHALL offer `init`, `register`, `propose`, `accept`, `reject`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import adr`, `import rules`, `import ledger`, `repo add`, `repo set`, `repo show`, `rules`, `terms check`, `note`, `withdraw`, `wait`, `page`, `host`, `status`, `hook session-start` and `hook pre-tool-use`. Each but `hook`, `page` and `host` SHALL take `--json`. Boom SHALL keep `boom --version`. Each SHALL be a thin command line over the library's engine.
 
 #### Scenario: The version
 
@@ -177,6 +177,25 @@ Each command SHALL take `--store <folder>`, the folder of boom's stores. Each co
 
 - **WHEN** `boom init --store <folder> --drive <id>` runs, and then `boom log --store <folder> --drive <id> --json`
 - **THEN** the second command answers from the store in `<folder>/stores/boom_<id>/`, and exits 0
+
+### Requirement: boom status says whether a drive takes an entry here
+
+`boom status` SHALL open no store and exit 0. With `--json` it SHALL give `boom-status/1`: `drive`; `store_made`, whether this computer holds a store of the drive; and `signed_elsewhere`, with `state`, `file`, `place` and `reason`. `state` SHALL be `stands` where the file `signed-elsewhere/<drive>` names a place, `absent` where there is none, and `unreadable`, with why in `reason`, where it does not read.
+
+#### Scenario: A drive whose rules are signed elsewhere
+
+- **WHEN** the file of the drive names `the shop's own drive`, and `boom status --json` runs
+- **THEN** `signed_elsewhere` has `state` `stands` and `place` `the shop's own drive`, and boom exits 0
+
+#### Scenario: A wiped folder
+
+- **WHEN** the folder of boom's stores is gone, and `boom status --json` runs
+- **THEN** `state` is `absent`, `store_made` is `false`, boom exits 0, and it makes no folder
+
+#### Scenario: A file that names no place
+
+- **WHEN** the file of the drive is empty, and `boom status --json` runs
+- **THEN** `state` is `unreadable`, `place` is null and `reason` says that it names no place
 
 ### Requirement: The commands of a send
 
