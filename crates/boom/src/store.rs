@@ -400,8 +400,10 @@ impl Location {
     /// store from the cloud first, and lets a first entry be written only
     /// where the cloud says that the log is empty, since a second one would
     /// begin another log
-    /// (a-drives-boom-begins-once).
+    /// (a-drives-boom-begins-once). Refused first where the drive's rules
+    /// are signed in another place ([`crate::elsewhere`]).
     pub fn may_begin(&self, command: &str) -> Result<(), Failure> {
+        crate::elsewhere::takes_a_write(self)?;
         let refused = |why: Failure| {
             let (Failure::Refused(why) | Failure::NotRun(why)) = why;
             Failure::refused(format!(
@@ -1718,12 +1720,21 @@ impl Store {
 
     /// Opens the drive's store at `location` to write it, making nothing:
     /// [`Store::open`], which starts `boom host` where no `boom host`
-    /// answers and an account's `host.toml` names the drive. Not run where
-    /// the store's tables stopped, so a write is refused before it asks for
-    /// a person's key.
+    /// answers and an account's `host.toml` names the drive. Refused where
+    /// the drive's rules are signed in another place, before anything is
+    /// opened ([`crate::elsewhere`]), and not run where the store's tables
+    /// stopped, so a write is refused before it asks for a person's key.
     pub fn open_to_write(location: &Location) -> Result<Store, Failure> {
+        crate::elsewhere::takes_a_write(location)?;
+        Store::open_unstopped(location)
+    }
+
+    /// Opens the drive's store as [`Store::open_to_write`] does, for an
+    /// answer that a person's act follows and that writes nothing itself: it
+    /// answers where the drive's rules are signed in another place too.
+    pub fn open_unstopped(location: &Location) -> Result<Store, Failure> {
         let store = Store::whole(location, true)?;
-        store.goes_on()?;
+        store.not_stopped()?;
         Ok(store)
     }
 
@@ -1942,9 +1953,17 @@ impl Store {
         self.goes_on()
     }
 
+    /// Whether the store takes a write now, which each write asks and no
+    /// read: refused where the drive's rules are signed in another place
+    /// ([`crate::elsewhere`]), and not run where the store's tables stopped.
+    fn goes_on(&self) -> Result<(), Failure> {
+        crate::elsewhere::takes_a_write(&self.location)?;
+        self.not_stopped()
+    }
+
     /// Not run where the store's tables stopped, naming the event that
     /// stopped them: each write is judged against the tables.
-    fn goes_on(&self) -> Result<(), Failure> {
+    fn not_stopped(&self) -> Result<(), Failure> {
         match self.stopped()? {
             Some(stopped) => Err(Failure::not_run(stopped.words())),
             None => Ok(()),

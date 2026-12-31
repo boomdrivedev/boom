@@ -17,6 +17,7 @@ use serde_json::{json, Value};
 use crate::act::{self, IntentMove, WrittenOfIntent};
 use crate::claim::{Binding, History, Kind, Origin, Proposal};
 use crate::db::{Db, Stopped};
+use crate::elsewhere::Mark;
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
 use crate::intent::{Intent, IntentState};
@@ -733,6 +734,11 @@ enum Command {
     },
     /// Show the log's entries in order, each with whether it counts.
     Log,
+    /// Say whether this computer takes an entry for the drive: whether the
+    /// drive's rules are signed in another place, as the file
+    /// `signed-elsewhere/<drive>` in the folder of boom's stores says, and
+    /// whether the computer holds a store of the drive. It opens no store.
+    Status,
     /// Check each entry of the log against its leaf in the store's hash
     /// tree, and the tree's head that each signed act names, replay the
     /// whole log, and build the views again from it, naming each view
@@ -2253,6 +2259,7 @@ fn execute(
             )),
         },
         Command::Log => log(&path?),
+        Command::Status => Ok(status(&path?)),
         Command::Lineage { target } => {
             let mut store = Store::open(&path?)?;
             store.read(|conn| {
@@ -5943,7 +5950,11 @@ fn accept_waiting(
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
-    let mut store = Store::open_to_write(path)?;
+    // With no key, it lists what waits and writes nothing.
+    let mut store = match key {
+        Some(_) => Store::open_to_write(path)?,
+        None => Store::open_unstopped(path)?,
+    };
     let state = store.state_for(&Scope::default())?;
     let signing = settings::signing(env, &state);
     // The person whose accept the batches are judged as: the key's, else
@@ -8366,6 +8377,49 @@ fn log(path: &Location) -> Result<Answer, Failure> {
             words,
         })
     })
+}
+
+/// `boom status`: what the file of the drive says of where its rules are
+/// signed ([`crate::elsewhere`]), each of absent, stands and unreadable by
+/// its own word, and whether this computer holds a store of the drive. It
+/// answers with no store, so a program can ask before it starts an agent.
+fn status(path: &Location) -> Answer {
+    let mark = Mark::of(path);
+    let file = crate::elsewhere::file(path).display().to_string();
+    let (place, reason) = match &mark {
+        Mark::Absent => (None, None),
+        Mark::Stands(place) => (Some(place), None),
+        Mark::Unreadable(why) => (None, Some(why)),
+    };
+    let drive = &path.drive;
+    let mut words = match &mark {
+        Mark::Absent => format!(
+            "There is no file {file}, so boom takes entries for the drive {drive} on this computer.\n"
+        ),
+        Mark::Stands(place) => format!(
+            "The rules of the drive {drive} are signed on {place}, and boom takes no entry for it on this computer: {file} says so.\n"
+        ),
+        Mark::Unreadable(why) => format!(
+            "The file {file} does not read, {why}, so boom cannot tell where the rules of the drive {drive} are signed, and takes no entry for it.\n"
+        ),
+    };
+    if !path.made() {
+        words.push_str("This computer holds no store of the drive.\n");
+    }
+    Answer {
+        json: json!({
+            "format": "boom-status/1",
+            "drive": drive,
+            "store_made": path.made(),
+            "signed_elsewhere": {
+                "state": mark.word(),
+                "place": place,
+                "reason": reason,
+                "file": file,
+            },
+        }),
+        words,
+    }
 }
 
 /// `boom verify`: what [`Store::verify`] found, exit 0. Where an event

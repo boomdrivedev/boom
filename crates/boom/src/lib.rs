@@ -26,6 +26,7 @@ pub mod batch;
 pub mod beginning;
 pub mod cli;
 pub mod db;
+pub mod elsewhere;
 pub mod fetch;
 pub mod files;
 pub mod fit;
