@@ -616,7 +616,7 @@ The one entry of `boom reject --send-back` SHALL also name each waiting narrativ
 #### Scenario: A rule of a narrative's own batch
 
 - **WHEN** a rule waits in the batch of the narrative that includes it, neither with another version of one correlation id, and ada sends the rule back
-- **THEN** the entry names the rule and then the narrative, as the judge's send back of the rule alone does
+- **THEN** the entry names the rule and then the narrative, as the judge's send back of the rule, alone or in a whole batch, does
 
 #### Scenario: A rule dropped
 

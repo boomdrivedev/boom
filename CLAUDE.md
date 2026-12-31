@@ -144,8 +144,8 @@ narrative, after each paragraph the included claims that it names
 first, each with its version, its kind, its statement and its status.
 Each paragraph gives each note on that version at it, and the page
 gives each note on another version of the claim with the words of its
-paragraph there. Each batch that waits gives the notes that its send
-back names, and each note has one form wherever boom shows it. The
+paragraph there. Each batch that waits gives the notes on its claims
+that its send back names, and each note has one form wherever boom shows it. The
 judge gives the design book: the book that the table `book` keeps, or
 the book of another outline, computed from the tables, which `boom
 show <outline>` and `boom page` show. It gives each level of the store,
@@ -159,14 +159,15 @@ passkey signs as its challenge, and `boom page` writes its acts through
 it. One act answers one batch or several, all of them in one signed part,
 or none, with a refusal that names the batch. An act may name a version of a
 batch alone, `Head::Alone`, `alone` in the module's JSON, and the others go on
-waiting: an accept of a narrative takes its rules that wait, a send back of a
-rule takes its waiting narrative, and an accept that lacks a waiting source or
-cause of the version is refused, naming it. The accept of an elaboration's
+waiting: an accept of a narrative takes its rules that wait, and an accept that lacks a waiting source or
+cause of the version is refused, naming it. A send back, of a version alone or
+of a whole batch, takes each waiting narrative that includes a version sent
+back, with its open notes, as `boom reject --send-back` does. The accept of an elaboration's
 batch leaves waiting a narrative that includes a closed version, which the
 batch gives in `remains`, and each version of another origin that only such
 a narrative includes, and takes the others. Beside an act's signed part the
 judge gives what its person reads before they sign: each version that it takes
-with why, `takes`, what goes on waiting, `remains`, and each closed source or
+with why and the notes that a send back names on it, `takes`, what goes on waiting, `remains`, and each closed source or
 cause, `rests_on_closed`
 (`the-book-and-the-drawer-take-notes-and-send-them`). It writes the signed
 part of a person's accept, reject, split, mark done, reopen or cancel of an intent the same way, and `boom intent`
@@ -604,9 +605,10 @@ a send back that names a note, and a drop, need no `--reason`. Rule set
 Send back and Drop under each batch of "Waiting on you", and on the page
 of a proposed narrative that heads one, signed with the key of Boom's
 settings, or the command of each where the settings name no key. Each
-batch's form gives each note that its send back names, and a send back
-that would name a note that the form did not give asks for no key,
-writes nothing and gives the form again with the notes as they stand.
+batch's form gives each note that its send back names, and each narrative of
+another batch that it takes too, and a send back that would name a note or
+take a narrative that the form did not give asks for no key,
+writes nothing and gives the form again with both as they stand.
 A person sends every note not yet sent on versions that no round waits
 on in one act, with Send in the bar of `boom page`, which counts those
 notes, or with `boom send`: an entry with the person's name and no key,

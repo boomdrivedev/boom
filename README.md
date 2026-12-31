@@ -381,8 +381,8 @@ claims that hold.
   address that the host gives. Each paragraph of a page gives each note
   on that version at that paragraph. The page also gives each note on
   another version of the claim, with the words of its paragraph in that
-  version. Each batch that waits gives the notes that its send back
-  names. A note has one form wherever boom shows it: on a page, in a
+  version. Each batch that waits gives the notes on its claims
+  that its send back names. A note has one form wherever boom shows it: on a page, in a
   batch, in `boom show` and in `boom query --elaboration`. The crate
   gives the design book: the book that the table `book` keeps, or the
   book of another outline, computed from the tables. `boom show
@@ -774,7 +774,8 @@ claims that hold.
   them and one rests, by its source or its cause, on a version that still
   waits, boom refuses it and names the version to accept with it, or what
   the accept waits for where boom refuses that version too. A send back
-  takes each waiting narrative that includes a version sent back. Once a
+  takes each waiting narrative that includes a version sent back, whatever
+  batch it waits in, and `boom page` names it above the buttons. Once a
   rule was sent back or dropped, the accept of the rest leaves its
   narrative waiting and names it.
   Before the key signs, boom lists each version that the entry takes.

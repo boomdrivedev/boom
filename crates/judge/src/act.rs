@@ -26,6 +26,7 @@ use crate::entry::{self, Act, Actor, Entry, IntentAnswer, IntentVersion, Round};
 use crate::intent;
 use crate::judge::{self, Note, Proof, State, Status, Verdict};
 use crate::narrative;
+use crate::notes::Shown;
 use crate::sign;
 use crate::tables::{self, Scope};
 use crate::Failure;
@@ -181,7 +182,28 @@ pub struct Written {
     pub rests_on_closed: Vec<RestsOnClosed>,
     /// The notes that a send back names, in the order written; none for
     /// an accept or a drop.
-    pub notes: Vec<Note>,
+    pub notes: Vec<Shown>,
+}
+
+impl Written {
+    /// The notes that the act names on the version `taken` of `takes`, so
+    /// that a page shows them before the key signs: each note of its claim,
+    /// also one on another version of the claim. Where the act takes several
+    /// versions of one claim, each note is given one time, at its own version,
+    /// else at the first.
+    pub fn notes_at(&self, taken: &Named) -> Vec<&Shown> {
+        let holds = |note: &Note| {
+            let mut of_claim = self.takes.iter().filter(|named| named.name == note.claim);
+            of_claim
+                .clone()
+                .find(|named| named.version == note.version)
+                .or_else(|| of_claim.next())
+        };
+        self.notes
+            .iter()
+            .filter(|shown| holds(&shown.note) == Some(taken))
+            .collect()
+    }
 }
 
 /// The act `asked` of its person on each batch that waits that it names,
@@ -222,10 +244,10 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
         taken: picked,
         left_out: Vec::new(),
     };
-    let takes: Vec<Named> = if asked.ending == Ending::Accept {
-        together.versions().into_iter().cloned().collect()
-    } else {
-        every(&together.taken)
+    let takes: Vec<Named> = match asked.ending {
+        Ending::Accept => together.versions().into_iter().cloned().collect(),
+        Ending::SendBack => sent_back(&waiting, &together.taken),
+        Ending::Drop => every(&together.taken),
     };
     let read = read_up_to(db, person, asked.fixed)?;
     let mut state = tables::load_state_for(
@@ -251,16 +273,20 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
         (waiting.left_by_reject(&versions), Vec::new())
     };
     let goes_with = waiting.goes_with(&asked.batches, asked.ending, &takes);
-    let mut notes: Vec<Note> = Vec::new();
+    let mut notes: Vec<Shown> = Vec::new();
     let act = match asked.ending {
         Ending::Accept => Act::Accepted { versions },
         Ending::SendBack => {
-            notes = state.left_open(&versions).into_iter().cloned().collect();
+            notes = state
+                .left_open(&versions)
+                .into_iter()
+                .map(|note| Shown::of(&state, note))
+                .collect();
             Act::Rejected {
                 versions,
                 reason: asked.reason.clone(),
                 round: Some(Round::SendBack {
-                    notes: notes.iter().map(|note| note.name.clone()).collect(),
+                    notes: notes.iter().map(|shown| shown.note.name.clone()).collect(),
                 }),
             }
         }
@@ -281,7 +307,7 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
         return Err(repeated(seq));
     }
-    had_read_each(&state, &entry, &together.taken)?;
+    had_read_each(&state, &entry, &waiting, asked.ending, &together.taken)?;
     let signed_data = sign::signed_data(signed.as_bytes());
     Ok(Written {
         entry,
@@ -295,8 +321,20 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     })
 }
 
+/// What a send back of `batches` takes: each proposed version of them, then
+/// each other waiting narrative that includes one, in the order proposed, as
+/// `boom reject --send-back` takes them
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+fn sent_back(waiting: &Waiting, batches: &[&Batch]) -> Vec<Named> {
+    let mut takes = every(batches);
+    let versions: Vec<entry::Named> = takes.iter().map(Named::entry).collect();
+    let narratives = waiting.left_by_reject(&versions);
+    takes.extend(narratives.into_iter().map(|narrative| narrative.named));
+    takes
+}
+
 /// Each proposed version of `batches`, one time, in their order: what a
-/// send back or a drop of them takes.
+/// drop of them takes.
 fn every(batches: &[&Batch]) -> Vec<Named> {
     let mut every: Vec<Named> = Vec::new();
     for named in batches.iter().flat_map(|batch| &batch.takes.versions) {
@@ -419,18 +457,28 @@ fn of_batch(batch: &Batch, why: &str) -> Failure {
     Failure::refused(format!("the batch of {}: {why}", batch.name()))
 }
 
-/// [`had_read`] of `entry`, an act on the batches `picked`, its refusal
-/// naming the batch where they are several.
-fn had_read_each(state: &State, entry: &Entry, picked: &[&Batch]) -> Result<(), Failure> {
+/// [`had_read`] of `entry`, an act on the batches `picked` of `waiting` that
+/// ends as `ending`, its refusal naming the batch where they are several.
+fn had_read_each(
+    state: &State,
+    entry: &Entry,
+    waiting: &Waiting,
+    ending: Ending,
+    picked: &[&Batch],
+) -> Result<(), Failure> {
     let Err(why) = had_read(state, entry) else {
         return Ok(());
     };
     if picked.len() > 1 {
         for batch in picked {
+            let versions = if ending == Ending::SendBack {
+                let takes = sent_back(waiting, &[batch]);
+                takes.iter().map(Named::entry).collect()
+            } else {
+                batch.proposed()
+            };
             let alone = Entry {
-                act: Act::Accepted {
-                    versions: batch.proposed(),
-                },
+                act: Act::Accepted { versions },
                 ..entry.clone()
             };
             if let Err(why) = had_read(state, &alone) {

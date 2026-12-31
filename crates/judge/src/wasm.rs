@@ -164,7 +164,8 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// true beside a `claim` and a `version` names that one version, whatever
 /// batch it waits in, and the others of the batch go on waiting. An accept
 /// of a narrative takes each waiting version that it includes, and a send
-/// back of a version each waiting narrative that includes it. For an
+/// back, of a batch or of a version alone, each waiting narrative that
+/// includes a version that it takes. For an
 /// intent, it gives
 /// `intent`, the intent's name, in place of `claim`, no `reason`, and as
 /// `act` `accept`, `reject` or `split` of the `version` that waits, or
@@ -179,7 +180,7 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// signature. For an act on batches it gives too what the person reads
 /// before they sign: `takes`, each version that the act takes, its `claim`,
 /// `version` and `kind`, with `why` where `asked` does not name it, else
-/// null; `remains`, each version that goes on waiting though the act
+/// null, and `notes`, those that a send back names on it; `remains`, each version that goes on waiting though the act
 /// touches it, with `why`; and `rests_on_closed`, each accepted `claim` and
 /// `version` with `on`, a source or cause of it that is rejected, withdrawn
 /// or a replaced draft, `now`, the version of that claim that counts, and

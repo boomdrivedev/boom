@@ -960,6 +960,195 @@ fn send_back_of_a_rule_of_a_narrative_batch() {
     );
 }
 
+/// Two versions of [`RUN_A`] that wait as one batch, and the narrative of
+/// [`RUN_B`] that includes the first, with ada's note on it: ada's key, the
+/// two versions, the narrative and the note.
+fn two_and_their_narrative(place: &Place) -> (String, [String; 2], String, String) {
+    let ada = place.made();
+    let money = under(place, RUN_A, MONEY, MONEY_WORDS, &[]);
+    let story = telling(place, RUN_B, STORY, &[&money], &[]);
+    let refund = under(place, RUN_A, REFUND, REFUND_WORDS, &[]);
+    let note = place.noted(&story, 2, "Say whose money.")["note"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    (ada, [money, refund], story, note)
+}
+
+/// The send back of a whole batch by the module and by the command sign the
+/// same bytes: each version of the batch, then the narrative of another batch
+/// that includes one, with its open note, which the module gives beside it.
+#[test]
+fn send_back_of_a_whole_batch_is_the_commands() {
+    let place = Place::new();
+    let (ada, [money, refund], story, note) = two_and_their_narrative(&place);
+    let asked = |act: &str, named: Value| {
+        let mut asked = json!({
+            "act": act,
+            "person": "ada",
+            "at": place.env.clock.now(),
+            "fixed": place.log().len(),
+            "reason": "Not now.",
+        });
+        let fields = asked.as_object_mut().unwrap();
+        fields.extend(named.as_object().unwrap().clone());
+        let given = place
+            .opened()
+            .read(|db| boom_judge::host::act(&asked.to_string(), db))
+            .unwrap();
+        serde_json::from_str::<Value>(&given).unwrap()
+    };
+    let by_id = json!({ "correlation": RUN_A });
+    let dropped = asked("drop", by_id.clone());
+    assert_eq!(targets(&dropped["takes"]), list(&[&money, &refund]));
+    assert_eq!(targets(&dropped["remains"]), list(&[&story]));
+    let given = asked("send_back", by_id.clone());
+    assert_eq!(
+        whys(&given["takes"]),
+        [
+            (money.clone(), None),
+            (refund.clone(), None),
+            (
+                story.clone(),
+                Some(format!("it includes {money}, which is sent back"))
+            ),
+        ]
+    );
+    let notes: Vec<Vec<&str>> = given["takes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|taken| {
+            let notes = taken["notes"].as_array().unwrap().iter();
+            notes.map(|note| note["note"].as_str().unwrap()).collect()
+        })
+        .collect();
+    assert_eq!(notes, [vec![], vec![], vec![note.as_str()]]);
+    assert_eq!(given["takes"][2]["notes"][0]["words"], "Say whose money.");
+    assert_eq!(given["remains"], json!([]));
+    let listed = asked("send_back", json!({ "batches": [by_id] }));
+    assert_eq!(listed, given);
+
+    place.json(&[
+        "reject",
+        &money,
+        &refund,
+        "--send-back",
+        "--reason",
+        "Not now.",
+        "--key",
+        &ada,
+    ]);
+    let last = place.log().pop().unwrap();
+    assert_eq!(last["counted"], true, "{last}");
+    assert_eq!(last["signed"], given["signed"]);
+}
+
+/// Of several batches, a narrative that a send back adds and that its person
+/// had not read is refused by the batch that brings it.
+#[test]
+fn send_back_of_batches_with_a_narrative_newer_than_its_reader() {
+    let place = Place::new();
+    place.made();
+    let cents = format!("{CENTS}@{}", place.proposed(CENTS, CENTS_WORDS));
+    under(&place, RUN_A, MONEY, MONEY_WORDS, &[]);
+    let refund = under(&place, RUN_A, REFUND, REFUND_WORDS, &[]);
+    let (claim, version) = split(&cents);
+    let asked = Asked {
+        ending: Ending::SendBack,
+        reason: "Not now.".to_owned(),
+        ..accept_of(
+            vec![
+                Head::of(claim, version),
+                Head::Correlation(RUN_A.to_owned()),
+            ],
+            place.log().len() as u64,
+        )
+    };
+    let story = telling(&place, RUN_B, STORY, &[&refund], &[]);
+    let why = written(&place, &asked).unwrap_err();
+    assert!(why.starts_with("the batch of run-a: "), "{why}");
+    assert!(
+        why.contains(&format!("{story} was proposed after the last entry")),
+        "{why}"
+    );
+}
+
+/// The form of a batch gives the narrative of another batch that its send
+/// back takes, with its note, and no key signs one that the form did not give.
+#[test]
+fn page_sends_back_the_narrative_that_its_form_gave() {
+    let place = Place::new();
+    let (ada, [money, refund], story, note) = two_and_their_narrative(&place);
+    place.settings_key(&ada);
+    let page = served(&place, &["--correlation", RUN_A]);
+    let html = page.at("waiting").body;
+    let batch = section(&html, "elaboration-run-a");
+    assert_eq!(values(batch, "version"), [&money, &refund]);
+    assert_eq!(values(batch, "goes-back"), [&story]);
+    assert_eq!(values(batch, "note"), [&note]);
+    assert!(batch.contains("Send back, 1 open note<"), "{batch}");
+    assert!(
+        batch.contains("A send back takes the narrative "),
+        "{batch}"
+    );
+    let mut fields = vec![
+        ("batch", "elaboration-run-a"),
+        ("back", "/waiting"),
+        ("act", "send-back"),
+        ("reason", "Not now."),
+        ("version", &money),
+        ("version", &refund),
+        ("note", &note),
+    ];
+    let (signatures, before) = (place.keys.signatures(), place.log());
+    assert_eq!(act_sent(&page, &fields).status, 303);
+    assert_eq!(place.keys.signatures(), signatures);
+    assert_eq!(place.log(), before);
+    let html = page.at("waiting").body;
+    assert!(html.contains("The batch's versions changed."), "{html}");
+    fields.push(("goes-back", &story));
+    assert_eq!(act_sent(&page, &fields).status, 303);
+    assert_eq!(place.keys.signatures(), signatures + 1);
+    let signed = last(&place);
+    assert_eq!(named_by(&signed), list(&[&money, &refund, &story]));
+    assert_eq!(signed["notes"], json!([note]));
+}
+
+/// The same for a batch of another shape: its page signs no send back that
+/// takes a narrative proposed after it was drawn.
+#[test]
+fn page_of_a_revision_whose_narrative_came_later() {
+    let place = Place::new();
+    let ada = place.made();
+    place.settings_key(&ada);
+    let cause = format!("{CENTS}@{}", place.proposed(CENTS, CENTS_WORDS));
+    let args = ["propose", "invariant", MONEY, MONEY_WORDS];
+    let args = [&args[..], &["--cause", &cause, "--provenance", "run-1"]].concat();
+    let money = format!("{MONEY}@{}", place.json(&args)["version"].as_str().unwrap());
+    let page = served(&place, &[]);
+    let at = format!("revision-{CENTS}");
+    let drawn = page.at("waiting").body;
+    assert!(values(section(&drawn, &at), "goes-back").is_empty());
+    let story = telling(&place, RUN_B, STORY, &[&money], &[]);
+    let mut fields = vec![
+        ("batch", at.as_str()),
+        ("back", "/waiting"),
+        ("act", "send-back"),
+        ("reason", "Not now."),
+    ];
+    let signatures = place.keys.signatures();
+    assert_eq!(act_sent(&page, &fields).status, 303);
+    assert_eq!(place.keys.signatures(), signatures);
+    let html = page.at("waiting").body;
+    assert!(html.contains("The batch's versions changed."), "{html}");
+    assert_eq!(values(section(&html, &at), "goes-back"), [&story]);
+    fields.push(("goes-back", &story));
+    assert_eq!(act_sent(&page, &fields).status, 303);
+    assert_eq!(place.keys.signatures(), signatures + 1);
+    assert_eq!(named_by(&last(&place)), list(&[&cause, &money, &story]));
+}
+
 /// The judge's own act of a send back alone, which a page signs, names the
 /// narrative that it adds before the key signs.
 #[test]

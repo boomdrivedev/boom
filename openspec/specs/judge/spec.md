@@ -444,7 +444,7 @@ A page SHALL give `others`: each note on another version of its claim, in the or
 
 ### Requirement: A waiting batch gives its open notes
 
-Each batch that waits SHALL give `notes`: each note on its claims that no version answers once each version that the batch takes counts as rejected, in the order written, each in the judge's form of a note. These SHALL be the notes that a send back of the batch names. The WebAssembly module SHALL give them with each batch, in the form of an example's `waiting`.
+Each batch that waits SHALL give `notes`: each note on its claims that no version answers once each version that the batch takes counts as rejected, in the order written, each in the judge's form of a note. A send back of the batch SHALL name these, and those of each narrative of another batch that it takes. The WebAssembly module SHALL give them with each batch, in the form of an example's `waiting`.
 
 #### Scenario: A narrative batch with two open notes
 
@@ -468,7 +468,7 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 
 ### Requirement: The judge writes the signed part of a person's act on a batch
 
-`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, send back or drop of the batch that waits headed by a given version, at a given time, under the newest rule set. An accept SHALL name each proposed version that the batch takes. A send back SHALL reject them naming each note that the batch gives, and a drop SHALL reject them with the reason given.
+`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, send back or drop of the batch that waits headed by a given version, at a given time, under the newest rule set. An accept SHALL name each proposed version that the batch takes. A send back SHALL reject them naming each note that its reject leaves open, and a drop SHALL reject them with the reason given.
 
 #### Scenario: The accept of a ruling
 
@@ -530,7 +530,7 @@ The judge SHALL judge an accept of several batches whole. Where one of the batch
 
 ### Requirement: An act answers one version of a batch alone
 
-`boom-judge` SHALL write a person's act on one waiting version, or on several, each named alone by its claim and version, whatever batch it waits in, beside whole batches or not. An accept of a narrative SHALL take each proposed version that it includes, and a send back SHALL take each waiting narrative that includes the version. A drop, and a send back of a narrative, SHALL take the version alone. The other versions of the batch SHALL go on waiting.
+`boom-judge` SHALL write a person's act on one waiting version, or on several, each named alone by its claim and version, whatever batch it waits in, beside whole batches or not. An accept of a narrative SHALL take each proposed version that it includes. A drop, and a send back of a narrative, SHALL take the version alone. The other versions of the batch SHALL go on waiting.
 
 #### Scenario: One, some and all of five
 
@@ -566,6 +566,20 @@ The judge SHALL judge an accept of several batches whole. Where one of the batch
 
 - **WHEN** a narrative that includes the rule was proposed after the entry `fixed`, and boom's test asks for the send back of the rule alone
 - **THEN** the judge refuses it, naming the narrative
+
+### Requirement: A send back takes each waiting narrative of what it rejects
+
+A send back SHALL take, after the versions of each batch and each version alone that it answers, each other waiting narrative that includes one of them, in the order proposed, whatever batch the narrative waits in, and SHALL name its open notes. Its signed part SHALL have the same bytes as that of `boom reject --send-back` of the same versions, read up to the same entry.
+
+#### Scenario: A whole batch and a narrative of another
+
+- **WHEN** a narrative of `run-b`, with a note, includes a version of the batch of `run-a`, and boom's test asks the module's `act` for ada's send back of `run-a`, and then runs `boom reject` with `--send-back` on the versions of `run-a`
+- **THEN** both signed parts are the same bytes, which name the versions of `run-a`, the narrative and its note
+
+#### Scenario: A narrative newer than its reader
+
+- **WHEN** a narrative that includes a version of `run-a` was proposed after the entry `fixed`, and boom's test asks for the send back of a ruling and of `run-a`
+- **THEN** the judge refuses it, naming the batch of `run-a` and the narrative
 
 ### Requirement: A correlation id names what is left of an elaboration
 
@@ -831,12 +845,12 @@ Two versions of an elaboration's batch in one act, each alone:
 
 ### Requirement: The module says what an act takes and what goes on waiting
 
-For an act on batches, the module's `act` SHALL give, beside `signed` and `signed_data`: `takes`, each version of `signed` in its order, with `claim`, `version`, `kind` and `why` the act takes it, null where the person named it; `remains`, each version that goes on waiting though the act leaves it out or takes a rule of it, in the same form; and `rests_on_closed`, each closed source or cause of an accepted version, with its `words`. An act on an intent SHALL give neither.
+For an act on batches, the module's `act` SHALL give, beside `signed` and `signed_data`: `takes`, each version of `signed` in its order, with `claim`, `version`, `kind`, `why` the act takes it, null where the person named it, and `notes`, those that a send back names on it; `remains`, each version that goes on waiting though the act touches it, with `why`; and `rests_on_closed`, each closed source or cause of an accepted version, with its `words`. An act on an intent SHALL give neither.
 
 #### Scenario: A rule's narrative from the module
 
 - **WHEN** the WebAssembly test asks the module, after the example `correlation-ids`, for the accept of the narrative and for the send back and the drop of its rule, each alone
-- **THEN** `takes` says that the narrative includes the rule, that the narrative goes back with it, and `remains` of the drop names the narrative
+- **THEN** `takes` says that the narrative includes the rule, that the narrative goes back with it, with the narrative's open note, and `remains` of the drop names the narrative
 
 ### Requirement: The module takes a person's act on an intent
 

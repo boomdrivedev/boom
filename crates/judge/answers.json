@@ -32,6 +32,23 @@
     ]
   },
   {
+    "file": "act/a-send-back-that-takes-a-narrative.json",
+    "example": "correlation-ids",
+    "call": "act",
+    "with": [
+      {
+        "act": "send_back",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "alone": true,
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": ""
+      }
+    ]
+  },
+  {
     "file": "act/a-drop.json",
     "example": "several-batches",
     "call": "act",

@@ -464,7 +464,9 @@ pub struct Batch {
     /// The notes on its claims that no version answers once each version
     /// that it takes counts as rejected, in the order written: the notes
     /// that a send back of it names
-    /// (a-send-back-names-each-note-that-its-reject-leaves-open).
+    /// (a-send-back-names-each-note-that-its-reject-leaves-open), less those
+    /// on a narrative of another batch that the send back takes too
+    /// ([`Waiting::sent_back_with`]).
     pub notes: Vec<Shown>,
 }
 
@@ -757,9 +759,8 @@ impl Waiting {
 /// (the-book-and-the-drawer-take-notes-and-send-them).
 impl Waiting {
     /// The proposed version `name@version` answered alone, whatever batch it
-    /// waits in, with what goes with it: an accept of a narrative takes each
-    /// proposed version that it includes, and a send back takes each waiting
-    /// narrative that includes the version. None where it does not wait.
+    /// waits in: an accept of a narrative takes each proposed version that it
+    /// includes. None where it does not wait.
     pub fn alone(&self, name: &str, version: &str, ending: Ending) -> Option<Batch> {
         let state = &self.state;
         let head = self.proposed(name, version)?;
@@ -767,11 +768,6 @@ impl Waiting {
         match ending {
             Ending::Accept => takes = of_version(state, name, head),
             Ending::SendBack | Ending::Drop => takes.add(Named::of(name, head)),
-        }
-        if ending == Ending::SendBack {
-            for (name, narrative) in self.telling(&[named(name, head)]) {
-                takes.add(Named::of(name, narrative));
-            }
         }
         let shape = if head.proposal.kind == Kind::Narrative && takes.versions.len() > 1 {
             Shape::Narrative
@@ -879,9 +875,26 @@ impl Waiting {
             .collect()
     }
 
-    /// Each waiting narrative that a reject of `versions` leaves waiting
-    /// though it includes one of them, in the order proposed: it waits for
-    /// an answer of its own.
+    /// What a send back of `batch` takes that the batch does not hold, each
+    /// waiting narrative that includes one of its versions, and each note that
+    /// it names, theirs among them, in the order written: what a page shows
+    /// before the key signs (the-book-and-the-drawer-take-notes-and-send-them).
+    pub fn sent_back_with(&self, batch: &Batch) -> (Vec<Beside>, Vec<Shown>) {
+        let mut versions = batch.proposed();
+        let narratives = self.left_by_reject(&versions);
+        versions.extend(narratives.iter().map(|one| one.named.entry()));
+        let notes = self.state.left_open(&versions);
+        let notes = notes
+            .into_iter()
+            .map(|note| Shown::of(&self.state, note))
+            .collect();
+        (narratives, notes)
+    }
+
+    /// Each waiting narrative that includes one of `versions` and that is not
+    /// one of them, in the order proposed, with why: a send back of `versions`
+    /// takes it too, and any other reject leaves it waiting for an answer of
+    /// its own.
     pub fn left_by_reject(&self, versions: &[entry::Named]) -> Vec<Beside> {
         self.telling(versions)
             .into_iter()

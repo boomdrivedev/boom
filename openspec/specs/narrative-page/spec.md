@@ -984,7 +984,7 @@ Boom SHALL write a note that a form of the page sends while it answers the `POST
 
 ### Requirement: A batch's form gives each note that its send back carries
 
-Each form of a batch's acts SHALL give, above its buttons, each note that the judge's batch gives as `notes`, with its claim and version, its paragraph, its person and its words, and SHALL send the name of each in a field `note`. Where the batch has no such note, it SHALL give none.
+Each form of a batch's acts SHALL give, above its buttons, each note that the batch's send back names, with its claim and version, its paragraph, its person and its words, and SHALL send the name of each in a field `note`. Where the batch has no such note, it SHALL give none.
 
 #### Scenario: The notes at the form
 
@@ -1037,6 +1037,20 @@ The form of an elaboration's batch SHALL give each version that its act takes, a
 
 - **WHEN** the form of an elaboration's batch gives two versions, its agent then proposes a third, and the form sends `act=accept`
 - **THEN** no key is asked, nothing is appended, and the batch says that its versions changed and gives a form with three
+
+### Requirement: A batch's form gives each narrative that its send back takes too
+
+Where the send back of a batch takes a narrative of another batch, the batch's acts SHALL name the narrative and why, and its form SHALL send it in a field `goes-back`. Where a send back would take a narrative that the form did not give, Boom SHALL ask no key, append nothing, and say that the batch's versions changed, as for a version that an elaboration's form did not give.
+
+#### Scenario: A narrative of another batch
+
+- **WHEN** a narrative of `run-b`, with a note, includes a version of the batch of `run-a`, and `<base>/waiting` is asked for
+- **THEN** the form of `run-a` names the narrative and gives its note above "Send back, 1 open note", and its send back signs both
+
+#### Scenario: A narrative proposed after the page was drawn
+
+- **WHEN** the form of a revision gives no narrative, an agent then proposes one that includes a version of it, and the form sends `act=send-back`
+- **THEN** no key is asked, nothing is appended, and the batch says that its versions changed and names the narrative
 
 ### Requirement: The page of a correlation id gives its batch
 

@@ -1031,7 +1031,8 @@ describe("the WebAssembly judge", () => {
     const rule = batch.versions.find(({ kind }) => kind === "invariant");
     const story = batch.versions.find(({ kind }) => kind === "narrative");
     const target = ({ claim, version }) => `${claim}@${version}`;
-    const beside = ({ claim, version, kind }, why) => ({ claim, version, kind, why });
+    const waits = ({ claim, version, kind }, why) => ({ claim, version, kind, why });
+    const beside = (named, why, notes = []) => ({ ...waits(named, why), notes });
     const db = loaded(example.events);
     const act = (ending, { claim, version }) =>
       JSON.parse(
@@ -1059,11 +1060,11 @@ describe("the WebAssembly judge", () => {
     ]);
     expect(back.takes).toEqual([
       beside(rule, null),
-      beside(story, `it includes ${target(rule)}, which is sent back`),
+      beside(story, `it includes ${target(rule)}, which is sent back`, batch.notes),
     ]);
     expect(back.remains).toEqual([]);
     expect(drop.takes).toEqual([beside(rule, null)]);
-    expect(drop.remains).toEqual([beside(story, `it includes ${target(rule)}`)]);
+    expect(drop.remains).toEqual([waits(story, `it includes ${target(rule)}`)]);
   });
 
   test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {

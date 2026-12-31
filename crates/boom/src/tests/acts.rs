@@ -202,7 +202,11 @@ fn the_send_back_of_a_narrative() {
             }),
         ),
     );
-    let paragraphs: Vec<u64> = written.notes.iter().map(|note| note.paragraph).collect();
+    let paragraphs: Vec<u64> = written
+        .notes
+        .iter()
+        .map(|note| note.note.paragraph)
+        .collect();
     assert_eq!(paragraphs, [2, 3]);
 }
 

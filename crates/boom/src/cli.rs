@@ -6247,7 +6247,12 @@ pub fn write_act_seen(
                 .filter(|with| with.named.kind == Kind::Narrative)
                 .map(|with| with.named.entry())
                 .collect();
-            let mut told = send_back_told(written.takes.len(), &also, &written.notes);
+            let notes: Vec<judge::Note> = written
+                .notes
+                .iter()
+                .map(|shown| shown.note.clone())
+                .collect();
+            let mut told = send_back_told(written.takes.len(), &also, &notes);
             told.push_str(&remains_told(&written.remains));
             told
         }

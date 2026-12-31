@@ -31,6 +31,7 @@ use crate::act::{
 use crate::batch::{self, Batch, Beside, Closed, RestsOnClosed, Shape};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
+use crate::notes::Shown;
 use crate::page::{self, Page};
 use crate::sends::{self, Send, SentNote};
 use crate::view;
@@ -548,14 +549,17 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// or `the batch of <correlation>`.
 /// Beside a `claim` and a `version`, in either form, `alone` true names
 /// that one version, whatever batch it waits in: an accept of a narrative
-/// takes each waiting version that it includes, a send back each waiting
-/// narrative that includes the version, and an accept that lacks a waiting
+/// takes each waiting version that it includes, and an accept that lacks a waiting
 /// source or cause of a version named alone is refused, naming it.
+/// A send back, of a batch or of a version alone, takes too each waiting
+/// narrative that includes a version that it takes, as `boom reject
+/// --send-back` does.
 /// An act on a batch gives too what its person reads before they sign
 /// (the-book-and-the-drawer-take-notes-and-send-them), each an array:
 /// `takes`, each version of the act in its order, its `claim`, `version` and
 /// `kind`, with `why` the act takes it where `text` does not name it, else
-/// null; `remains`, each version that goes on waiting though the act
+/// null, and `notes`, the notes of its claim that a send back names, each as
+/// a batch that waits gives a note; `remains`, each version that goes on waiting though the act
 /// touches it, with `why`; and `rests_on_closed`, each source or cause of an
 /// accepted version that is rejected, withdrawn or a replaced draft, the
 /// accepted `claim` and `version`, `on`, that source with its `status`,
@@ -607,6 +611,7 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
                 "version": named.version,
                 "kind": named.kind.as_str(),
                 "why": with.map(|with| &with.why),
+                "notes": written.notes_at(named).into_iter().map(Shown::json).collect::<Vec<_>>(),
             })
         })
         .collect();
