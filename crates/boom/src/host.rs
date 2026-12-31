@@ -111,6 +111,7 @@ use weir_resident::store::OpenStore;
 use weir_resident::sync::{Attached, AttachedTokens, Backend};
 use weir_resident::tasks::{Clock, Tasks};
 use weir_resident::version::Reach;
+use weir_resident::wake::{Held, Serves, Unwoken, Wake};
 
 use crate::arrival::{Arrival, Arrived, Lacks};
 use crate::beginning::{self, Beginning, Gated};
@@ -2031,6 +2032,7 @@ pub async fn serve_while(
     let why = why
         .or_else(|| passed.lock().unwrap_or_else(PoisonError::into_inner).take())
         .unwrap_or_else(|| Why::Error("its caller stopped it with no signal".to_owned()));
+    begin_end(&run);
     ended.cancel();
     connections.close();
     connections.wait().await;
@@ -2043,6 +2045,19 @@ pub async fn serve_while(
         let _ = run.end(why);
     }
     Ok(())
+}
+
+/// Names this process in `resident/ending` as one that ends, before it
+/// answers no more: it still finishes the asks in hand, and a wake in that
+/// time waits for its end and starts the next one, and never takes it for a
+/// `boom host` that runs.
+fn begin_end(run: &Shared) {
+    // Where the file does not take it, the run ends all the same, and its
+    // end writes the file again.
+    let _ = run
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .begin_end();
 }
 
 /// Answers the asks of one connection, one line each, until it closes or
@@ -2096,6 +2111,7 @@ async fn connection(
         }
         if let Some(why) = why {
             *passed.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+            begin_end(&run);
             ended.cancel();
             return;
         }
@@ -2361,10 +2377,11 @@ pub enum Found {
     Answers(Client, Option<String>),
     /// None, and the command may start one.
     Silent,
-    /// None: the one that ended at the command's ask was started by the
-    /// service manager, which started no other in time, in these words. The
-    /// command starts none (the-service-manager-starts-each-resident).
-    OfService(String),
+    /// None, and the command starts none, for the reason in these words: the
+    /// one that ended at its ask was started by the service manager, which
+    /// started no other in time (the-service-manager-starts-each-resident),
+    /// or the command may not open the socket, so one may run.
+    StartsNone(String),
 }
 
 /// What a socket answered to a `hello`.
@@ -2395,7 +2412,7 @@ impl Client {
     pub fn connect(socket: &Path, identity: &Identity) -> Option<Client> {
         match Client::find(socket, identity) {
             Found::Answers(client, _) => Some(client),
-            Found::Silent | Found::OfService(_) => None,
+            Found::Silent | Found::StartsNone(_) => None,
         }
     }
 
@@ -2420,6 +2437,9 @@ impl Client {
                     client.reached(folder, identity, &theirs, until)
                 }
                 (Greeted::Silent, Some(folder)) if closed && follows(folder, until) => continue,
+                (Greeted::Silent, Some(_)) => {
+                    shut_off(socket).map_or(Found::Silent, Found::StartsNone)
+                }
                 (Greeted::Another(..) | Greeted::Silent, _) => Found::Silent,
             };
         }
@@ -2462,7 +2482,7 @@ impl Client {
                     continue;
                 }
                 Greeted::Silent if managed => {
-                    return Found::OfService(format!(
+                    return Found::StartsNone(format!(
                         "boom starts no boom host: the service manager started {}, which ended for this boom {own}, and it started no other in time: look at the service, and update it where it starts an older boom",
                         crate::managed::named(theirs)
                     ))
@@ -2802,34 +2822,134 @@ fn lock_is_free(folder: &Path) -> bool {
     }
 }
 
-/// Starts `boom host` for the folder `folder`, the program of this
-/// process, as its own process, and returns once it answers or after
-/// [`WAIT`].
-pub fn start_process(folder: &Path) -> Result<(), Failure> {
+/// The variables that `boom host` needs beside those that weir gives any
+/// resident: none. Its folder is its argument, and which drives sync, with
+/// which cloud and key, is in each account's `host.toml`, under
+/// `XDG_CONFIG_HOME` or `HOME`, which weir gives. Its calls take no proxy and
+/// trust the roots that boom is built with, so no variable of either counts.
+pub const NEEDS: &[&str] = &[];
+
+/// What came of a wake of `boom host`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Woken {
+    /// A `boom host` answers, with what the command says of it, if anything.
+    Answers(Option<String>),
+    /// None started, for the reason in these words. The command goes on as
+    /// where none answers.
+    StartsNone(String),
+}
+
+/// Wakes `boom host` for the folder `folder`, the program of this process,
+/// and returns once it answers or after [`WAIT`].
+pub fn start_process(folder: &Path) -> Result<Woken, Failure> {
     let program = std::env::current_exe()
         .map_err(|error| Failure::not_run(format!("boom cannot name its own program: {error}")))?;
     start_process_of(&program, folder)
 }
 
-/// Starts `boom host --store <folder>` as its own process, from the
-/// program `program`, and returns once it answers. Its output goes to its
-/// log in the folder, `host.log`, and the log of the `boom host` before it
-/// is kept as `host.log.1` ([`crate::host_log::take`]).
-pub fn start_process_of(program: &Path, folder: &Path) -> Result<(), Failure> {
+/// Wakes `boom host --store <folder>` from the program `program`, as
+/// [`wake`] does, for the computer or for the run whose scratch holds the
+/// folder ([`serves`]).
+pub fn start_process_of(program: &Path, folder: &Path) -> Result<Woken, Failure> {
     let log = crate::host_log::take(folder)?;
-    let output = log.try_clone().map_err(|error| {
-        Failure::not_run(format!("boom host's log could not be shared: {error}"))
+    drop(log);
+    wake(program, folder, serves(folder, &std::env::temp_dir()))
+}
+
+/// Whom the `boom host` of the folder `folder` serves: the run whose
+/// temporary folder `temporary` holds it, as a test's, and else the computer
+/// (a-resident-that-the-service-manager-runs-belongs-to-the-host).
+pub fn serves(folder: &Path, temporary: &Path) -> Serves {
+    let within = match (folder.canonicalize(), temporary.canonicalize()) {
+        (Ok(folder), Ok(temporary)) => {
+            temporary.parent().is_some() && folder.starts_with(&temporary)
+        }
+        _ => false,
+    };
+    if within {
+        Serves::Run
+    } else {
+        Serves::Computer
+    }
+}
+
+/// Wakes `boom host --store <folder>` from the program `program` by
+/// weir-resident's wake, and returns once it answers. One that serves the
+/// computer is started by the user's service manager, so it is no child of
+/// this command and holds nothing of it but what [`NEEDS`] says. One that
+/// still ends is waited for, and the next one started. Its output goes to
+/// its log in the folder, `host.log`; the log before it is kept as
+/// `host.log.1` ([`crate::host_log::take`]). Where weir starts none, boom
+/// starts none in its place
+/// (a-resident-that-the-service-manager-runs-belongs-to-the-host).
+pub fn wake(program: &Path, folder: &Path, serves: Serves) -> Result<Woken, Failure> {
+    // The host starts in the home folder, where a relative path is another.
+    let folder = std::path::absolute(folder).map_err(|error| {
+        Failure::not_run(format!(
+            "the folder {} has no whole path: {error}",
+            folder.display()
+        ))
     })?;
-    std::process::Command::new(program)
-        .arg("host")
-        .arg("--store")
-        .arg(folder)
-        .stdin(std::process::Stdio::null())
-        .stdout(output)
-        .stderr(log)
-        .spawn()
-        .map_err(|error| Failure::not_run(format!("boom host could not start: {error}")))?;
-    answers(folder)
+    let woken = weir_resident::wake::wake(&Wake {
+        name: NAME,
+        program,
+        args: &["host".as_ref(), "--store".as_ref(), folder.as_os_str()],
+        state: &folder,
+        log: Path::new(crate::host_log::LOG),
+        needs: NEEDS,
+        serves,
+        children: weir_resident::wake::Children::EndWithIt,
+    });
+    match woken {
+        Ok(woken) => {
+            answers(&folder)?;
+            Ok(Woken::Answers(match woken.held() {
+                Held::NoManager(why) => Some(unmanaged(why)),
+                Held::Run | Held::Service(_) => None,
+            }))
+        }
+        // Another command, or the service of `--managed`, started one.
+        Err(_) if std::os::unix::net::UnixStream::connect(socket(&folder)).is_ok() => {
+            Ok(Woken::Answers(None))
+        }
+        Err(why) => Ok(Woken::StartsNone(unwoken(&why))),
+    }
+}
+
+/// What a command says of a `boom host` that no service manager started,
+/// since the user has none, as `why` says.
+fn unmanaged(why: &str) -> String {
+    format!(
+        "boom host runs as a process of this command's, since {why}: where it ends with what ran the command, the next command that writes starts it again"
+    )
+}
+
+/// Why no `boom host` started, and what to do, for a command to say.
+pub(crate) fn unwoken(why: &Unwoken) -> String {
+    match why {
+        Unwoken::Refused(why) => format!(
+            "boom starts no boom host: the service manager refuses to start it for this command, as it does in a sandbox: start it outside of the sandbox with `boom host` ({why})"
+        ),
+        Unwoken::Failed(error) => format!(
+            "boom starts no boom host: the service manager could not start it: start it with `boom host` ({error})"
+        ),
+    }
+}
+
+/// Why a command cannot tell whether a `boom host` runs at the socket
+/// `socket`, and what to do: the system does not let it open the socket, or a
+/// sandbox laid a device over it. None where nothing answers there, or where
+/// something does.
+fn shut_off(socket: &Path) -> Option<String> {
+    use std::os::unix::fs::FileTypeExt;
+    let error = std::os::unix::net::UnixStream::connect(socket).err()?;
+    let covered = std::fs::metadata(socket).is_ok_and(|file| file.file_type().is_char_device());
+    (covered || error.kind() == ErrorKind::PermissionDenied).then(|| {
+        format!(
+            "boom starts no boom host: this command may not open the socket of the one that may run, {}, as in a sandbox: run the command outside of the sandbox, or let the sandbox open that socket ({error})",
+            socket.display()
+        )
+    })
 }
 
 /// Returns once a `boom host` of the folder `folder` answers its socket,

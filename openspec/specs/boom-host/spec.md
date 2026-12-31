@@ -134,7 +134,7 @@ Where no `boom host` answers, a command SHALL open the drive's store itself, wit
 
 ### Requirement: Only a write to a drive that host.toml names starts boom host
 
-Where no `boom host` answers, a command that writes to a drive whose store syncs SHALL start `boom host`, and commit through it, unless the command is older than the newest version that has run as `boom host`. A read SHALL start none, but where it waits for the Boom of a drive that the computer joined. A write to a drive that no account holds, or to the drive `local`, SHALL start none.
+Where no `boom host` answers, a command that writes to a drive whose store syncs SHALL start `boom host`, and commit through it, unless the command is older than the newest version that has run as `boom host` or may start none. A read SHALL start none, but where it waits for the Boom of a drive that the computer joined. A write to a drive that no account holds, or to the drive `local`, SHALL start none.
 
 #### Scenario: A write to a drive of the cloud
 
@@ -160,6 +160,57 @@ Where no `boom host` answers, a command that writes to a drive whose store syncs
 
 - **WHEN** no `boom host` runs, an account's `host.toml` names the drive `d-1` alone, and `boom propose --drive d-2` runs
 - **THEN** the proposal is committed to the store of `d-2` opened alone, and no `boom host` runs after it
+
+### Requirement: The boom host that a command wakes belongs to the computer
+
+A command SHALL wake `boom host` by weir-resident's wake alone, which has the user's service manager start it, launchd or systemd. It SHALL be no child of the command, and SHALL go on when what ran the command ends. Where the user has no service manager, the command SHALL say so and that the next write wakes it again. A `boom host` whose folder lies in the temporary folder of the command that wakes it SHALL belong to that run, keep its environment, and end with it.
+
+#### Scenario: An agent whose command woke it
+
+- **WHEN** an agent's `boom propose` wakes `boom host`, and every process that the agent started is ended
+- **THEN** `boom host` runs on and answers the next command
+
+#### Scenario: A test's own folder
+
+- **WHEN** a test whose folder of boom's stores lies in its temporary folder wakes `boom host`
+- **THEN** no service manager is asked, and `boom host` is a process of the test's run
+
+### Requirement: boom host is given no variable of its waker's
+
+boom SHALL name no variable for `boom host` beyond those that weir gives each resident, and SHALL give its folder as an argument, by its whole path. `boom host` SHALL read which drives sync, with which cloud and key, from each account's `host.toml`, found by `XDG_CONFIG_HOME` or `HOME`, which weir gives. Its calls SHALL take no proxy and trust the roots built into boom.
+
+#### Scenario: A waker with a token
+
+- **WHEN** a command whose environment holds an agent's token, `BOOM_DRIVE` and `BOOM_CORRELATION` wakes `boom host` for the computer
+- **THEN** `boom host` holds none of the three, and the line `woken by` of its log names none of them
+
+### Requirement: A command starts no boom host where it may not
+
+Where the service manager refuses or fails to start `boom host`, or the command may not open the socket `host.sock`, the command SHALL start none itself. It SHALL say why and what to do in one line on its standard error. A write SHALL then commit with the store opened alone, and its events wait for the next `boom host`. A command that waits for a drive's Boom SHALL exit 3 with that line.
+
+#### Scenario: A write that the service manager refuses
+
+- **WHEN** no `boom host` runs, an account's `host.toml` names the drive `<id>`, and `boom propose --drive <id>` runs in a sandbox whose service manager refuses
+- **THEN** no `boom host` runs after it, its line names the service manager's words and `boom host`, and the proposal is committed to the store opened alone
+
+#### Scenario: A socket that a sandbox shuts off
+
+- **WHEN** `boom propose --drive <id>` runs where the system does not let it open `host.sock`
+- **THEN** it wakes no `boom host`, names the socket and says to run the command outside of the sandbox, and goes on with the store opened alone
+
+#### Scenario: A first command in a sandbox
+
+- **WHEN** the computer has no store of the drive `d-1`, which an account's `host.toml` names, and `boom log --drive d-1` runs where the service manager refuses
+- **THEN** it exits 3 with one line that names `d-1` and why, and makes no store
+
+### Requirement: A wake waits for a boom host that ends
+
+`boom host` SHALL name its process as one that ends, by weir-resident's call, before it takes no more asks, whatever its end. A command that wakes `boom host` while that process still runs SHALL wait for its end and then have the next one started, and SHALL NOT take the one that ends for its answer. Where that one has not ended after 30 seconds, the command SHALL go on as where none may be started.
+
+#### Scenario: A write while boom host finishes its work
+
+- **WHEN** a `boom host` that was asked to end still sends a commit's file, and `boom propose` for a drive that syncs runs
+- **THEN** `resident/ending` names the first one's process, the proposal is committed one time, and no `boom host` starts before the first has ended
 
 ### Requirement: A computer that joins a drive gets its Boom by itself
 

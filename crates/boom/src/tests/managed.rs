@@ -127,7 +127,7 @@ fn command(folder: &Path, drive: &str) -> Hosted {
     let identity = of(Some("0.45.0"));
     match Client::find(&host::socket(folder), &identity) {
         Found::Answers(client, _) => Hosted::of_host(client, drive, folder, &identity),
-        Found::Silent | Found::OfService(_) => panic!("no boom host answers"),
+        Found::Silent | Found::StartsNone(_) => panic!("no boom host answers"),
     }
 }
 
@@ -179,6 +179,11 @@ fn a_woken_boom_host_with_an_act_in_hand() {
     assert_eq!(probe.read(&mut [0; 1]).unwrap(), 0);
     assert!(!slow.is_finished(), "the act in hand was cut short");
     assert!(!managed.leads(), "two boom hosts lead the folder");
+    // It said that it ends before it answered no more, so a wake in this
+    // time waits for its process to go.
+    let ending = std::fs::read_to_string(folder.join("resident/ending")).unwrap();
+    let pid = format!("pid: {}", std::process::id());
+    assert!(ending.lines().any(|line| line == pid), "{ending}");
     let waits = {
         let folder = folder.clone();
         std::thread::spawn(move || {
@@ -198,6 +203,7 @@ fn a_woken_boom_host_with_an_act_in_hand() {
         lines.text()
     );
     assert!(managed.leads());
+    assert!(!folder.join("resident/ending").exists());
     assert_eq!(
         claims(&folder, "d-1"),
         ["first-claim", "slow-claim", "next-claim"]
@@ -455,7 +461,7 @@ fn a_service_that_starts_no_other() {
         Greeted::Another(..)
     ));
     let within = Duration::from_millis(300);
-    let Found::OfService(words) = Client::find_within(&socket, &of(Some("0.45.0")), within) else {
+    let Found::StartsNone(words) = Client::find_within(&socket, &of(Some("0.45.0")), within) else {
         panic!("the command found a boom host, or may start one");
     };
     assert!(words.contains("boom starts no boom host"), "{words}");

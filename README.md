@@ -448,7 +448,13 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none, but where it waits for the Boom of a
+  events sync. The computer's service manager, launchd or systemd, starts
+  it for the command, so it goes on when the agent or the shell that ran
+  the command ends, and it holds nothing of theirs. Where the service
+  manager refuses, or the command may not open the socket of `boom host`,
+  as in a sandbox, boom starts none: it says why in one line and commits
+  with the store opened alone, and the next `boom host` sends the events.
+  A read starts none, but where it waits for the Boom of a
   drive that the computer joined. A command of a newer version than the
   `boom host` that answers it has it take over, one time, and goes on as
   where none answers once it has ended. An older command, and one of no

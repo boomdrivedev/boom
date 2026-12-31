@@ -6,8 +6,9 @@ sidebar:
 ---
 
 `boom host` is boom's server on a computer. It keeps the ledgers open and
-syncs them. A command that writes starts it where none runs, and it then ends
-after ten minutes with nothing to do.
+syncs them. A command that writes has launchd or systemd start it where none
+runs, and it then ends after ten minutes with nothing to do. It belongs to the
+computer: it goes on when the shell or the agent that ran the command ends.
 
 To keep one up all the time, let the computer's service manager run this one
 line:
@@ -76,8 +77,20 @@ WantedBy=default.target
 
 The log is in the journal: `journalctl --user -u boom`.
 
+## In a sandbox
+
+A sandbox can keep a command from the socket of `boom host`, or from launchd
+and systemd. boom then starts no server. It says `boom starts no boom host`
+with the reason, and a write still lands in the ledger on this computer. The
+next `boom host` syncs it. To have one run, start `boom host` outside of the
+sandbox, or run a command that writes there.
+
 ## What you may see in the log
 
+- **`woken by boom, given HOME, PATH`**: a command had the server started. The
+  line names each variable that the server was given, and no value.
+- **`started no resident`**: the service manager did not start the server, with
+  its reason.
 - **`waits for process 4242, boom host 0.48.1, to end`**: another server runs
   and has not ended when asked. boom never ends it by force. It takes its place
   once that one ends, which is ten minutes after its last command.
