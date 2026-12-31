@@ -766,13 +766,18 @@ runs in GitHub's jobs. No slow tier is in any gate (the user,
 | `check-fast` | the engine's and the program's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), `root:schemas`, toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
 
-`.config/headwater.toml` alone names the branch of `boomdrivedev/schemas`
-that updates of the pin come from. No build reads it. `root:pins` runs
-`headwater check`, which asks GitHub whether that branch ever held the
-commit that `devenv.lock` pins. It has no layer's tag and is in no gate
-until an outside account holds data
-(`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`):
-its line in main's `require` and `network = true`, both in
+`.config/headwater.toml` alone names where each pin of another repository of
+ours comes from: a branch for `boomdrive`, `plugin-openspec`, `weir` and
+`schemas`, a channel of Timber for `flume`, `headwater` and `sluice`. No
+build reads it. A new pin of such a repository gets its entry there in the
+same commit. `root:pins` runs `headwater check`, which asks GitHub whether
+the branch ever held the pinned commit, and the host's Timber whether the
+channel ever held the pinned version. A change of any lock or manifest that
+holds a pin runs it. It has no layer's tag and is in no gate until an outside
+account holds data
+(`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`)
+and each of those channels has held a version. Then main alone requires it,
+and never a bolt. Until then its line in main's `require` and `network = true`, both in
 `.config/sluice.toml`, are commented out, so the gate reaches `localhost`
 alone. sluice sets the network for the whole gate, so with both on again
 the gate of every branch reaches the network.

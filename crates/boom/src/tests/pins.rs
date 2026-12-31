@@ -1,7 +1,9 @@
-//! The pin of the published schemas: one commit, which every build reads,
-//! and one branch that its updates come from, which
-//! `.config/headwater.toml` alone names and no gate holds the pin to.
+//! The pins of our other repositories: the published schemas at one commit,
+//! which every build reads, and the branch or the channel that each pin comes
+//! from, which `.config/headwater.toml` alone names and no gate holds a pin
+//! to.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 /// The file `path` of this repository, as text.
@@ -71,19 +73,107 @@ fn the_pin_is_one_commit_and_no_branch() {
     }
 }
 
-/// `.config/headwater.toml` binds `boomdrivedev/schemas` in one entry, to
-/// one branch. Which one stands in that file alone, so no test names it.
+/// The start of the identity of each repository of ours.
+const OURS: &str = "pkg:github/boomdrivedev/";
+
+/// Each identity that an entry of `bound`, headwater's settings, names, one
+/// time for each naming, sorted. Each entry names a branch or a channel.
+fn named(bound: &toml::Value) -> Vec<String> {
+    let mut named = Vec::new();
+    for (kind, key) in [("git", "branch"), ("timber", "channel")] {
+        for entry in bound[kind].as_array().unwrap() {
+            assert!(
+                !entry[key].as_str().unwrap().is_empty(),
+                "an entry of {kind} names no {key}: {entry}"
+            );
+            for identity in entry["identities"].as_array().unwrap() {
+                named.push(identity.as_str().unwrap().to_owned());
+            }
+        }
+    }
+    named.sort();
+    named
+}
+
+/// The identity of each repository of ours that `devenv`, the text of
+/// `devenv.yaml`, or `cargo`, the text of `Cargo.lock`, pins.
+fn pinned(devenv: &str, cargo: &str) -> BTreeSet<String> {
+    let read = yaml_rust2::YamlLoader::load_from_str(devenv).unwrap();
+    let inputs = read[0]["inputs"].as_hash().unwrap();
+    let urls = inputs.values().filter_map(|input| input["url"].as_str());
+    let from_devenv = urls.filter_map(|url| url.strip_prefix("github:boomdrivedev/"));
+    let lock: toml::Value = toml::from_str(cargo).unwrap();
+    let packages = lock["package"].as_array().unwrap();
+    let sources = packages
+        .iter()
+        .filter_map(|package| package.get("source")?.as_str());
+    let from_cargo =
+        sources.filter_map(|source| source.strip_prefix("git+https://github.com/boomdrivedev/"));
+    from_devenv
+        .chain(from_cargo)
+        .map(|rest| {
+            let repository = rest.split(['/', '?', '#']).next().unwrap();
+            format!("{OURS}{}", repository.trim_end_matches(".git"))
+        })
+        .collect()
+}
+
+/// `.config/headwater.toml` names each repository of ours that boom pins one
+/// time, with its branch or its channel, and no other. Which one stands in
+/// that file alone, so no test names it
+/// (dependency-channels-are-named-in-headwater-and-checked-in-the-merge-gate).
 #[test]
-fn headwater_names_one_branch_for_updates() {
-    let bound: toml::Value = toml::from_str(&of_the_tree(".config/headwater.toml")).unwrap();
-    let [entry] = &bound["git"].as_array().unwrap()[..] else {
-        panic!("one entry binds a branch: {bound}");
-    };
-    assert_eq!(
-        entry["identities"],
-        toml::Value::Array(vec!["pkg:github/boomdrivedev/schemas".into()])
-    );
-    assert!(!entry["branch"].as_str().unwrap().is_empty());
+fn headwater_names_where_each_pin_comes_from() {
+    let bound = toml::from_str(&of_the_tree(".config/headwater.toml")).unwrap();
+    let pinned = pinned(&of_the_tree("devenv.yaml"), &of_the_tree("Cargo.lock"));
+    assert_eq!(named(&bound), Vec::from_iter(pinned));
+}
+
+/// A pin of an input at a tag, one at a commit and one of a crate are each
+/// read, and a pin of another owner's is none of ours.
+#[test]
+fn a_pin_of_ours_is_read_from_each_lock() {
+    let devenv = "inputs:
+  tagged: {url: 'github:boomdrivedev/tagged/v0.1.0'}
+  whole: {url: 'github:boomdrivedev/whole'}
+  other: {url: 'github:elsewhere/other/v1'}
+";
+    let cargo = r#"
+[[package]]
+name = "crate"
+source = "git+https://github.com/boomdrivedev/crates?rev=1#1"
+[[package]]
+name = "registry"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+[[package]]
+name = "local"
+"#;
+    let expected = ["crates", "tagged", "whole"].map(|name| format!("{OURS}{name}"));
+    assert_eq!(pinned(devenv, cargo), BTreeSet::from(expected));
+}
+
+/// `root:pins` has headwater's settings and each lock and manifest that
+/// headwater reads a pin from among its inputs, so a change of any runs it.
+#[test]
+fn a_change_of_any_pin_runs_the_check_of_the_pins() {
+    let read = yaml_rust2::YamlLoader::load_from_str(&of_the_tree("moon.yml")).unwrap();
+    let inputs = read[0]["tasks"]["pins"]["inputs"].as_vec().unwrap();
+    let inputs: Vec<&str> = inputs.iter().filter_map(|input| input.as_str()).collect();
+    for file in [
+        "/.config/headwater.toml",
+        "/devenv.yaml",
+        "/devenv.lock",
+        "/flake.nix",
+        "/flake.lock",
+        "/Cargo.toml",
+        "/crates/*/Cargo.toml",
+        "/Cargo.lock",
+        "/site/package.json",
+        "/site/bun.lock",
+        "/.github/workflows/*.yml",
+    ] {
+        assert!(inputs.contains(&file), "root:pins does not read {file}");
+    }
 }
 
 /// Neither main's gate nor a bolt's requires `root:pins`, by its name or by
