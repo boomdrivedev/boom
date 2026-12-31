@@ -727,6 +727,7 @@ fn an_act_writes_the_batches_that_it_closed() {
         "accepted",
         "ada",
         at,
+        null,
         null
     ]);
     assert_eq!(fold.rows("closed_batches"), std::slice::from_ref(&first));

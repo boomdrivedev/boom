@@ -522,12 +522,12 @@ fn each_refusal_of_boom_waits_input() {
         (
             "a target and --origin together",
             &["money-has-currency@000000000000", "--origin", ORIGIN],
-            "boom: refused: boom wait waits on a version or on --origin, not both\n",
+            "boom: refused: boom wait waits on a version, on --origin or on --correlation: one, and not two of them\n",
         ),
         (
             "neither",
             &[],
-            "boom: refused: boom wait names a version, <name>@<version>, or --origin <origin>\n",
+            "boom: refused: boom wait names a version, <name>@<version>, --origin <origin> or --correlation <id>\n",
         ),
     ];
     let before = place.log();

@@ -422,30 +422,28 @@ fn also_the_imports() {
         ],
     );
     let before = place.log().len();
-    let import = |form: &str, path: &str| {
-        place.json_under(
-            RUN,
-            &[
-                "import",
-                form,
-                path,
-                "--repository",
-                "shop",
-                "--provenance",
-                "run-1",
-            ],
-        )
+    let import = |form: &str, path: &str, extra: &[&str]| {
+        let mut args = vec!["import", form, path, "--repository", "shop"];
+        args.extend(["--provenance", "run-1"]);
+        args.extend(extra);
+        place.json_under(RUN, &args)
     };
-    import("adr", &records);
+    import("adr", &records, &[]);
     assert_eq!(place.log().len(), before + 2);
     let rules = place.folder(
         "rules",
         &[(
             "core.md",
-            "# shop rules\n\n## Money\n\n### Rule: money-has-currency\n\nEvery amount names its currency.\n",
+            "# shop rules\n\n## Rules\n\n- **[core.1]** Every amount names its currency.\n",
         )],
     );
-    import("rules", &format!("{rules}/core.md"));
+    // A rule of a page has no name of its own: its draft names it.
+    let drafts = json!({
+        "format": "boom-import-drafts/2",
+        "records": {"core.1": {"name": MONEY}},
+    });
+    let drafts = place.file("drafts.json", &drafts.to_string());
+    import("rules", &format!("{rules}/core.md"), &["--drafts", &drafts]);
     let proposed: Vec<Value> = place.log()[before..]
         .iter()
         .map(|logged| serde_json::from_str(logged["signed"].as_str().unwrap()).unwrap())
@@ -566,7 +564,7 @@ fn origin_of_a_file_and_of_a_commit_beside_the_id() {
     );
     let shown = place.show(&target);
     assert_eq!(shown["correlation"], RUN);
-    assert_eq!(shown["origin"][0]["name"], "mockup.svg", "{shown}");
+    assert_eq!(shown["origin"][0]["file"], "mockup.svg", "{shown}");
     assert_eq!(shown["origin"][1]["repository"], "shop", "{shown}");
 }
 
@@ -1280,6 +1278,8 @@ fn batch_of_a_narrative_alone_is_a_ruling() {
     assert_eq!(waiting(&place), [a_batch("ruling", &story, &[&story])]);
 }
 
+/// The two batches are as old as the version that they share, and stand in
+/// the order of their heads' names.
 #[test]
 fn batch_shares_a_version_with_another_narrative() {
     let place = Place::new();
@@ -1291,8 +1291,8 @@ fn batch_shares_a_version_with_another_narrative() {
     assert_eq!(
         waiting(&place),
         [
-            a_batch("elaboration", &money, &[&money, &cents]),
             a_batch("narrative", &story, &[&story, &money]),
+            a_batch("elaboration", &money, &[&money, &cents]),
         ]
     );
 }
