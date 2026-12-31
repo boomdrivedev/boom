@@ -31,10 +31,10 @@ const REFUSING: &str = "http://127.0.0.1:9";
 const SOON: Duration = Duration::from_secs(20);
 
 /// Starts `boom host` on a thread of the test, with its keys in memory.
-fn start(folder: &Path, accounts: Option<&Path>) -> Result<(), Failure> {
+fn start(folder: &Path, accounts: Option<&Path>) -> Result<host::Woken, Failure> {
     let (at, accounts) = (folder.to_path_buf(), accounts.map(cloud::accounts));
     std::thread::spawn(move || host::run_with_waits(&at, accounts, BRIEF));
-    host::answers(folder)
+    host::answers(folder).map(|()| host::Woken::Answers(None))
 }
 
 /// The accounts folder of `place`.

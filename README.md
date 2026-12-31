@@ -453,7 +453,13 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none, but where it waits for the Boom of a
+  events sync. The computer's service manager, launchd or systemd, starts
+  it for the command, so it goes on when the agent or the shell that ran
+  the command ends, and it holds nothing of theirs. Where the service
+  manager refuses, or the command may not open the socket of `boom host`,
+  as in a sandbox, boom starts none: it says why in one line and commits
+  with the store opened alone, and the next `boom host` sends the events.
+  A read starts none, but where it waits for the Boom of a
   drive that the computer joined. A command of a newer version than the
   `boom host` that answers it has it take over, one time, and goes on as
   where none answers once it has ended. An older command, and one of no
@@ -461,7 +467,11 @@ claims that hold.
   an ask to end from them, naming why. A write from a boom older than
   the newest version that has run as `boom host` starts none, says why
   on its standard error, and commits with the store opened alone; the
-  next `boom host` of that version or newer sends its events. For a drive of the cloud, `boom host`
+  next `boom host` of that version or newer sends its events. A computer's
+  service manager can keep `boom host` running, by `boom host --managed`,
+  as [Keep boom host running](https://boom.boomdrive.dev/guides/keep-boom-host-running/)
+  says: it takes the place of one that a command started, does not end
+  for being idle, and leads each store that syncs from its start. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
   for at most 15 seconds, and commits where it cannot send them. It
   sends the files of each event that waits to push, each minute until
@@ -470,7 +480,8 @@ claims that hold.
   bytes match its size and fingerprint. A fetch never holds a command,
   and after a fetch that leaves a file lacking, it fetches nothing for
   that drive for a minute. Where the cloud refuses its token, it sends
-  and fetches nothing for that drive for an hour. `boom host` ends once
+  and fetches nothing for that drive for an hour. A `boom host` that a
+  command started ends once
   no command has asked for ten minutes and no event waits to sync.
   `boom host` keeps the newest version that has run as it in
   `resident/newest` of the folder of boom's stores, raised at each start

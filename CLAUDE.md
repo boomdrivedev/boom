@@ -252,7 +252,23 @@ version where it is there, starts none, says why and exits 3
 (`an-older-client-never-ends-a-newer-resident`). A command of a newer
 version than the `boom host` that answers has it take over, and an older
 command, and one of no version, uses it as it is and never ends it;
-boom host refuses an ask to end from them, and a write from a boom older
+boom host refuses an ask to end from them. `boom host --managed`
+(`crates/boom/src/managed.rs`), which the computer's service manager starts
+and starts again, asks the `boom host` that a command started to end, waits for
+it, named by its process id after 30 seconds, and takes its place. It never
+ends for being idle, leads each store that syncs from its start, and exits 0
+only where a newer version has run, 75 after each run that ended. A command
+whose `boom host` ends goes on through the next one and writes no commit twice
+(`the-service-manager-starts-each-resident`). A command wakes boom host by
+weir-resident's wake alone (`host::wake`): the user's service manager starts
+it, it is given the variables that weir gives each resident and no other
+(`host::NEEDS`), and it goes on when what ran the command ends. Only one
+whose folder lies in the command's temporary folder, a test's, belongs to
+the run. Where the service manager refuses or fails, or the command may not
+open `host.sock`, as in a sandbox, boom starts none, says why in one line and
+commits with the store opened alone. boom host names itself in
+`resident/ending` before it takes no more asks, and a wake then waits for its
+end (`a-resident-that-the-service-manager-runs-belongs-to-the-host`). A write from a boom older
 than the newest starts no boom host, says why and commits with the store
 opened alone. A command that holds the store
 alone answers the reads of each other command of its version on

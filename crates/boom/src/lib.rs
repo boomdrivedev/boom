@@ -37,6 +37,7 @@ pub mod import;
 pub mod ledger;
 pub mod ledger_file;
 pub mod lineage;
+pub mod managed;
 pub mod mcp;
 pub mod outline;
 pub mod page;

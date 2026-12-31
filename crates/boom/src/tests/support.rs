@@ -2069,6 +2069,7 @@ pub fn run_of(folder: &Path, version: &str) -> weir_resident::run::Run {
             ..boom::host::Identity::own()
         },
         log: boom::host::Log::to(std::io::sink()),
+        managed: false,
     }
     .start(folder)
     .unwrap()

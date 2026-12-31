@@ -429,7 +429,14 @@ enum Command {
     /// of it, from the folder that --store names, and sync each store
     /// whose drive a host.toml names: boom's resident. It ends once no
     /// command has asked for ten minutes and no event waits to sync.
-    Host,
+    Host {
+        /// The computer's service manager started this boom host, and starts
+        /// it again each time it ends. It takes the place of one that a
+        /// command started, and does not end for being idle. It exits 75 to
+        /// be started again, and 0 where a newer boom host is to run.
+        #[arg(long)]
+        managed: bool,
+    },
     /// Serve the page of a narrative on 127.0.0.1, where a person reads it
     /// with the claims it includes and writes a note on a paragraph, and
     /// open it in the browser; with no name, the design book.
@@ -1296,7 +1303,7 @@ where
         }
         return mcp(cli.json, cli.store.as_deref(), &served);
     }
-    if let Command::Host = &cli.command {
+    if let Command::Host { managed } = &cli.command {
         if cli.json {
             return failed(
                 false,
@@ -1312,18 +1319,26 @@ where
             );
         }
         let served = store::resolve(cli.store.as_deref(), None, env).and_then(|location| {
-            crate::host::run(
-                &location.folder,
-                location
-                    .accounts
-                    .as_deref()
-                    .map(|accounts| crate::host::Accounts::at(accounts, &location.folder)),
-            )
+            let accounts = location
+                .accounts
+                .as_deref()
+                .map(|accounts| crate::host::Accounts::at(accounts, &location.folder));
+            if *managed {
+                return crate::managed::run(
+                    &location.folder,
+                    accounts,
+                    crate::host::Waits::default(),
+                    crate::managed::Wait::default(),
+                    &crate::host::Resident::own(),
+                )
+                .map(crate::managed::Ended::code);
+            }
+            crate::host::run(&location.folder, accounts).map(|()| 0)
         });
         return match served {
-            Ok(()) => Outcome {
+            Ok(code) => Outcome {
                 bytes: None,
-                code: 0,
+                code,
                 stdout: String::new(),
                 stderr: String::new(),
             },
@@ -2132,7 +2147,7 @@ fn execute(
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
         Command::Sign { .. } => unreachable!("boom sign answers before a command answers"),
         Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
-        Command::Host => unreachable!("boom host serves before a command answers"),
+        Command::Host { .. } => unreachable!("boom host serves before a command answers"),
         Command::Accept {
             targets,
             cause,
