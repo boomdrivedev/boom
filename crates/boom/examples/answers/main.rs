@@ -22,7 +22,8 @@ use boom::db::Sqlite;
 use boom::ledger::Logged;
 use boom::sign::{Key, Keys, Signer};
 use boom::Failure;
-use boom_judge::host;
+use boom_judge::host::{self, Refusal};
+use boom_judge::secret::{self, Found, Passes};
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -476,9 +477,58 @@ struct ModuleCall {
     /// Its arguments, a value that is no text as its JSON text.
     #[serde(default)]
     with: Vec<Value>,
+    /// Fields of its first argument, each in parts that are joined here, so
+    /// that no file of the tree holds a secret's form. Each is made up.
+    #[serde(default)]
+    joined: BTreeMap<String, Vec<String>>,
     /// The number of the event that is its argument: the tables then hold
     /// each event before it.
     event: Option<u64>,
+}
+
+/// The error that a function of the module throws.
+struct Thrown {
+    /// Its words.
+    words: String,
+    /// What its `secret` is, as JSON text, where it refuses a secret.
+    secret: Option<String>,
+    /// The words of the call that hold that secret, which no answer repeats.
+    held: Option<String>,
+}
+
+impl From<Failure> for Thrown {
+    fn from(failure: Failure) -> Thrown {
+        let (Failure::Refused(words) | Failure::NotRun(words)) = failure;
+        Thrown {
+            words,
+            secret: None,
+            held: None,
+        }
+    }
+}
+
+impl Thrown {
+    /// The refusal of `asked`, the text of an act or a note.
+    fn of(asked: &str, refusal: Refusal) -> Thrown {
+        let place = match &refusal {
+            Refusal::Secret { found, .. } => Some((host::secret_json(found), held(asked, found))),
+            Refusal::Failure(_) => None,
+        };
+        let (secret, held) = place.unzip();
+        Thrown {
+            secret,
+            held,
+            ..Failure::from(refusal).into()
+        }
+    }
+}
+
+/// The words of `asked` in which `found` says that a secret stands.
+fn held(asked: &str, found: &Found) -> String {
+    let asked: Value = serde_json::from_str(asked).expect("the call is JSON");
+    let field = asked.pointer(&found.field).and_then(Value::as_str);
+    let letters: Vec<u16> = field.expect("the field's text").encode_utf16().collect();
+    String::from_utf16(&letters[found.letters.clone()]).expect("whole letters")
 }
 
 /// No answer here is signed.
@@ -620,14 +670,17 @@ fn tables_of(events: &[Logged]) -> Sqlite {
     tables
 }
 
-/// What the module's function of `call` gives, or the words that it throws.
-fn called(call: &ModuleCall) -> Result<String, String> {
+/// What the module's function of `call` gives, or the error that it throws.
+fn called(call: &ModuleCall) -> Result<String, Thrown> {
     let events = events_of(&call.example);
     let before = |event: &&Logged| call.event.is_none_or(|number| event.number < number);
     let held: Vec<Logged> = events.iter().take_while(before).cloned().collect();
     let tables = tables_of(&held);
-    let mut with: Vec<String> = call
-        .with
+    let mut with = call.with.clone();
+    for (field, parts) in &call.joined {
+        with[0][field] = Value::String(parts.concat());
+    }
+    let mut with: Vec<String> = with
         .iter()
         .map(|value| match value {
             Value::String(text) => text.clone(),
@@ -639,7 +692,9 @@ fn called(call: &ModuleCall) -> Result<String, String> {
     }
     let with: Vec<&str> = with.iter().map(String::as_str).collect();
     let given = match (call.call.as_str(), &with[..]) {
-        ("act", [asked]) => host::act(asked, &tables).map_err(Failure::from),
+        ("act", [asked]) => {
+            return host::act(asked, &tables).map_err(|refusal| Thrown::of(asked, refusal))
+        }
         ("book", [outline]) => host::book(outline, &tables),
         ("closed", []) => host::closed(&tables),
         ("levels", []) => host::levels(&tables),
@@ -647,44 +702,89 @@ fn called(call: &ModuleCall) -> Result<String, String> {
         ("narrative", [claim, version, address]) => {
             host::narrative(claim, version, address, &tables)
         }
-        ("note", [asked]) => host::note(asked, &tables).map_err(Failure::from),
+        ("note", [asked]) => {
+            return host::note(asked, &tables).map_err(|refusal| Thrown::of(asked, refusal))
+        }
         ("rows", [table]) => host::rows(table, &tables),
         ("stopped", [event]) => {
             host::stopped(event).map(|stopped| stopped.expect("the event stops the tables"))
         }
         ("tables", []) => Ok(host::tables()),
         ("waiting", [accepter]) => host::waiting(accepter, &tables),
-        (name, with) => panic!("{}: no call {name} of {with:?}", call.file),
+        (name, with) => panic!("{}: no call {name} of {} texts", call.file, with.len()),
     };
-    given.map_err(|failure| match failure {
-        Failure::Refused(why) | Failure::NotRun(why) => why,
-    })
+    given.map_err(Thrown::from)
 }
 
-/// The answers of the module.
-fn of_the_module(answers: &mut Answers) {
+/// The answers of the module, and the words of its calls that a refusal
+/// found to be a secret.
+fn of_the_module(answers: &mut Answers) -> Vec<String> {
     let text = std::fs::read_to_string(root().join("crates/judge/answers.json"))
         .expect("crates/judge/answers.json");
     let calls: Vec<ModuleCall> = serde_json::from_str(&text).expect("the module's calls");
+    let mut secrets = Vec::new();
+    let mut keep = |file: &str, text: String| {
+        let twice = answers.insert(format!("module/{file}"), text.into_bytes());
+        assert!(twice.is_none(), "two calls make module/{file}");
+    };
     for call in &calls {
         let file = &call.file;
-        let given = called(call);
-        assert_eq!(
-            given.is_err(),
-            file.ends_with(".thrown.txt"),
-            "the ending of {file} says whether its call throws: {given:?}"
-        );
-        let given = given.unwrap_or_else(|why| why);
-        let twice = answers.insert(format!("module/{file}"), given.into_bytes());
-        assert!(twice.is_none(), "two calls make module/{file}");
+        match (called(call), file.strip_suffix(".thrown.txt")) {
+            (Ok(given), None) => keep(file, given),
+            (Err(thrown), Some(state)) => {
+                keep(file, thrown.words);
+                if let Some(secret) = thrown.secret {
+                    keep(&format!("{state}.thrown.json"), secret);
+                }
+                secrets.extend(thrown.held);
+            }
+            // What it gives can hold the words that no refusal found.
+            (Ok(_), Some(_)) => panic!("the ending of {file} says that its call throws: it gives"),
+            (Err(thrown), None) => panic!("the call of {file} throws: {}", thrown.words),
+        }
     }
+    secrets
 }
 
-/// Each answer as Boom gives it now.
+/// Each file of `answers` that repeats a part of one of `secrets`, or that
+/// holds a private key's or a token's form, by its name alone
+/// (no-tool-repeats-a-secret-or-a-private-name). A long run of mixed
+/// characters alone is no fault: a signature is one.
+fn repeating(answers: &Answers, secrets: &[String]) -> Vec<String> {
+    let runs = Passes {
+        runs: true,
+        ..Passes::default()
+    };
+    let repeats = |text: &str| {
+        secrets.iter().any(|secret| {
+            let letters: Vec<char> = secret.chars().collect();
+            letters
+                .windows(8.min(letters.len()).max(1))
+                .any(|part| text.contains(&part.iter().collect::<String>()))
+        })
+    };
+    answers
+        .iter()
+        .filter(|(_, bytes)| {
+            let text = String::from_utf8_lossy(bytes).into_owned();
+            repeats(&text) || secret::first_in(&Value::String(text), runs).is_some()
+        })
+        .map(|(file, _)| format!("answers/{file}"))
+        .collect()
+}
+
+/// Each answer as Boom gives it now. It stops before a file is written where
+/// one of them repeats a secret.
 fn answers() -> Answers {
     let mut answers = Answers::new();
     of_the_commands(&mut answers);
-    of_the_module(&mut answers);
+    let secrets = of_the_module(&mut answers);
+    let repeating = repeating(&answers, &secrets);
+    assert!(
+        repeating.is_empty(),
+        "an answer repeats a secret: {}",
+        repeating.join(", ")
+    );
     answers
 }
 
@@ -789,6 +889,37 @@ mod tests {
         assert!(said[0].starts_with("answers/b.json is not what Boom gives"));
         assert!(said[1].starts_with("answers/c.json is missing"));
         assert!(said[2].starts_with("answers/d.json is no answer"));
+    }
+
+    /// No kept answer holds a part of the words that a refusal found to be a
+    /// secret, and one that did would be named by its file alone, before any
+    /// file is written.
+    #[test]
+    fn no_answer_repeats_a_secret() {
+        let secrets = of_the_module(&mut Answers::new());
+        assert_eq!(secrets.len(), 2, "one act and one note hold a secret");
+        let kept = kept(&root().join("answers"));
+        assert_eq!(repeating(&kept, &secrets), Vec::<String>::new());
+        for secret in &secrets {
+            let part = &secret[secret.len() / 2..][..8];
+            for told in [secret.as_str(), part] {
+                let given = Answers::from([
+                    (
+                        "act/a.thrown.txt".to_owned(),
+                        b"the act is refused".to_vec(),
+                    ),
+                    (
+                        "act/b.thrown.txt".to_owned(),
+                        format!("not {told}").into_bytes(),
+                    ),
+                ]);
+                assert_eq!(repeating(&given, &secrets), ["answers/act/b.thrown.txt"]);
+            }
+        }
+        // A token that no call was refused for is found by its form.
+        let token = secrets.iter().find(|held| held.starts_with("ghp_"));
+        let given = Answers::from([("a.json".to_owned(), token.unwrap().clone().into_bytes())]);
+        assert_eq!(repeating(&given, &[]), ["answers/a.json"]);
     }
 
     /// Each answer to `--json` of a command names its form and its version,

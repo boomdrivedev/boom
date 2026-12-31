@@ -35,7 +35,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const folder = process.env.BOOM_JUDGE_WASM;
@@ -1570,25 +1570,33 @@ describe("the WebAssembly judge", () => {
  * The calls of the module whose answers answers/module/ holds, each its
  * file, the example whose events the tables hold, the function and its
  * arguments, `with`, or the number of the event that is its argument, which
- * the tables then hold each event before. boom's program that makes the files
- * reads the same list (crates/boom/examples/answers/main.rs).
+ * the tables then hold each event before. `joined` gives fields of its first
+ * argument in parts, joined here so that no file of the tree holds a secret's
+ * form. boom's program that makes the files reads the same list (crates/boom/examples/answers/main.rs).
  */
 const calls = JSON.parse(readFileSync(join(import.meta.dir, "../../answers.json"), "utf8"));
 const answersFolder = join(import.meta.dir, "../../../../answers/module");
 
-/** What the module gives for a call of `calls`, or the words of the error that it throws. */
-function answered({ example: name, call, with: given = [], event }) {
+/**
+ * What the module gives for a call of `calls`, or the words of the error that
+ * it throws, as `text`, and the error's `secret`, where it has one, as JSON
+ * text.
+ */
+function answered({ example: name, call, with: given = [], joined = {}, event }) {
   const { events } = examples.find((example) => example.name === name);
   const held = event === undefined ? events : events.filter(({ number }) => number < event);
-  const values = event === undefined ? given : [events[held.length]];
+  const values = event === undefined ? structuredClone(given) : [events[held.length]];
+  for (const [field, parts] of Object.entries(joined)) {
+    values[0][field] = parts.join("");
+  }
   const args = values.map((value) => (typeof value === "string" ? value : JSON.stringify(value)));
   const db = loaded(held);
   try {
     // Of the functions listed, these two read no table.
     const reads = call === "tables" || call === "stopped" ? [] : [reader(db)];
-    return judge[call](...args, ...reads);
+    return { text: judge[call](...args, ...reads) };
   } catch (error) {
-    return error.message;
+    return { text: error.message, secret: error.secret && JSON.stringify(error.secret) };
   } finally {
     db.close();
   }
@@ -1597,7 +1605,11 @@ function answered({ example: name, call, with: given = [], event }) {
 describe("the module's answers that Boom keeps", () => {
   for (const call of calls) {
     test(`gives answers/module/${call.file}`, () => {
-      expect(answered(call)).toBe(readFileSync(join(answersFolder, call.file), "utf8"));
+      const { text, secret } = answered(call);
+      expect(text).toBe(readFileSync(join(answersFolder, call.file), "utf8"));
+      const place = join(answersFolder, call.file.replace(/\.thrown\.txt$/, ".thrown.json"));
+      const kept = call.file.endsWith(".thrown.txt") && existsSync(place);
+      expect(secret).toBe(kept ? readFileSync(place, "utf8") : undefined);
     });
   }
 });

@@ -106,6 +106,35 @@
     ]
   },
   {
+    "file": "act/a-new-intent.json",
+    "example": "intents",
+    "call": "act",
+    "with": [
+      {
+        "act": "propose",
+        "subject": "Each refund reaches its buyer within a day.",
+        "body": "A buyer waits a day.\n",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ]
+  },
+  {
+    "file": "act/a-new-intent-that-stands.json",
+    "example": "intents",
+    "call": "act",
+    "with": [
+      {
+        "act": "propose",
+        "subject": "a buyer returns  an order within a month.",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ]
+  },
+  {
     "file": "act/refused.thrown.txt",
     "example": "narratives",
     "call": "act",
@@ -119,6 +148,29 @@
         "fixed": 15
       }
     ]
+  },
+  {
+    "file": "act/a-secret.thrown.txt",
+    "example": "intents",
+    "call": "act",
+    "with": [
+      {
+        "act": "propose",
+        "subject": "The till reads its token at each start.",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ],
+    "joined": {
+      "body": [
+        "Today it is typed in:\n",
+        "ghp_",
+        "0a1B2c3D4e5F6g7H8i9J",
+        "0k1L2m3N4o5P6q7R",
+        " for each till."
+      ]
+    }
   },
   {
     "file": "act/stopped.thrown.txt",
@@ -212,6 +264,23 @@
         "at": 1763424600
       }
     ]
+  },
+  {
+    "file": "note/a-secret.thrown.txt",
+    "example": "several-batches",
+    "call": "note",
+    "with": [
+      {
+        "claim": "change-records",
+        "version": "e5b911368498",
+        "paragraph": 1,
+        "person": "ada",
+        "at": 1763424600
+      }
+    ],
+    "joined": {
+      "words": ["Name the key ", "aB3dE5fG7hJ9kL2mN4pQ", "6rS8tU1vW3xY5zA7bC9d", " here."]
+    }
   },
   {
     "file": "note/refused.thrown.txt",

@@ -17,6 +17,7 @@ answers/
   rules/a-repository.txt              a command run with no --json
   module/waiting/none.json            the module's function `waiting`
   module/act/refused.thrown.txt       the words of the error that it threw
+  module/act/a-secret.thrown.json     the `secret` of that error, where it has one
 ```
 
 The folder is the command, its words joined with a hyphen: `intent-show` is
@@ -37,6 +38,10 @@ itself to `module/`.
 - A new answer of a command is a line of `COMMANDS` in
   `crates/boom/examples/answers/main.rs`.
 - A new answer of the module is an entry of `crates/judge/answers.json`.
+- A call that holds a made-up secret gives its field there in parts, as
+  `joined`, so no file of the tree holds a secret's form. No answer repeats a
+  part of the secret: Boom stops before it writes a file, and names the file
+  that would.
 
 **A commit that changes a file here says who reads it**, from the tables
 below. Where a reader stops reading, change that reader too.
@@ -90,8 +95,8 @@ The cloud's page reads `module/` and no command's answer:
 | `module/waiting/`, `module/closed/` | lists the batches that wait and those that an act closed |
 | `module/narrative/` | draws the page of a claim's version |
 | `module/book/`, `module/levels/` | draws the design book and the claims of each level |
-| `module/act/` | has a person sign an accept, a send back or a drop |
-| `module/note/` | writes a person's note |
+| `module/act/` | has a person sign an accept, a send back, a drop or a new intent of their own, opens the intent that stands with the same words, and marks the letters of a secret |
+| `module/note/` | writes a person's note, and marks the letters of a secret |
 
 Flume also reads the one line of `boom --version`. It names the files and
 the build that the program was made from, so it changes at each build, and

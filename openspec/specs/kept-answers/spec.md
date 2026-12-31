@@ -30,12 +30,31 @@ Each kept answer to `--json` of a command SHALL hold the `format` that the comma
 
 ### Requirement: Boom keeps the answers of the judge's module
 
-Boom SHALL keep in `answers/module/<function>/` the text that each function of the judge's WebAssembly module that the cloud's page calls gives, `<state>.json`, and the words of an error that it throws, `<state>.thrown.txt`. `crates/judge/answers.json` SHALL list the call of each: its file, its example, its function and its arguments.
+Boom SHALL keep in `answers/module/<function>/` the text that each function of the judge's WebAssembly module that the cloud's page calls gives, `<state>.json`, and the words of an error that it throws, `<state>.thrown.txt`. Where the error has a `secret`, its JSON text SHALL stand beside the words in `<state>.thrown.json`. `crates/judge/answers.json` SHALL list each call: its file, its example, its function and its arguments.
 
 #### Scenario: The module gives the kept answers
 
 - **WHEN** the judge's test calls the module in bun with each call that `crates/judge/answers.json` lists, its tables made from the example's events
 - **THEN** the module gives, or throws, the bytes of the call's file
+
+#### Scenario: A new intent that holds a secret
+
+- **WHEN** a page's test reads `answers/module/act/a-secret.thrown.txt` and `answers/module/act/a-secret.thrown.json`
+- **THEN** the first holds the words of the refusal, and the second the field, the line, the letters and the form of the secret
+
+### Requirement: No kept answer repeats a secret
+
+No file of `answers/` SHALL hold a part of the words that a refusal found to be a secret, or the form of a private key or a token. The command that makes the files SHALL stop before it writes any where an answer would, and name the file and no part of the words. `crates/judge/answers.json` SHALL give the made-up secret of a call in parts, so that it holds no secret's form.
+
+#### Scenario: The answers of refusals for a secret
+
+- **WHEN** boom's test reads the kept answers, and the module's act and note are refused for a secret in two of their calls
+- **THEN** no eight letters of either secret stand in any file
+
+#### Scenario: An answer that would repeat one
+
+- **WHEN** an answer holds the words that a refusal found to be a secret, or eight letters of them
+- **THEN** the check names that answer's file alone
 
 ### Requirement: The answers come from the published examples
 
