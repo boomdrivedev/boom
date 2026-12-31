@@ -5405,7 +5405,11 @@ fn accept(
         ));
     };
     let mut store = Store::open_to_write(path)?;
-    let taken = store.read(|conn| accept_takes(conn, &versions, &causes, &ids))?;
+    let taken = store.read(|conn| {
+        let taken = accept_takes(conn, &versions, &causes, &ids)?;
+        with_what_it_rests_on(conn, &taken)?;
+        Ok(taken)
+    })?;
     let (accepted, words) = accept_versions(&mut store, &taken, key, keys, env)?;
     Ok(accepted_answer(accepted, words, serde_json::Map::new()))
 }
@@ -5547,6 +5551,26 @@ pub(crate) fn accept_takes(
         )));
     }
     Ok(entry)
+}
+
+/// Refuses the accept of `taken` where it takes only a part of an
+/// elaboration's batch and one version of that part rests, by a source or a
+/// cause, on a version that waits and that it lacks: the refusal names each
+/// to take with it, before any key signs
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+fn with_what_it_rests_on(conn: &dyn Db, taken: &[(String, String)]) -> Result<(), Failure> {
+    let waiting = batch::waiting(conn, None)?;
+    let taken: Vec<Named> = taken
+        .iter()
+        .map(|(name, version)| Named {
+            name: name.clone(),
+            version: version.clone(),
+        })
+        .collect();
+    match waiting.rests_on(&waiting.in_part(&taken), &taken) {
+        Some(why) => Err(Failure::refused(format!("boom refuses the accept: {why}"))),
+        None => Ok(()),
+    }
 }
 
 /// Accepts `versions` as the person whose key is `key`: each version
@@ -5714,13 +5738,21 @@ fn accept_told(state: &State, versions: &[Named]) -> String {
 }
 
 /// What a send back of `versions` versions takes, which the person reads
-/// before the key signs: each note that it names.
-fn send_back_told(versions: usize, notes: &[judge::Note]) -> String {
+/// before the key signs: each narrative of `also`, which the person did not
+/// name and which goes back with a version that it includes, and each note
+/// that it names.
+fn send_back_told(versions: usize, also: &[Named], notes: &[judge::Note]) -> String {
     let mut told = format!(
         "The send back takes {} and {}:\n",
         plural(versions, "version", "versions"),
         plural(notes.len(), "note", "notes")
     );
+    for narrative in also {
+        told.push_str(&format!(
+            "  narrative {}@{}, which includes a version sent back\n",
+            narrative.name, narrative.version
+        ));
+    }
     for note in notes {
         told.push_str(&format!("  {}\n", note_words(note)));
     }
@@ -5922,6 +5954,9 @@ pub struct Rejected {
     pub written: Written,
     /// The state after it, which holds each version it rejects.
     pub state: State,
+    /// Each version it rejects, those named and then each narrative that a
+    /// send back takes with them.
+    pub versions: Vec<Named>,
     /// The notes it names, in the order written.
     pub notes: Vec<judge::Note>,
 }
@@ -5959,14 +5994,17 @@ fn reject(
         reason.unwrap_or_default(),
         env.clock.now(),
     )?;
-    Ok(rejected_answer(&versions, ending, &rejected))
+    Ok(rejected_answer(ending, &rejected))
 }
 
 /// Rejects `versions` as the person whose key `signer` holds, at `now`,
 /// in one entry that the key signs one time: with `Ending::SendBack`,
 /// naming each note that the reject leaves open, which the person is
 /// told of before the key signs
-/// (a-send-back-names-each-note-that-its-reject-leaves-open). `boom
+/// (a-send-back-names-each-note-that-its-reject-leaves-open). A send back
+/// of a part of an elaboration's batch takes too each waiting narrative
+/// that includes a version of that part
+/// (the-book-and-the-drawer-take-notes-and-send-them). `boom
 /// reject` writes through it.
 pub fn reject_versions(
     store: &mut Store,
@@ -5977,6 +6015,15 @@ pub fn reject_versions(
     reason: String,
     now: u64,
 ) -> Result<Rejected, Failure> {
+    let also = if ending == Ending::SendBack {
+        store.read(|conn| {
+            let waiting = batch::waiting(conn, None)?;
+            Ok(waiting.narratives_of(&waiting.in_part(versions), versions))
+        })?
+    } else {
+        Vec::new()
+    };
+    let versions = &[versions, &also].concat();
     let mut notes: Vec<judge::Note> = Vec::new();
     let (written, state) = write_told(
         store,
@@ -5995,7 +6042,7 @@ pub fn reject_versions(
                 }
             };
             let told = if ending == Ending::SendBack {
-                send_back_told(versions.len(), &notes)
+                send_back_told(versions.len(), &also, &notes)
             } else {
                 String::new()
             };
@@ -6016,6 +6063,7 @@ pub fn reject_versions(
     Ok(Rejected {
         written,
         state,
+        versions: versions.clone(),
         notes,
     })
 }
@@ -6078,7 +6126,7 @@ pub fn write_act_seen(
             ))?;
             accept_told(&state, versions)
         }
-        (act::Ending::SendBack, _) => send_back_told(written.takes.len(), &written.notes),
+        (act::Ending::SendBack, _) => send_back_told(written.takes.len(), &[], &written.notes),
         _ => String::new(),
     };
     let signature = store.sign(signer, &told, &written.signed, &[])?;
@@ -6130,8 +6178,13 @@ pub fn note_json(note: &crate::sends::SentNote) -> Value {
 
 /// The answer of a reject, `boom-reject/4`: the answer of a reject
 /// before, its reason null where it gives none, with `round` and `notes`.
-fn rejected_answer(versions: &[Named], ending: Ending, rejected: &Rejected) -> Answer {
-    let mut answer = closed_answer("reject", versions, &rejected.state, rejected.written.seq());
+fn rejected_answer(ending: Ending, rejected: &Rejected) -> Answer {
+    let mut answer = closed_answer(
+        "reject",
+        &rejected.versions,
+        &rejected.state,
+        rejected.written.seq(),
+    );
     let round = match ending {
         Ending::Neither => None,
         Ending::SendBack => Some("send_back"),

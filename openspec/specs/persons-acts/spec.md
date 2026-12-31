@@ -348,6 +348,20 @@ For each target of `boom accept` that is a version of a narrative, Boom SHALL pu
 - **WHEN** `money-has-currency@<v1>` names `names-no-plan@<v>` as its cause and is accepted, `money-has-currency@<v2>` amends it with the same cause, and ada runs `boom accept --cause names-no-plan@<v> --key <ada's key> --json`
 - **THEN** it exits 0, `boom accept --waiting` gave the cause's batch as `money-has-currency@<v2>` alone, the one `accepted` entry names `money-has-currency@<v2>` alone, and the answer lists `money-has-currency@<v2>` and `names-no-plan@<v>`
 
+### Requirement: An accept of a part of an elaboration names what it rests on
+
+`boom accept` SHALL take any of the versions that wait in an elaboration's batch, and the others SHALL go on waiting. Where the entry takes only a part of that batch, and a version of that part has a source or a cause that still waits and that the entry lacks, Boom SHALL exit 2, SHALL name each version to accept with it, and SHALL ask no key. An accept of a whole batch SHALL be judged as before.
+
+#### Scenario: Four of five accepted
+
+- **WHEN** five versions of one id wait, a narrative that includes two of them among them, and ada accepts one rule and then the narrative
+- **THEN** the four versions are `accepted`, and the fifth waits
+
+#### Scenario: A rule that rests on one that waits
+
+- **WHEN** ada accepts `prices-in-cents@<p>` alone, whose source `money-has-currency@<m>` waits in the same batch
+- **THEN** boom exits 2 and says to accept `money-has-currency@<m>` with it, no key signs, and `boom accept` of the two exits 0
+
 ### Requirement: An accept lists what it takes
 
 Before the key signs, `boom accept` SHALL write on standard error each version that its entry takes, one on each line, with its kind, after a line that gives their number. Its answer SHALL list under `accepted` each version that the accept takes, with its status.
@@ -575,6 +589,20 @@ Under rule set 2, each signed entry's signed part SHALL name `signers_last_act`:
 
 - **WHEN** ada wrote a note on `boom-end-to-end@<v1>` that no version answers, and a note on `<v2>`, which waits, neither with a signature, and runs `boom reject boom-end-to-end@<v2> --send-back`
 - **THEN** it exits 0, ada's key signs one time, over a signed part that names both notes, and the entry counts
+
+### Requirement: A send back of a rule takes its waiting narrative
+
+Where `boom reject --send-back` takes only a part of an elaboration's batch, its one entry SHALL also name each waiting narrative that includes a version of that part. Before the key signs, Boom SHALL write each such narrative on standard error, and its answer SHALL list it under `rejected`. A drop SHALL take the versions named and no other.
+
+#### Scenario: A rule of a waiting narrative
+
+- **WHEN** a narrative and a rule that it includes wait in one elaboration's batch, and ada sends the rule back
+- **THEN** ada's key signs one time, standard error names the narrative, and the one `rejected` entry names the rule and then the narrative
+
+#### Scenario: A rule dropped
+
+- **WHEN** ada drops that rule
+- **THEN** the entry names the rule alone, and the narrative waits
 
 ### Requirement: A person drops versions
 

@@ -21,6 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::act::Ending;
 use crate::claim::Kind;
 use crate::db::Db;
 use crate::entry::{self, Act, Actor, Entry};
@@ -629,6 +630,182 @@ impl Waiting {
     }
 }
 
+/// What an act answers of the versions that wait together, where it names
+/// them one at a time
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+impl Waiting {
+    /// The proposed version `name@version` answered alone, whatever batch it
+    /// waits in, with what goes with it: an accept of a narrative takes each
+    /// proposed version that it includes, and a send back takes each waiting
+    /// narrative that includes the version. None where it does not wait.
+    pub fn alone(&self, name: &str, version: &str, ending: Ending) -> Option<Batch> {
+        let state = &self.state;
+        let head = self.proposed(name, version)?;
+        let mut takes = Takes::default();
+        match ending {
+            Ending::Accept => takes = of_version(state, name, head),
+            Ending::SendBack | Ending::Drop => takes.add(Named::of(name, head)),
+        }
+        if ending == Ending::SendBack {
+            for (name, narrative) in self.telling(&[named(name, head)]) {
+                takes.add(Named::of(name, narrative));
+            }
+        }
+        let shape = if head.proposal.kind == Kind::Narrative && takes.versions.len() > 1 {
+            Shape::Narrative
+        } else {
+            Shape::Ruling
+        };
+        let group = Group {
+            shape,
+            name,
+            head,
+            since: head.proposed_in,
+        };
+        Some(headed(state, &self.accepter, &group, takes))
+    }
+
+    /// Of `versions`, those of an act, each one that waits in an
+    /// elaboration's batch of which the act takes only a part. A version
+    /// that another batch holds, which the act takes whole, is none of them.
+    pub fn in_part(&self, versions: &[entry::Named]) -> Vec<entry::Named> {
+        versions
+            .iter()
+            .filter(|named| {
+                let mut holding = self
+                    .batches
+                    .iter()
+                    .map(|batch| (batch.shape, batch.proposed()))
+                    .filter(|(_, proposed)| proposed.contains(named))
+                    .peekable();
+                let mut elaborated = false;
+                holding.peek().is_some()
+                    && holding.all(|(shape, proposed)| {
+                        elaborated |= shape == Shape::Elaboration;
+                        !proposed.iter().all(|held| versions.contains(held))
+                    })
+                    && elaborated
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// Each waiting narrative that includes one of `sent_back` and that is
+    /// not one of `versions`, in the order proposed: a send back of the
+    /// first takes them too.
+    pub fn narratives_of(
+        &self,
+        sent_back: &[entry::Named],
+        versions: &[entry::Named],
+    ) -> Vec<entry::Named> {
+        self.telling(sent_back)
+            .into_iter()
+            .map(|(name, version)| named(name, version))
+            .filter(|narrative| !versions.contains(narrative))
+            .collect()
+    }
+
+    /// The waiting narratives that include one of `versions`, in the order
+    /// proposed.
+    fn telling(&self, versions: &[entry::Named]) -> Vec<(&str, &Version)> {
+        let mut telling: Vec<(&str, &Version)> = self
+            .state
+            .claims
+            .values()
+            .flat_map(|claim| {
+                claim
+                    .versions
+                    .iter()
+                    .map(move |version| (claim.name.as_str(), version))
+            })
+            .filter(|(_, version)| {
+                version.status == Status::Proposed && version.proposal.kind == Kind::Narrative
+            })
+            .filter(|(_, version)| {
+                versions
+                    .iter()
+                    .any(|named| version.proposal.includes.contains(&target_of(named)))
+            })
+            .collect();
+        telling.sort_by_key(|(_, version)| version.proposed_in);
+        telling
+    }
+
+    /// Why an accept that takes `taken` leaves out what one of `resting`,
+    /// versions of it, rests on: each version, a source or a cause, that
+    /// still waits and that `taken` lacks, with those that it rests on in
+    /// turn, so that the accept with all of them passes this check. None
+    /// where it lacks none.
+    pub fn rests_on(&self, resting: &[entry::Named], taken: &[entry::Named]) -> Option<String> {
+        let mut together = taken.to_vec();
+        let mut resting = resting.to_vec();
+        let (mut rests, mut lacking) = (Vec::new(), Vec::new());
+        let mut at = 0;
+        while let Some(rester) = resting.get(at).cloned() {
+            at += 1;
+            let Some(version) = self.proposed(&rester.name, &rester.version) else {
+                continue;
+            };
+            let edges = version
+                .proposal
+                .source
+                .iter()
+                .chain(&version.proposal.cause);
+            for (name, meant) in edges.filter_map(|edge| edge.split_once('@')) {
+                let Some(other) = self.proposed(name, meant) else {
+                    continue;
+                };
+                let needed = named(name, other);
+                if together.contains(&needed) {
+                    continue;
+                }
+                rests.push(format!(
+                    "{} rests on {}",
+                    target_of(&rester),
+                    target_of(&needed)
+                ));
+                lacking.push(target_of(&needed));
+                for with in of_version(&self.state, name, other).versions {
+                    let with = entry::Named {
+                        name: with.name,
+                        version: with.version,
+                    };
+                    if !together.contains(&with) {
+                        together.push(with.clone());
+                        resting.push(with);
+                    }
+                }
+            }
+        }
+        (!lacking.is_empty()).then(|| {
+            format!(
+                "{}, which still {}: accept {} with it",
+                rests.join(", "),
+                if lacking.len() == 1 { "waits" } else { "wait" },
+                lacking.join(" and ")
+            )
+        })
+    }
+
+    /// The version `name@version`, where it waits.
+    fn proposed(&self, name: &str, version: &str) -> Option<&Version> {
+        found(&self.state, name, version).filter(|found| found.status == Status::Proposed)
+    }
+}
+
+/// `version` of the claim `name`, as an act names it.
+fn named(name: &str, version: &Version) -> entry::Named {
+    entry::Named {
+        name: name.to_owned(),
+        version: version.proposal.version.clone(),
+    }
+}
+
+/// `<name>@<version>`.
+fn target_of(named: &entry::Named) -> String {
+    format!("{}@{}", named.name, named.version)
+}
+
 /// Each batch that waits on a person, computed from the views on `conn`,
 /// the oldest first, each judged as the accept of `accepter` would be,
 /// where boom knows the person. Only the proposed versions, and the
@@ -707,26 +884,33 @@ pub fn batches(state: &State, accepter: &str) -> Vec<Batch> {
                 // its accept is a narrative's.
                 _ => of_version(state, name, version),
             };
-            let mut batch = Batch {
-                shape: group.shape,
-                head: Named::of(name, version),
-                correlation: version.correlation.clone(),
-                title: version.proposal.statement.clone(),
-                proposer: version.proposer.clone(),
-                repositories: version.repositories.clone(),
-                refusal: refusal(state, accepter, &takes),
-                takes,
-                since: group.since,
-                notes: Vec::new(),
-            };
-            batch.notes = state
-                .left_open(&batch.proposed())
-                .into_iter()
-                .map(|note| Shown::of(state, note))
-                .collect();
-            batch
+            headed(state, accepter, &group, takes)
         })
         .collect()
+}
+
+/// The batch of `group`, whose accept takes `takes`, judged as the accept
+/// of the person `accepter` would be.
+fn headed(state: &State, accepter: &str, group: &Group<'_>, takes: Takes) -> Batch {
+    let version = group.head;
+    let mut batch = Batch {
+        shape: group.shape,
+        head: Named::of(group.name, version),
+        correlation: version.correlation.clone(),
+        title: version.proposal.statement.clone(),
+        proposer: version.proposer.clone(),
+        repositories: version.repositories.clone(),
+        refusal: refusal(state, accepter, &takes),
+        takes,
+        since: group.since,
+        notes: Vec::new(),
+    };
+    batch.notes = state
+        .left_open(&batch.proposed())
+        .into_iter()
+        .map(|note| Shown::of(state, note))
+        .collect();
+    batch
 }
 
 /// A batch that a person's counted accept or reject closed: the shape in

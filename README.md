@@ -751,6 +751,11 @@ claims that hold.
   withdrawn or superseded version. `boom propose --cause <claim>` names the claim
   whose change forced a new version, and `boom accept --cause
   <claim>@<version>` accepts the cause with each version that names it.
+  The person answers the versions of an elaboration together or one at a
+  time, and the others go on waiting. Where an accept takes only some of
+  them and one rests, by its source or its cause, on a version that still
+  waits, boom refuses it and names the version to accept with it. A send
+  back of some of them takes each waiting narrative that includes one.
   Before the key signs, boom lists each version that the entry takes.
   `boom accept --waiting` lists each batch with its one command, and
   with the key accepts them all. `boom page` gives them first, under

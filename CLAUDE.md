@@ -151,7 +151,11 @@ of a person's accept, send back or drop of a batch that waits, from the
 tables alone, and the bytes that a signature signs over it, which a
 passkey signs as its challenge, and `boom page` writes its acts through
 it. One act answers one batch or several, all of them in one signed part,
-or none, with a refusal that names the batch. It writes the signed part of a person's accept, reject, split, mark
+or none, with a refusal that names the batch. An act may name a version of a
+batch alone, `Head::Alone`, `alone` in the module's JSON, and the others go on
+waiting: an accept of a narrative takes its rules that wait, a send back of a
+rule takes its waiting narrative, and an accept that lacks a waiting source or
+cause of the version is refused, naming it. It writes the signed part of a person's accept, reject, split, mark
 done, reopen or cancel of an intent the same way, and `boom intent`
 writes its acts through it. It prepares a person's note, its signed part
 and its name, with no bytes to sign, and `boom note` and `boom page`

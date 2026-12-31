@@ -528,6 +528,44 @@ The judge SHALL judge an accept of several batches whole. Where one of the batch
 - **WHEN** a relationship and its two contexts wait, and boom's test asks the judge for one accept of the three, the relationship first
 - **THEN** the judge writes it, though it refuses the accept of the relationship alone
 
+### Requirement: An act answers one version of a batch alone
+
+`boom-judge` SHALL write a person's act on one waiting version, or on several, each named alone by its claim and version, whatever batch it waits in, beside whole batches or not. An accept of a narrative SHALL take each proposed version that it includes, and a send back SHALL take each waiting narrative that includes the version. A drop, and a send back of a narrative, SHALL take the version alone. The other versions of the batch SHALL go on waiting.
+
+#### Scenario: One, some and all of five
+
+- **WHEN** five versions of the id `run-a` wait, a narrative that includes two of them among them, and boom's test asks the judge for ada's accept, send back and drop of one rule alone, of two rules, each alone, and of the whole batch by its id
+- **THEN** the signed parts name one version, two versions and all five
+
+#### Scenario: The batch's head alone
+
+- **WHEN** the narrative heads that batch, and boom's test asks for the accept of its claim and version, and again for the accept of it alone
+- **THEN** the first names all five versions, and the second the narrative and its two rules
+
+#### Scenario: A rule sent back
+
+- **WHEN** boom's test asks for the send back of a rule that the narrative includes, alone, and for its drop
+- **THEN** the send back names the rule and then the narrative, and the drop names the rule alone
+
+#### Scenario: A version alone that waits no more
+
+- **WHEN** ada accepted one of the five, and boom's test asks for the drop of that version alone
+- **THEN** the judge refuses it, saying that its batch waits no more, as it is accepted
+
+### Requirement: An accept of a version alone names what it rests on
+
+Where an accept takes a version named alone whose source or cause still waits, and does not take that one, the judge SHALL refuse it before it gives anything to sign. The refusal SHALL name each such version, with those that they rest on in turn, and SHALL say to accept them with it. A batch named whole SHALL be judged as before.
+
+#### Scenario: A rule that rests on another
+
+- **WHEN** `prices-in-cents@<p>` names `money-has-currency@<m>` as its source, both wait, and boom's test asks for the accept of `prices-in-cents@<p>` alone
+- **THEN** the judge refuses it with `prices-in-cents@<p> rests on money-has-currency@<m>, which still waits: accept money-has-currency@<m> with it`, and writes the accept of both, each alone
+
+#### Scenario: A chain
+
+- **WHEN** a third version names `prices-in-cents@<p>` as its cause, and boom's test asks for its accept alone
+- **THEN** one refusal names both versions to take with it
+
 ### Requirement: The judge writes the signed part of a person's act on an intent
 
 `boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, reject or split of a version of an intent that waits, and of their mark done, reopen or cancel of an intent by its words, at a given time, under the newest rule set. A split SHALL make the two intents given, each a first version with no body, split from the version answered.
@@ -700,6 +738,35 @@ The module's `act` SHALL take an act on several batches as JSON text of `act`, `
 
 - **WHEN** the WebAssembly test replays the example `correlation-ids` and asks the module for the accept of the batch of an id that two versions wait under
 - **THEN** `signed` names both versions, and an id with no such batch throws, and the message names the id
+
+### Requirement: The module takes a version alone
+
+The module's `act` SHALL take `alone`, true or false, beside `claim` and `version`, at the top of an act on one batch and in each member of `batches`. True SHALL name that one version, whatever batch it waits in; false, or none, SHALL name the batch that the version heads. The module SHALL refuse `alone` true beside `shape` or `correlation`.
+
+Two versions of an elaboration's batch in one act, each alone:
+
+```json
+{
+  "act": "accept",
+  "batches": [
+    { "claim": "money-has-currency", "version": "c9eb54c4520d", "alone": true },
+    { "claim": "prices-in-cents", "version": "404333dfae74", "alone": true }
+  ],
+  "person": "ada",
+  "at": 1763424000,
+  "fixed": 16
+}
+```
+
+#### Scenario: A rule of an elaboration from the module
+
+- **WHEN** the WebAssembly test replays the example `correlation-ids` and asks the module for the accept, the drop and the send back of the rule that its elaboration's narrative includes, with `alone` true
+- **THEN** the accept and the drop name the rule alone, and the send back names the rule and the narrative
+
+#### Scenario: Alone beside an id
+
+- **WHEN** the same test gives `alone` true with the elaboration's `correlation`
+- **THEN** the call throws, saying how a version alone is named
 
 ### Requirement: The module takes a person's act on an intent
 

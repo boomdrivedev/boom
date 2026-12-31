@@ -869,7 +869,7 @@ describe("the WebAssembly judge", () => {
       {
         "a batch that waits no more": "Error: the batch of prices-are-final@f6f9d030f4ae waits no more",
         "a field of another form": "Error: the act is not as boom reads it: invalid type: integer \`3\`, expected a string",
-        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`correlation\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
+        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`alone\`, \`correlation\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
         "a reason with an accept": "Error: an accept gives no reason",
         "a time that is not a whole number": "Error: at is a time in seconds, a whole number of 0 or more: 1.5 is not",
         "an entry that is not a whole number": "Error: fixed is the number of an entry, a whole number of 0 or more: -1 is not",
@@ -974,6 +974,43 @@ describe("the WebAssembly judge", () => {
       act: "accepted",
       versions: batch.versions.map(({ claim, version }) => ({ name: claim, version })),
     });
+  });
+
+  test("answers one version of an elaboration's batch alone, and sends back its narrative with it", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const rule = batch.versions.find(({ kind }) => kind === "invariant");
+    const story = batch.versions.find(({ kind }) => kind === "narrative");
+    const alone = ({ claim, version }) => ({ claim, version, alone: true });
+    const db = loaded(example.events);
+    const named = (act, asked) => {
+      const given = judge.act(
+        JSON.stringify({
+          act,
+          person: example.accepter,
+          at: JSON.parse(last.args.signed).at,
+          fixed: last.number,
+          ...asked,
+        }),
+        reader(db),
+      );
+      const { versions, name, version } = JSON.parse(JSON.parse(given).signed);
+      return versions ?? [{ name, version }];
+    };
+    const of = ({ claim, version }) => ({ name: claim, version });
+    const accepted = named("accept", alone(rule));
+    const listed = named("accept", { batches: [alone(rule)] });
+    const dropped = named("drop", { ...alone(rule), reason: "Not now." });
+    const back = named("send_back", alone(rule));
+    expect(() => named("accept", { ...alone(rule), correlation: batch.correlation })).toThrow(
+      "a version alone",
+    );
+    db.close();
+    expect(accepted).toEqual([of(rule)]);
+    expect(listed).toEqual([of(rule)]);
+    expect(dropped).toEqual([of(rule)]);
+    expect(back).toEqual([of(rule), of(story)]);
   });
 
   test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {

@@ -15,16 +15,16 @@ use support::{Place, NARRATIVE};
 
 /// The correlation id of an elaboration.
 const RUN: &str = "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35";
-const RUN_A: &str = "run-a";
-const RUN_B: &str = "run-b";
-const MONEY: &str = "money-has-currency";
-const MONEY_WORDS: &str = "Every amount names its currency.";
-const CENTS: &str = "prices-in-cents";
-const CENTS_WORDS: &str = "A price is kept in cents.";
-const REFUND: &str = "refund-within-payment";
-const REFUND_WORDS: &str = "A refund never exceeds the payment.";
+pub(super) const RUN_A: &str = "run-a";
+pub(super) const RUN_B: &str = "run-b";
+pub(super) const MONEY: &str = "money-has-currency";
+pub(super) const MONEY_WORDS: &str = "Every amount names its currency.";
+pub(super) const CENTS: &str = "prices-in-cents";
+pub(super) const CENTS_WORDS: &str = "A price is kept in cents.";
+pub(super) const REFUND: &str = "refund-within-payment";
+pub(super) const REFUND_WORDS: &str = "A refund never exceeds the payment.";
 const STATUS: &str = "status-read-from-events";
-const STORY: &str = "boom-end-to-end";
+pub(super) const STORY: &str = "boom-end-to-end";
 const TITLE: &str = "Boom, end to end";
 
 /// The version that an answer gives.
@@ -44,14 +44,26 @@ fn proposing<'a>(name: &'a str, statement: &'a str, extra: &[&'a str]) -> Vec<&'
 
 /// An agent's proposal of the invariant `name` under `id`, with `extra`:
 /// its `<name>@<version>`.
-fn under(place: &Place, id: &str, name: &str, statement: &str, extra: &[&str]) -> String {
+pub(super) fn under(
+    place: &Place,
+    id: &str,
+    name: &str,
+    statement: &str,
+    extra: &[&str],
+) -> String {
     let answer = place.json_under(id, &proposing(name, statement, extra));
     format!("{name}@{}", version(&answer))
 }
 
 /// An agent's proposal of the narrative `name` under `id`, which includes
 /// each of `includes`: its `<name>@<version>`.
-fn telling(place: &Place, id: &str, name: &str, includes: &[&str], extra: &[&str]) -> String {
+pub(super) fn telling(
+    place: &Place,
+    id: &str,
+    name: &str,
+    includes: &[&str],
+    extra: &[&str],
+) -> String {
     let body = place.file(&format!("{name}.md"), NARRATIVE);
     let mut args = vec!["propose", "narrative", name, TITLE, "--body", &body];
     for include in includes {
@@ -63,12 +75,12 @@ fn telling(place: &Place, id: &str, name: &str, includes: &[&str], extra: &[&str
 }
 
 /// The name and the version of `target`.
-fn split(target: &str) -> (&str, &str) {
+pub(super) fn split(target: &str) -> (&str, &str) {
     target.split_once('@').unwrap()
 }
 
 /// The signed part of the log's last entry, which counts.
-fn last(place: &Place) -> Value {
+pub(super) fn last(place: &Place) -> Value {
     let logged = place.log().pop().unwrap();
     assert_eq!(logged["counted"], true, "{logged}");
     serde_json::from_str(logged["signed"].as_str().unwrap()).unwrap()
@@ -80,7 +92,7 @@ fn id_of(place: &Place, target: &str) -> Value {
 }
 
 /// The `<name>@<version>` of each version that an act's signed part names.
-fn named_by(signed: &Value) -> Vec<String> {
+pub(super) fn named_by(signed: &Value) -> Vec<String> {
     let of = |named: &Value| {
         format!(
             "{}@{}",
@@ -122,7 +134,7 @@ fn entry(name: &str, statement: &str, rules: u32, correlation: Option<&str>) -> 
 }
 
 /// Asserts that `outcome` is a refusal, exit 2, that names each of `words`.
-fn refused(outcome: &boom::cli::Outcome, words: &[&str]) {
+pub(super) fn refused(outcome: &boom::cli::Outcome, words: &[&str]) {
     assert_eq!(outcome.code, 2, "{outcome:?}");
     for named in words {
         assert!(outcome.stderr.contains(named), "{named}: {outcome:?}");
@@ -842,7 +854,7 @@ fn query_gives_the_open_notes() {
 
 /// `boom wait` with `args`, for one second at most: its exit code and its
 /// answer.
-fn waited(place: &Place, args: &[&str]) -> (u8, Value) {
+pub(super) fn waited(place: &Place, args: &[&str]) -> (u8, Value) {
     let mut all = vec!["wait"];
     all.extend(args);
     all.extend(["--timeout", "1s", "--json"]);
@@ -918,7 +930,7 @@ fn wait_on_a_version_names_no_id() {
 // boom acts gives the acts on a correlation id's versions
 
 /// `boom acts --correlation <id>`.
-fn acts(place: &Place, id: &str) -> Value {
+pub(super) fn acts(place: &Place, id: &str) -> Value {
     place.json(&["acts", "--correlation", id])
 }
 
@@ -1154,7 +1166,7 @@ fn made_in_an_id_that_no_version_carries() {
 
 /// The batches that wait, each its shape, its head and the versions that
 /// its accept takes.
-fn waiting(place: &Place) -> Vec<(String, String, Vec<String>)> {
+pub(super) fn waiting(place: &Place) -> Vec<(String, String, Vec<String>)> {
     place.json(&["accept", "--waiting"])["batches"]
         .as_array()
         .unwrap()
@@ -1182,7 +1194,7 @@ fn waiting(place: &Place) -> Vec<(String, String, Vec<String>)> {
 }
 
 /// A batch of [`waiting`].
-fn a_batch(shape: &str, head: &str, takes: &[&str]) -> (String, String, Vec<String>) {
+pub(super) fn a_batch(shape: &str, head: &str, takes: &[&str]) -> (String, String, Vec<String>) {
     (
         shape.to_owned(),
         head.to_owned(),
@@ -1522,7 +1534,7 @@ fn rows_of_an_elaboration_with_many_versions() {
 // An act names an elaboration's batch by its id
 
 /// ada's accept of `batches`, read up to entry `fixed`.
-fn accept_of(batches: Vec<Head>, fixed: u64) -> Asked {
+pub(super) fn accept_of(batches: Vec<Head>, fixed: u64) -> Asked {
     Asked {
         ending: Ending::Accept,
         batches,
@@ -1535,7 +1547,7 @@ fn accept_of(batches: Vec<Head>, fixed: u64) -> Asked {
 
 /// The versions of the act that the judge writes for `asked`, or its
 /// refusal.
-fn written(place: &Place, asked: &Asked) -> Result<Vec<String>, String> {
+pub(super) fn written(place: &Place, asked: &Asked) -> Result<Vec<String>, String> {
     match place.opened().read(|db| act::written(db, asked)) {
         Ok(written) => Ok(named_by(&serde_json::from_str(&written.signed).unwrap())),
         Err(boom::Failure::Refused(why) | boom::Failure::NotRun(why)) => Err(why),
