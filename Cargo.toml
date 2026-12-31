@@ -47,6 +47,11 @@ weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "82dd09b8a
 # the revision that boom takes weir at. It takes ssh-key alone, at the
 # release and the features above.
 weir-sign = { git = "https://github.com/boomdrivedev/weir", rev = "82dd09b8aa599602b35fc83044beff0c0415822b" }
+# weir's one set of forms of a secret, by which the judge looks at new words
+# before a person's key signs them, on the machine and in a page
+# (a-capability-is-built-once-in-the-context-responsible-for-it), at the
+# revision that boom takes weir at. It has no dependency of its own.
+weir-words = { git = "https://github.com/boomdrivedev/weir", rev = "82dd09b8aa599602b35fc83044beff0c0415822b" }
 # The name of a build by its files, which the program's build script gives
 # it (a-build-names-its-revision-and-takes-nothing-from-outside-its-tree).
 # It is at the revision that boom takes weir at, and needs no other package.

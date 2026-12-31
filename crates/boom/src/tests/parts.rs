@@ -106,7 +106,7 @@ impl Five {
         let answer = self
             .place
             .opened()
-            .read(|db| boom_judge::host::act(&asked.to_string(), db));
+            .read(|db| boom_judge::host::act(&asked.to_string(), db).map_err(boom::Failure::from));
         match answer {
             Ok(given) => Ok(serde_json::from_str(&given).unwrap()),
             Err(boom::Failure::Refused(why) | boom::Failure::NotRun(why)) => Err(why),
@@ -994,7 +994,7 @@ fn send_back_of_a_whole_batch_is_the_commands() {
         fields.extend(named.as_object().unwrap().clone());
         let given = place
             .opened()
-            .read(|db| boom_judge::host::act(&asked.to_string(), db))
+            .read(|db| boom_judge::host::act(&asked.to_string(), db).map_err(boom::Failure::from))
             .unwrap();
         serde_json::from_str::<Value>(&given).unwrap()
     };

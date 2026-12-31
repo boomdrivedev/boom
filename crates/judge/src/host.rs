@@ -26,13 +26,15 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::act::{
-    self, Asked, AskedOfIntent, AskedOfNote, Ending, Head, IntentMove, Made, WrittenOfIntent,
+    self, Asked, AskedOfIntent, AskedOfNewIntent, AskedOfNote, Ending, Head, IntentMove, Made,
+    WrittenOfIntent, WrittenOfNewIntent,
 };
 use crate::batch::{self, Batch, Beside, Closed, RestsOnClosed, Shape};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
 use crate::notes::Shown;
 use crate::page::{self, Page};
+use crate::secret::{self, Found, Passes};
 use crate::sends::{self, Send, SentNote};
 use crate::view;
 use crate::Failure;
@@ -423,6 +425,29 @@ struct IntentActFields {
     starts: Option<String>,
 }
 
+/// The fields that a person's new intent takes, in the order a refusal
+/// looks for them; `intent` and `body` may be left out.
+const NEW_INTENT_FIELDS: [&str; 5] = ["act", "subject", "person", "at", "fixed"];
+
+/// A person's new intent as `act` reads it, its numbers read apart
+/// ([`whole`]).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewIntentFields {
+    #[serde(rename = "act")]
+    _act: Value,
+    #[serde(default)]
+    intent: Option<String>,
+    subject: String,
+    #[serde(default)]
+    body: Option<String>,
+    person: String,
+    #[serde(rename = "at")]
+    _at: Value,
+    #[serde(rename = "fixed")]
+    _fixed: Value,
+}
+
 /// An intent that a split makes, as `act` reads it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -462,6 +487,52 @@ fn whole(value: &Value) -> Option<u64> {
     Some(number as u64)
 }
 
+/// Why [`act`] or [`note`] gives no signed part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// What was asked holds a secret's form, so no key signs it and no log
+    /// keeps it: a refusal of its own form, for a page to mark the place in
+    /// the field.
+    Secret {
+        /// What was asked, `act` or `note`.
+        what: &'static str,
+        /// Where it holds it.
+        found: Found,
+    },
+    /// Any other refusal, or a call that could not run.
+    Failure(Failure),
+}
+
+impl From<Failure> for Refusal {
+    fn from(failure: Failure) -> Refusal {
+        Refusal::Failure(failure)
+    }
+}
+
+impl From<Refusal> for Failure {
+    fn from(refusal: Refusal) -> Failure {
+        match refusal {
+            Refusal::Failure(failure) => failure,
+            Refusal::Secret { what, found } => Failure::Refused(format!(
+                "the {what} holds a secret in the field `{}`, on line {}: {}. Take it out, and replace the secret where it is in use",
+                found.field, found.line, found.form
+            )),
+        }
+    }
+}
+
+/// `found` as JSON text of `field`, `line`, `from`, `to` and `form`.
+pub fn secret_json(found: &Found) -> String {
+    json!({
+        "field": found.field,
+        "line": found.line,
+        "from": found.letters.start,
+        "to": found.letters.end,
+        "form": found.form.to_string(),
+    })
+    .to_string()
+}
+
 /// The ending that `word`, the words of a reject's `round`, names.
 fn ending_of(word: &str) -> Result<Ending, String> {
     match word {
@@ -488,7 +559,7 @@ fn move_of(word: &str, into: Vec<Made>, starts: Option<String>) -> Result<Intent
         "cancel" => IntentMove::Cancel,
         other => {
             return Err(format!(
-            "an act on an intent is accept, reject, split, done, reopen or cancel: {other} is not"
+            "an act on an intent is propose, accept, reject, split, done, reopen or cancel: {other} is not"
         ))
         }
     };
@@ -572,8 +643,18 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// makes, each its `name` and its `subject`. An accept may give `starts`,
 /// the digest of what it starts, 64 lowercase hexadecimal characters, which
 /// the signed part then holds as given; where one press accepts several
-/// intents, the host asks for each accept with the same digest. An act on a
-/// batch or on an intent may give `stopped`, the
+/// intents, the host asks for each accept with the same digest.
+/// A person's new intent gives `act` `propose`, `subject`, one line, and,
+/// where it has them, `intent`, its name, and `body`, the rest of its words
+/// as text; it gives no `version`, which the judge computes. With no name,
+/// the judge makes one from the subject that no intent holds. Its answer
+/// gives, beside `signed` and `signed_data`, `intent`, the name, `version`,
+/// and `body`, the fingerprint by which the event names the body that it
+/// carries, or null. Where an intent that is proposed or in progress has the
+/// same subject, spaces and case apart, there is nothing to sign, and the
+/// answer is `stands` alone: that intent's name as `intent`, its `version`
+/// with the subject and its `state`.
+/// An act on a batch or on an intent may give `stopped`, the
 /// event that stopped the host's tables as [`stopped`] gives it, its
 /// `number`, its `event` and its `rules`, or null: the judge reads the
 /// tables and no log, so only the host knows it, and it gives no bytes to
@@ -585,9 +666,13 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `starts` with an act on an intent that is no accept,
 /// or repeats an act that the log holds from the person, and with the
 /// judge's words where the judge refuses the act ([`act::written`],
-/// [`act::written_of_intent`]).
-pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
+/// [`act::written_of_intent`], [`act::written_of_new_intent`]). Before any
+/// of these it is refused where it holds a secret ([`Refusal::Secret`]).
+pub fn act(text: &str, db: &dyn Db) -> Result<String, Refusal> {
     let fields = &fields_of(text, "act")?;
+    if fields.get("act").and_then(Value::as_str) == Some("propose") {
+        return Ok(new_intent(fields, db)?);
+    }
     if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
         return match act::written_of_intent(db, &asked)? {
@@ -596,7 +681,7 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
                 "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
             })
             .to_string()),
-            WrittenOfIntent::Repeats { seq, .. } => Err(act::repeated(seq)),
+            WrittenOfIntent::Repeats { seq, .. } => Err(act::repeated(seq).into()),
         };
     }
     let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
@@ -631,6 +716,48 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
     .to_string())
 }
 
+/// The signed part of the new intent that `fields` ask for, or the intent
+/// that stands with the same words, as [`act`] gives them.
+fn new_intent(fields: &Map<String, Value>, db: &dyn Db) -> Result<String, Failure> {
+    let asked = asked_of_new_intent(fields).map_err(Failure::Refused)?;
+    let given = match act::written_of_new_intent(db, &asked)? {
+        WrittenOfNewIntent::ToSign {
+            signed,
+            signed_data,
+            intent,
+        } => json!({
+            "signed": signed,
+            "signed_data": URL_SAFE_NO_PAD.encode(&signed_data),
+            "intent": intent.name,
+            "version": intent.version,
+            "body": intent.body,
+        }),
+        WrittenOfNewIntent::Stands(stands) => json!({
+            "stands": {
+                "intent": stands.name,
+                "version": stands.version,
+                "state": stands.state.as_str(),
+            },
+        }),
+    };
+    Ok(given.to_string())
+}
+
+/// The new intent that `fields` ask for.
+fn asked_of_new_intent(fields: &Map<String, Value>) -> Result<AskedOfNewIntent, String> {
+    holds_each(fields, "act", &NEW_INTENT_FIELDS)?;
+    let (at, fixed) = at_and_fixed(fields)?;
+    let read: NewIntentFields = as_read(fields, "act")?;
+    Ok(AskedOfNewIntent {
+        name: read.intent,
+        subject: read.subject,
+        body: read.body,
+        person: read.person,
+        at,
+        fixed,
+    })
+}
+
 /// The signed part of the note that `text` asks for, read through `db`, as
 /// JSON text of `note`, the note's name, and `signed`, the signed part as
 /// written, which its host appends with no signature
@@ -643,14 +770,16 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
 /// that is not a whole number from 0 to 2^53 - 1, holds a field of another
 /// form or one that it does not read, or asks for a note that the log holds,
 /// and with the judge's words where the judge refuses it ([`act::noted`]).
-pub fn note(text: &str, db: &dyn Db) -> Result<String, Failure> {
+/// Before any of these it is refused where it holds a secret
+/// ([`Refusal::Secret`]).
+pub fn note(text: &str, db: &dyn Db) -> Result<String, Refusal> {
     let fields = fields_of(text, "note")?;
     let asked = asked_of_note(&fields).map_err(Failure::Refused)?;
     let prepared = act::noted(db, &asked)?;
     if let Some(seq) = prepared.repeats {
-        return Err(Failure::refused(format!(
-            "the note repeats entry {seq}, and adds nothing"
-        )));
+        return Err(
+            Failure::refused(format!("the note repeats entry {seq}, and adds nothing")).into(),
+        );
     }
     Ok(json!({ "note": prepared.note, "signed": prepared.signed }).to_string())
 }
@@ -678,15 +807,24 @@ fn asked_of_note(fields: &Map<String, Value>) -> Result<AskedOfNote, String> {
 }
 
 /// The fields of `text`, the JSON object of `what`, an act or a note, less
-/// `stopped`. Refused where the text is no JSON object, and not run where
-/// `stopped` names the event that stopped the host's tables.
-fn fields_of(text: &str, what: &str) -> Result<Map<String, Value>, Failure> {
+/// `stopped`. Refused where the text is no JSON object or holds a secret,
+/// and not run where `stopped` names the event that stopped the host's
+/// tables. The look for a secret comes first, since a later refusal can
+/// repeat a value that it does not read.
+fn fields_of(text: &str, what: &'static str) -> Result<Map<String, Value>, Refusal> {
     let value: Value = serde_json::from_str(text)
         .map_err(|error| Failure::Refused(format!("the {what} is not JSON: {error}")))?;
+    // A correlation id names a batch and is in no signed part, so the
+    // machine holds it to nothing here either.
+    let passes = Passes {
+        runs: false,
+        field: Some("correlation"),
+    };
+    if let Some(found) = secret::first_in(&value, passes) {
+        return Err(Refusal::Secret { what, found });
+    }
     let Value::Object(mut fields) = value else {
-        return Err(Failure::Refused(format!(
-            "the {what} is not a JSON object: {value}"
-        )));
+        return Err(Failure::Refused(format!("the {what} is not a JSON object: {value}")).into());
     };
     if let Some(stopped) = fields.remove("stopped") {
         let stopped: Option<Stopped> = serde_json::from_value(stopped.clone()).map_err(|_| {
@@ -695,7 +833,7 @@ fn fields_of(text: &str, what: &str) -> Result<Map<String, Value>, Failure> {
             ))
         })?;
         if let Some(stopped) = stopped {
-            return Err(Failure::not_run(stopped.words()));
+            return Err(Failure::not_run(stopped.words()).into());
         }
     }
     Ok(fields)

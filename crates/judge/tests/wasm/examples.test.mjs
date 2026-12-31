@@ -1151,13 +1151,54 @@ describe("the WebAssembly judge", () => {
         "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`, \`starts\`",
         "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
         "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
-        "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+        "another act": "Error: an act on an intent is propose, accept, reject, split, done, reopen or cancel: drop is not",
         "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
         "no intent": "Error: the act has no claim",
         "what a reject starts": "Error: only an accept names what it starts: this act is reject",
         "what an accept starts, in no digest": "Error: an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not",
       }
     `);
+  });
+
+  test("gives a member's own new intent to sign, or the intent that stands with its words", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const asked = {
+      act: "propose",
+      subject: "Each refund reaches its buyer within a day.",
+      body: "A buyer waits a day.\n",
+      person: example.accepter,
+      at: 1763424000,
+      fixed: example.events.at(-1).number,
+    };
+    const db = loaded(example.events);
+    const act = (fields) =>
+      JSON.parse(judge.act(JSON.stringify({ ...asked, ...fields }), reader(db)));
+    const given = act({});
+    const stands = act({ subject: "a buyer returns  an order within a month." });
+    expect(() => act({ subject: "" })).toThrow("this one is empty");
+    expect(() => act({ version: given.version })).toThrow("unknown field `version`");
+    db.close();
+    const { intent, ...entry } = JSON.parse(given.signed);
+    const body = createHash("sha256").update(asked.body).digest("hex");
+    expect(entry).toMatchObject({
+      act: "intent_proposed",
+      at: asked.at,
+      actor: { person: asked.person },
+    });
+    expect(intent).toEqual({
+      name: "each-refund-reaches-its-buyer-within-a-day",
+      version: given.version,
+      base: null,
+      subject: asked.subject,
+      body,
+    });
+    expect([given.intent, given.body]).toEqual([intent.name, body]);
+    const hash = createHash("sha512").update(given.signed).digest();
+    expect(Buffer.from(given.signed_data, "base64url").subarray(-64)).toEqual(hash);
+    const { name, version } = example.tables.intent_versions.find(
+      (row) => row.name === "returns-within-a-month",
+    );
+    expect(stands).toEqual({ stands: { intent: name, version, state: "proposed" } });
   });
 
   test("gives no bytes to sign where its host says that an event stopped the tables", () => {
@@ -1284,6 +1325,132 @@ describe("the WebAssembly judge", () => {
         "words that are only spaces": "Error: a note holds words: this one is empty",
       }
     `);
+  });
+
+  // Made up, and joined here so that no file of the tree holds a secret's
+  // form.
+  const token = ["ghp_", "0a1B2c3D4e5F6g7H8i9J", "0k1L2m3N4o5P6q7R"].join("");
+  const run40 = ["aB3dE5fG7hJ9kL2mN4pQ", "6rS8tU1vW3xY5zA7bC9d"].join("");
+  const line = (word) => `-----${word} PRIVATE ${"KEY"}-----`;
+  const privateKey = [line("BEGIN"), "bm90IGEga2V5", "bm9uZQ==", line("END")].join("\n");
+
+  // An act of each form that takes words, and a note, each with the fields
+  // that hold them and the example that it is asked of.
+  const written = () => {
+    const at = { person: "ada", at: 1763424000 };
+    const several = examples.find((one) => one.name === "several-batches");
+    const batches = several.waiting.map(({ claim, version }) => ({ claim, version }));
+    const intents = examples.find((one) => one.name === "intents");
+    const split = intents.acts.find(({ asked }) => asked.act === "split").asked;
+    const { events, at: place, asked: note } = firstNote();
+    const act = (example, asked) => ({ call: "act", events: example.events, asked });
+    const propose = { act: "propose", subject: "Refunds are quick.", ...at, fixed: 15 };
+    return {
+      "a new intent": {
+        ...act(intents, { ...propose, intent: "refunds-are-quick", body: "In a day." }),
+        fields: ["/subject", "/body", "/intent"],
+      },
+      "a split": {
+        ...act(intents, split),
+        fields: ["/into/0/subject", "/into/1/subject", "/into/1/name"],
+      },
+      "a send back": {
+        ...act(several, { act: "send_back", ...batches[0], ...at, fixed: 14, reason: "No." }),
+        fields: ["/reason"],
+      },
+      "a drop of two": {
+        ...act(several, { act: "drop", batches, ...at, fixed: 14, reason: "No." }),
+        fields: ["/reason"],
+      },
+      "a note": {
+        call: "note",
+        events: events.slice(0, place),
+        asked: note,
+        fields: ["/words", "/selected"],
+      },
+    };
+  };
+
+  /** `asked` with `value` at the JSON Pointer `field`. */
+  const having = (asked, field, value) => {
+    const changed = structuredClone(asked);
+    const steps = field.split("/").slice(1);
+    const last = steps.pop();
+    steps.reduce((held, step) => held[step], changed)[last] = value;
+    return changed;
+  };
+
+  const forms = {
+    "a token with a known opening": token,
+    "a long run of mixed characters": run40,
+    "a private key": privateKey,
+  };
+  for (const [name, { fields }] of Object.entries(written())) {
+    for (const field of fields) {
+      test(`refuses ${name} that holds a secret in ${field}, naming its place and no part of it`, () => {
+        const { call, events, asked } = written()[name];
+        const db = loaded(events);
+        for (const [form, secret] of Object.entries(forms)) {
+          const words = `Für 🛒 on\nline two: ${secret} and more`;
+          let refusal;
+          try {
+            judge[call](JSON.stringify(having(asked, field, words)), reader(db));
+          } catch (error) {
+            refusal = error;
+          }
+          expect(refusal).toBeInstanceOf(Error);
+          const from = words.indexOf(secret);
+          const place = { field, line: 2, from, to: from + secret.length, form };
+          expect(refusal.secret).toEqual(place);
+          expect(words.slice(refusal.secret.from, refusal.secret.to)).toBe(secret);
+          expect(refusal.message).toBe(
+            `the ${call} holds a secret in the field \`${field}\`, on line 2: ${form}. Take it out, and replace the secret where it is in use`,
+          );
+          const given = `${refusal.message} ${refusal.stack} ${JSON.stringify(refusal.secret)}`;
+          // A private key's first and last lines are its form, and no secret.
+          const kept = secret === privateKey ? "bm90IGEga2V5" : secret;
+          for (let at = 0; at + 8 <= kept.length; at++) {
+            expect(given).not.toContain(kept.slice(at, at + 8));
+          }
+        }
+        db.close();
+      });
+    }
+  }
+
+  test("takes words with a path, a branch's name, a digest with its label or a shortened token", () => {
+    const { call, events, asked } = written()["a new intent"];
+    const db = loaded(events);
+    const words = [
+      "It is in /Users/ada/work/till.rs.",
+      "On fix/2026-12-29--Boom-reads-each-page-of-the-book-anew.",
+      `SHA256:${run40}abc`,
+      `Such as ${token.slice(0, 8)}…`,
+    ];
+    for (const body of words) {
+      const given = JSON.parse(judge[call](JSON.stringify({ ...asked, body }), reader(db)));
+      expect(given.body).toBe(createHash("sha256").update(body).digest("hex"));
+    }
+    db.close();
+  });
+
+  test("tells a refusal for a secret from each other refusal, and repeats no value of another form", () => {
+    const { call, events, asked } = written()["a send back"];
+    const db = loaded(events);
+    const refusal = (fields) => {
+      try {
+        return judge[call](JSON.stringify({ ...asked, ...fields }), reader(db));
+      } catch (error) {
+        return error;
+      }
+    };
+    expect(refusal({ version: "000000000000" })).not.toHaveProperty("secret");
+    expect(refusal({ reason: [token] }).secret.field).toBe("/reason/0");
+    // An id names a batch and is in no signed part, so the machine takes it.
+    const { claim: _, version: __, ...rest } = asked;
+    const byId = JSON.stringify({ ...rest, correlation: run40 });
+    expect(() => judge[call](byId, reader(db))).toThrow("does not wait");
+    db.close();
   });
 
   test("gives the authors of an act: its person, each version with its author, and whether the person proposed one", () => {

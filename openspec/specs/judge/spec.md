@@ -655,6 +655,48 @@ For each source and cause of a version that an accept takes, at a version that i
 - **WHEN** ada split `checkout-in-under-a-minute@<v>` into two intents, and boom's test asks the judge for ada's split of the same version into two other intents
 - **THEN** the judge refuses it, saying that the version is `rejected` and waits on no answer
 
+### Requirement: The judge writes a person's own new intent
+
+`boom-judge` SHALL write, from the store's tables alone, the signed part of the first version of a person's new intent, byte for byte what `boom intent propose --key` gives their key for the same name, subject, body, person, time and place read. It SHALL refuse, in the words of the command, a name that an intent holds with other words, a name that is not kebab case, a subject that is empty or of two lines, and a body over 256 KiB.
+
+#### Scenario: The bytes of a new intent are the command's
+
+- **WHEN** boom's test runs `boom intent propose` with ada's key on the example `intents`, with a body, with an empty one and with none, and asks the judge for the same intent
+- **THEN** the judge's `signed` is the key's bytes, and its `signed_data` the bytes that a signature signs over them
+
+#### Scenario: A new intent signed
+
+- **WHEN** ada's key signs the judge's bytes, and the sync brings the event
+- **THEN** the entry counts, and the intent is `in_progress`
+
+#### Scenario: A new intent that is refused
+
+- **WHEN** boom's test asks the judge, and the command, for a new intent by the name `orders-ship-in-a-day` with other words, by the name `Refunds_Fast`, with an empty subject, with a subject of two lines, and with a body of 262 145 bytes
+- **THEN** each refuses it with the same words, and no key is asked to sign
+
+### Requirement: The judge names a new intent from its subject
+
+Where a new intent is asked for with no name, the judge SHALL make one from the subject: its first words in kebab case, eight words and 60 characters at most, or `intent` where no word fits a name. Where an intent holds that name, whatever its state, the judge SHALL add the first free number from 2.
+
+#### Scenario: A second intent of one name
+
+- **WHEN** an intent holds the name `each-order-ships-within-a-day`, and ada's new intent is asked for with the subject `Each order ships: within a day!`
+- **THEN** its name is `each-order-ships-within-a-day-2`
+
+### Requirement: The same words open the intent that stands
+
+Where the words, or the version that waits, of an intent that is `proposed` or `in_progress` have the subject of a new intent, spaces and case apart, the judge SHALL name that intent, the version and its state, and give nothing to sign, whatever name and body were asked for. An intent in another state SHALL not stand in the way.
+
+#### Scenario: The subject of an intent that waits
+
+- **WHEN** `returns-within-a-month` waits, and ada's new intent has its subject in other case and with other spaces
+- **THEN** the judge gives `returns-within-a-month`, its version and `proposed`, and no signed part
+
+#### Scenario: The subject of an intent that is done
+
+- **WHEN** `orders-ship-in-a-day` is `done`, and ada's new intent has its subject
+- **THEN** the judge gives a signed part of a new intent
+
 ### Requirement: An accept of an intent holds what it starts as asked
 
 Where a person's accept of an intent's version is asked for with `starts`, 64 lowercase hexadecimal characters, the signed part that the judge writes SHALL hold `starts` as given, right after `answer`. The judge SHALL refuse a `starts` of another form, and one with any other act.
@@ -861,6 +903,20 @@ The module's `act` SHALL take an act on an intent as JSON text of `act` (`accept
 - **WHEN** the WebAssembly test replays the example `intents` and asks the module for each of its acts on an intent
 - **THEN** the module gives each act's `signed` and `signed_data` as the example holds them
 
+### Requirement: The module takes a person's new intent
+
+The module's `act` SHALL take a new intent as JSON text of `act` `propose`, `subject`, `person`, `at`, `fixed` and an optional `intent`, its name, and `body`, its text. It SHALL give `signed` and `signed_data`, with the name as `intent`, the `version` and the body's fingerprint as `body`, or null. Where an intent stands with the same words, it SHALL give `stands` alone: its `intent`, `version` and `state`. It SHALL refuse any other field, naming it.
+
+#### Scenario: A new intent from the module
+
+- **WHEN** the WebAssembly test asks the module, after the example `intents`, for a new intent with a body and no name
+- **THEN** the module gives its signed part, the name made from its subject, and the SHA-256 of the body
+
+#### Scenario: An intent that stands
+
+- **WHEN** the WebAssembly test asks for the subject of the intent that waits in the example
+- **THEN** the module gives `stands`, with that intent's name, version and state, and nothing to sign
+
 ### Requirement: The module refuses an act that it does not read
 
 The module's `act` SHALL throw an `Error` that says why where its text is not JSON, is not an object, lacks a field, holds a field of another form, names another act, gives a time or an entry that is not a whole number from 0 to 2^53 − 1, gives a reason with an accept, gives `into` with an act on an intent that is no split, gives `starts` with one that is no accept or in a form that is no digest, or repeats an act that the log holds, and with the judge's words where the judge refuses the act.
@@ -874,6 +930,34 @@ The module's `act` SHALL throw an `Error` that says why where its text is not JS
 
 - **WHEN** the WebAssembly test gives the module's `act`, after the example `intents`, each case of its table: an act with no `intent`, another act, `into` with an accept, a split with no `into`, a `reason`, a mark done of a proposed intent, a `starts` that is no digest, and a `starts` with a reject
 - **THEN** each call throws, and its message is the case's snapshot, which says why
+
+### Requirement: The module refuses an act or a note that holds a secret
+
+The module's `act` and `note` SHALL refuse, before any other look at what is asked, a text of it that holds a secret's form, but for a `correlation`. The look SHALL be the one that the machine's check of a new entry calls, by weir's forms alone. The module SHALL give no way past it: as at the machine, the writer shortens an example or takes the secret out.
+
+#### Scenario: A secret in each field of words
+
+- **WHEN** the WebAssembly test gives a token, a run of 40 mixed characters and a private key in the subject, the body and the name of a new intent, in a subject and a name of a split, in the reason of a send back and of a drop of two batches, and in the words and the selected words of a note
+- **THEN** each call throws, and gives nothing to sign
+
+#### Scenario: The machine and the module take the same words
+
+- **WHEN** boom's test gives a token, a mixed run, a path, a branch's name, a digest and a shortened token in the subject and in the body of a new intent, to the judge's `act` and to `boom intent propose --key`
+- **THEN** both refuse the first two for a secret, and both take each other one
+
+### Requirement: The refusal for a secret names its place
+
+The `Error` of an act or a note that holds a secret, and no other `Error` of the module, SHALL have `secret`: `field`, the JSON Pointer in what was asked, `line`, from 1, `from` and `to`, the letters of the field's text that hold it, as JavaScript's `slice` counts them, and `form`, the form's name. The letters SHALL take in each whole word that holds a part of the secret. No part of the value SHALL stand in the `Error`.
+
+#### Scenario: The letters of a secret
+
+- **WHEN** the WebAssembly test gives a secret of each form on the second line of a field, behind letters of two UTF-16 units
+- **THEN** `secret` names the field, line 2 and the form, `slice` of the field's text by `from` and `to` is the secret, and no eight letters of the secret stand in the `Error`
+
+#### Scenario: Another refusal
+
+- **WHEN** the WebAssembly test asks for an act on a batch that waits no more
+- **THEN** the `Error` has no `secret`
 
 ### Requirement: Each build gives each example's acts
 

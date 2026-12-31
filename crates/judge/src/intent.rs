@@ -243,6 +243,114 @@ pub fn check_name(name: &str) -> Result<(), String> {
     })
 }
 
+/// The most words of a subject that a name made from it takes.
+const NAME_WORDS: usize = 8;
+
+/// The most characters of a name made from a subject, but for the number
+/// that tells it from another intent's.
+const NAME_LENGTH: usize = 60;
+
+/// The name that `subject` gives an intent: its first words, eight at most
+/// and 60 characters at most, in kebab case. An apostrophe goes, and each
+/// other character that a name does not hold ends a word. `intent` where
+/// the subject has no word that a name holds.
+fn name_from(subject: &str) -> String {
+    let words = subject.to_lowercase().replace(['\'', '\u{2019}'], "");
+    let words = words
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty());
+    let mut name = String::new();
+    for word in words.take(NAME_WORDS) {
+        if name.is_empty() {
+            name.extend(word.chars().take(NAME_LENGTH));
+        } else if name.len() + 1 + word.len() > NAME_LENGTH {
+            break;
+        } else {
+            name.push('-');
+            name.push_str(word);
+        }
+    }
+    if name.is_empty() {
+        "intent".to_owned()
+    } else {
+        name
+    }
+}
+
+/// A name for a new intent of `subject` that no intent of the tables on
+/// `db` holds, whatever its state: the one that [`name_from`] gives, else
+/// the same with the first number from 2 that is free, `<name>-2`.
+pub fn free_name(db: &dyn Db, subject: &str) -> Result<String, Failure> {
+    let made = name_from(subject);
+    let mut name = made.clone();
+    let mut number = 1_u64;
+    while db
+        .row(
+            "SELECT name FROM intents WHERE name = ?",
+            &crate::binds![&name],
+        )?
+        .is_some()
+    {
+        number += 1;
+        name = format!("{made}-{number}");
+    }
+    Ok(name)
+}
+
+/// `subject` with one space between its words and no capitals, by which two
+/// subjects are the same words.
+fn same_words(subject: &str) -> String {
+    subject
+        .split_whitespace()
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// An intent that is proposed or in progress and stands with a subject that
+/// a person writes down again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Standing {
+    /// Its name.
+    pub name: String,
+    /// The version with that subject: its words, or the one that waits.
+    pub version: String,
+    /// Its state, `proposed` or `in_progress`.
+    pub state: IntentState,
+}
+
+/// The first intent of the tables on `db` that is proposed or in progress
+/// and whose words, or whose version that waits, have the subject
+/// `subject`, spaces and case apart. The body is not read: a version of the
+/// log is the same only by its name and its body too ([`fingerprint`]),
+/// which tells nothing of two intents.
+pub fn standing(db: &dyn Db, subject: &str) -> Result<Option<Standing>, Failure> {
+    let words = same_words(subject);
+    for row in db.rows(
+        "SELECT intents.name, intent_versions.version, intents.state, intent_versions.subject \
+         FROM intents JOIN intent_versions ON intent_versions.name = intents.name \
+         WHERE intents.state IN ('proposed', 'in_progress') \
+         AND (intent_versions.status = 'proposed' OR intent_versions.version = intents.words) \
+         ORDER BY intents.first_in, intents.name, intent_versions.proposed_in",
+        &[],
+    )? {
+        if same_words(&row.get::<String>(3)?) != words {
+            continue;
+        }
+        let state: String = row.get(2)?;
+        return Ok(Some(Standing {
+            name: row.get(0)?,
+            version: row.get(1)?,
+            state: IntentState::from_name(&state).ok_or_else(|| {
+                Failure::not_run(format!(
+                    "a view could not be read: no intent's state {state}"
+                ))
+            })?,
+        }));
+    }
+    Ok(None)
+}
+
 /// An intent's subject: one line of words, as a claim's statement is.
 pub fn check_subject(subject: &str) -> Result<(), String> {
     if subject.contains(['\n', '\r']) {
@@ -1310,6 +1418,37 @@ mod tests {
     }
 
     // Each row of the table of an intent's states
+
+    /// A name made from a subject is its first words in kebab case, and is
+    /// in the form that a name has, whatever the subject holds.
+    #[test]
+    fn a_name_made_from_a_subject() {
+        let long = "a".repeat(NAME_LENGTH + 1);
+        let cases = [
+            (
+                "Each order ships within a day.",
+                "each-order-ships-within-a-day",
+            ),
+            (
+                "One two three four five six seven eight nine",
+                "one-two-three-four-five-six-seven-eight",
+            ),
+            (
+                "  A buyer\u{2019}s 2nd order --  isn't lost ",
+                "a-buyers-2nd-order-isnt-lost",
+            ),
+            (
+                "Reconciliation notwithstanding misunderstandings everywhere simultaneously",
+                "reconciliation-notwithstanding-misunderstandings-everywhere",
+            ),
+            (long.as_str(), &long[1..]),
+            ("\u{6ce8}\u{6587}", "intent"),
+        ];
+        for (subject, name) in cases {
+            assert_eq!(name_from(subject), name, "{subject}");
+            assert_eq!(check_name(name), Ok(()));
+        }
+    }
 
     #[test]
     fn an_agents_first_version_waits() {

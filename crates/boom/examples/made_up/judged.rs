@@ -98,7 +98,7 @@ impl<'a> Counting<'a> {
     ) -> Result<T, Failure> {
         let steps = || {
             let statement = self.tables.prepare_cached(sql).map_err(boom::db::sqlite)?;
-            Ok(statement.reset_status(StatementStatus::VmStep))
+            Ok::<_, Failure>(statement.reset_status(StatementStatus::VmStep))
         };
         steps()?;
         let done = work()?;

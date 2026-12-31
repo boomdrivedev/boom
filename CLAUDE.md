@@ -171,7 +171,10 @@ with why and the notes that a send back names on it, `takes`, what goes on waiti
 cause, `rests_on_closed`
 (`the-book-and-the-drawer-take-notes-and-send-them`). It writes the signed
 part of a person's accept, reject, split, mark done, reopen or cancel of an intent the same way, and `boom intent`
-writes its acts through it. It prepares a person's note, its signed part
+writes its acts through it. It writes a person's own new intent too, for the
+page: the bytes that `boom intent propose --key` gives their key, a name made
+from the subject where none is given, and the intent that stands in place of
+them where one that is proposed or in progress has the same subject. It prepares a person's note, its signed part
 and its name, with no bytes to sign, and `boom note` and `boom page`
 append what it prepares, with no signature. It gives the authors of a
 person's accept or reject: the person,
@@ -208,7 +211,11 @@ line, and no part of the value. The signed part of an act on a
 key, `v1.Registered`, `v2.KeyAdded` and `v2.KeyRemoved`, may hold a
 key's long run, and no path. A body that a store holds already is held
 to nothing. The forms are weir's, in its crate `weir-words`, and boom has
-no pattern of its own. `crates/boom/src/ledger.rs` says what each field
+no pattern of its own. The look for a form is `crates/judge/src/secret.rs`,
+which `fit.rs` calls, and the module's `act` and `note` too, before any
+other look at what a page asks: the `Error` that they throw then has
+`secret`, the field, the line, the letters and the form's name.
+`crates/boom/src/ledger.rs` says what each field
 of each event holds, words that somebody wrote or an identifier, and a
 test fails an event of the set with no reading
 (`boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs`).

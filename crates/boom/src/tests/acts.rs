@@ -643,7 +643,7 @@ fn one_batch_in_either_form() {
         );
         place
             .opened()
-            .read(|db| boom_judge::host::act(&asked.to_string(), db))
+            .read(|db| boom_judge::host::act(&asked.to_string(), db).map_err(boom::Failure::from))
             .unwrap()
     };
     let one = act(json!({"claim": MONEY, "version": money}));

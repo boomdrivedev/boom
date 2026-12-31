@@ -639,7 +639,7 @@ fn called(call: &ModuleCall) -> Result<String, String> {
     }
     let with: Vec<&str> = with.iter().map(String::as_str).collect();
     let given = match (call.call.as_str(), &with[..]) {
-        ("act", [asked]) => host::act(asked, &tables),
+        ("act", [asked]) => host::act(asked, &tables).map_err(Failure::from),
         ("book", [outline]) => host::book(outline, &tables),
         ("closed", []) => host::closed(&tables),
         ("levels", []) => host::levels(&tables),
@@ -647,7 +647,7 @@ fn called(call: &ModuleCall) -> Result<String, String> {
         ("narrative", [claim, version, address]) => {
             host::narrative(claim, version, address, &tables)
         }
-        ("note", [asked]) => host::note(asked, &tables),
+        ("note", [asked]) => host::note(asked, &tables).map_err(Failure::from),
         ("rows", [table]) => host::rows(table, &tables),
         ("stopped", [event]) => {
             host::stopped(event).map(|stopped| stopped.expect("the event stops the tables"))

@@ -3,17 +3,18 @@
 //! (boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs).
 //!
 //! The words that somebody wrote keep each path that they hold, and hold no
-//! secret's form. The forms are weir's, by the same call as weir's own check
-//! of a commit makes, and boom has no pattern of its own
+//! secret's form. The look for one is the judge's ([`boom_judge::secret`]),
+//! which a page's module calls too, by weir's forms and none of boom's own
 //! (a-capability-is-built-once-in-the-context-responsible-for-it). What boom
-//! adds is where: weir sees a signed part as one line of JSON and a body as
-//! base64, and boom gives the field of the entry, and the claim and the line
-//! of the body. No refusal gives any part of what it found
+//! adds to weir's own check of a commit is where: weir sees a signed part as
+//! one line of JSON and a body as base64, and boom gives the field of the
+//! entry, and the claim and the line of the body. No refusal gives any part
+//! of what it found
 //! (no-tool-repeats-a-secret-or-a-private-name).
 
+use boom_judge::secret::{self, Passes};
 use serde_json::Value;
 use weir_instance::Checkers;
-use weir_words::{first_secret, first_secret_in_written, SecretForm};
 
 use crate::entry::{fields_not_known, held_to_schema, Act, Entry, Event};
 use crate::ledger::{fields, IDENTIFIERS, SIGNED, SPOKEN};
@@ -117,61 +118,22 @@ fn signed_part(name: &str, signed: &str) -> Result<(), String> {
     let Ok(entry) = serde_json::from_str::<Value>(signed) else {
         return Ok(());
     };
-    let of_a_key = IDENTIFIERS.contains(&(name, SIGNED));
-    let look = |words: &str| {
-        if of_a_key {
-            first_secret(words, &[SecretForm::PrivateKey, SecretForm::Token])
-        } else {
-            first_secret_in_written(words)
-        }
+    let passes = Passes {
+        runs: IDENTIFIERS.contains(&(name, SIGNED)),
+        field: None,
     };
-    match first_in(&entry, &mut String::new(), &look) {
+    match secret::first_in(&entry, passes) {
         None => Ok(()),
-        Some((field, line, form)) => Err(format!(
-            "the event {name} holds a secret in the field `{field}` of its entry, `{SIGNED}`, on line {line}: {form}. Take it out, and replace the secret where it is in use"
+        Some(found) => Err(format!(
+            "the event {name} holds a secret in the field `{}` of its entry, `{SIGNED}`, on line {}: {}. Take it out, and replace the secret where it is in use",
+            found.field, found.line, found.form
         )),
     }
 }
 
-/// The first text of `value` in which `look` finds a secret: its JSON
-/// Pointer in the entry, the line and the form. A key of an object that
-/// holds one is named by the object alone, for its own place repeats it.
-fn first_in(
-    value: &Value,
-    place: &mut String,
-    look: &impl Fn(&str) -> Option<(usize, SecretForm)>,
-) -> Option<(String, usize, SecretForm)> {
-    let found = |place: &str, (line, form)| (place.to_owned(), line, form);
-    match value {
-        Value::String(words) => look(words).map(|at| found(place, at)),
-        Value::Array(values) => values.iter().enumerate().find_map(|(number, value)| {
-            under(place, &number.to_string(), |place| {
-                first_in(value, place, look)
-            })
-        }),
-        Value::Object(values) => values.iter().find_map(|(key, value)| {
-            look(key)
-                .map(|at| found(place, at))
-                .or_else(|| under(place, key, |place| first_in(value, place, look)))
-        }),
-        Value::Null | Value::Bool(_) | Value::Number(_) => None,
-    }
-}
-
-/// What `then` gives at the place `step` under `place`, which it leaves as it
-/// was.
-fn under<T>(place: &mut String, step: &str, then: impl FnOnce(&mut String) -> T) -> T {
-    let above = place.len();
-    place.push('/');
-    place.push_str(&step.replace('~', "~0").replace('/', "~1"));
-    let given = then(place);
-    place.truncate(above);
-    given
-}
-
 /// Whether `words` hold no secret's form, so an answer may give them.
 pub fn holds_no_secret(words: &str) -> bool {
-    first_secret_in_written(words).is_none()
+    secret::first(words).is_none()
 }
 
 /// Whether each body that `event` carries would pass as a new one.
@@ -184,7 +146,7 @@ pub fn bodies_pass(event: &Event) -> bool {
 fn new_bodies(event: &Event) -> Result<(), String> {
     for blob in &event.blobs {
         let words = String::from_utf8_lossy(&blob.bytes);
-        if let Some((line, form)) = first_secret_in_written(&words) {
+        if let Some((line, form)) = secret::first(&words) {
             return Err(format!(
                 "the body of {} holds a secret on line {line}: {form}. Shorten an example, with an ellipsis in place of the rest, or take the secret out and replace it where it is in use",
                 body_of(event, &blob.fingerprint)

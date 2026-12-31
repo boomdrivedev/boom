@@ -1602,7 +1602,7 @@ fn act_through_the_host_by_the_id() {
             .extend(named.as_object().unwrap().clone());
         place
             .opened()
-            .read(|db| boom_judge::host::act(&asked.to_string(), db))
+            .read(|db| boom_judge::host::act(&asked.to_string(), db).map_err(boom::Failure::from))
     };
     let alone = asked(&place, json!({ "correlation": RUN_A })).unwrap();
     let listed = asked(&place, json!({ "batches": [{ "correlation": RUN_A }] })).unwrap();

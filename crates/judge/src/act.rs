@@ -2,7 +2,8 @@
 //! in one entry: their accept, their send back with the notes that it
 //! leaves open, or their drop; and
 //! of a person's act on an intent: their accept, reject or split of a
-//! version that waits, or their mark done, reopen or cancel. Each is
+//! version that waits, their mark done, reopen or cancel, or a new intent
+//! of their own (what-a-member-makes-is-approved-by-their-act). Each is
 //! written from the store's tables alone, judged as the act of a key that
 //! the person holds, with the bytes that their signature signs over it.
 //! It writes too the signed part of a person's note on a paragraph, which
@@ -889,6 +890,106 @@ pub struct IntentToSign {
     /// The version that the act names, as the log holds it, for the person
     /// to read before their key signs.
     pub words: IntentVersion,
+}
+
+/// A new intent that a person writes down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AskedOfNewIntent {
+    /// Its name; with none, the judge makes one from the subject
+    /// ([`intent::free_name`]).
+    pub name: Option<String>,
+    /// Its subject, one line.
+    pub subject: String,
+    /// The rest of its words, as the event carries them.
+    pub body: Option<String>,
+    /// The person whose intent it is.
+    pub person: String,
+    /// When they write it down, in seconds since the Unix epoch.
+    pub at: u64,
+    /// The number of the newest event that the host's store had fixed,
+    /// which the act names as how far its person had read.
+    pub fixed: u64,
+}
+
+/// A person's new intent, as the judge gives it.
+#[derive(Debug, Clone)]
+pub enum WrittenOfNewIntent {
+    /// The act, which their key signs next.
+    ToSign {
+        /// The entry's signed part, as written.
+        signed: String,
+        /// The bytes that a person's signature signs over `signed`
+        /// ([`sign::signed_data`]).
+        signed_data: Vec<u8>,
+        /// The intent's first version, which the act proposes.
+        intent: IntentVersion,
+    },
+    /// An intent that is proposed or in progress holds the same words
+    /// ([`intent::standing`]), so there is nothing to sign.
+    Stands(intent::Standing),
+}
+
+/// The first version of the new intent `asked` of its person, written from
+/// the tables on `db` as the entry that `boom intent propose --key` writes,
+/// and judged as the act of a key that the person holds, before any key
+/// signs it. It is their accept, so the intent is in progress once they sign
+/// (what-a-member-makes-is-approved-by-their-act). Refused, saying why,
+/// where the store registers no such person, the subject is no line of
+/// words, the body is larger than a body holds, the store's tree holds no
+/// head at `fixed`, or the judge refuses the entry, as where an intent holds
+/// the name with other words. Not run where the tables stopped.
+pub fn written_of_new_intent(
+    db: &dyn Db,
+    asked: &AskedOfNewIntent,
+) -> Result<WrittenOfNewIntent, Failure> {
+    goes_on(db)?;
+    let person = asked.person.as_str();
+    registered(db, person)?;
+    let subject = asked.subject.as_str();
+    intent::check_subject(subject).map_err(Failure::Refused)?;
+    if let Some(name) = &asked.name {
+        intent::check_name(name).map_err(Failure::Refused)?;
+    }
+    let body = asked.body.as_deref().map(str::as_bytes);
+    if let Some(body) = body {
+        entry::body_fits(body).map_err(Failure::Refused)?;
+    }
+    if let Some(stands) = intent::standing(db, subject)? {
+        return Ok(WrittenOfNewIntent::Stands(stands));
+    }
+    let name = match &asked.name {
+        Some(name) => name.clone(),
+        None => intent::free_name(db, subject)?,
+    };
+    let proposed = intent::version(&name, None, subject, body.map(crate::sha256_hex), None);
+    let read = read_up_to(db, person, asked.fixed)?;
+    let mut state = tables::load_state_for(
+        db,
+        &Scope {
+            intents: std::iter::once(name).collect(),
+            ..Scope::default()
+        },
+    )?;
+    tables::held_to(&mut state, person, &read);
+    let entry = Entry {
+        at: asked.at,
+        rules: judge::RULES,
+        actor: Actor::Person(person.to_owned()),
+        read: Some(read),
+        act: Act::IntentProposed {
+            intent: Box::new(proposed.clone()),
+        },
+    };
+    let signed = entry.signed_part();
+    if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
+        return Err(repeated(seq));
+    }
+    let signed_data = sign::signed_data(signed.as_bytes());
+    Ok(WrittenOfNewIntent::ToSign {
+        signed,
+        signed_data,
+        intent: proposed,
+    })
 }
 
 /// The act `asked` of its person on an intent, written from the tables on

@@ -241,7 +241,6 @@ dependencies = [
  "weir-resident",
  "weir-schema",
  "weir-sign",
- "weir-words",
  "yaml-rust2",
 ]
 
@@ -269,6 +268,7 @@ dependencies = [
  "wasm-bindgen",
  "weir-instance",
  "weir-sign",
+ "weir-words",
 ]
 
 [[package]]

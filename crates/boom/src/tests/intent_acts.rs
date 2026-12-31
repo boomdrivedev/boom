@@ -7,6 +7,9 @@
 //! a-person-accepts-rejects-or-splits-an-intents-version;
 //! an-intent-is-proposed-in-progress-done-or-canceled).
 //!
+//! So is a person's new intent, which the page asks for and `boom intent
+//! propose --key` writes (what-a-member-makes-is-approved-by-their-act).
+//!
 //! No key signs those: the store is the example `intents`, brought in as
 //! its events stand, and the key that a command asks for its signature
 //! keeps the bytes and makes none. The last tests sign, in a store of their
@@ -174,7 +177,7 @@ fn run(place: &mut Place, key: &Untouched, asked: &Value) -> boom::cli::Outcome 
 fn judged(place: &Place, asked: &Value) -> Result<Value, Failure> {
     place
         .opened()
-        .read(|db| boom_judge::host::act(&asked.to_string(), db))
+        .read(|db| boom_judge::host::act(&asked.to_string(), db).map_err(Failure::from))
         .map(|given| serde_json::from_str(&given).unwrap())
 }
 
@@ -398,7 +401,7 @@ fn each_refusal_of_an_act_on_an_intent() {
         (without("fixed"), "the act has no fixed"),
         (
             changed("act", json!("drop")),
-            "an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+            "an act on an intent is propose, accept, reject, split, done, reopen or cancel: drop is not",
         ),
         (
             changed("into", json!([{"name": "one-part", "subject": "One."}])),
@@ -972,4 +975,261 @@ fn a_mark_done_with_a_field_that_it_does_not_hold() {
                 .to_owned()
         )
     );
+}
+
+/// Ada's new intent of `subject`, as the page asks for it, read up to the
+/// last event of the example `intents`.
+fn new_intent(subject: &str) -> Value {
+    json!({
+        "act": "propose",
+        "subject": subject,
+        "person": "ada",
+        "at": 1_763_424_000,
+        "fixed": 15,
+    })
+}
+
+/// `asked` with `field` as `value`.
+fn with(asked: &Value, field: &str, value: Value) -> Value {
+    let mut asked = asked.clone();
+    asked[field] = value;
+    asked
+}
+
+/// The words with which the judge refuses `asked`.
+fn refusal(place: &Place, asked: &Value) -> String {
+    match judged(place, asked) {
+        Err(Failure::Refused(why)) => why,
+        other => panic!("the judge refuses {asked}: {other:?}"),
+    }
+}
+
+/// For the same words, person and time, the judge's signed part of a new
+/// intent is byte for byte what `boom intent propose --key` gives the
+/// person's key to sign, with a body, with an empty one and with none, and
+/// the answer names the version and the body as the signed part does.
+#[test]
+fn a_new_intents_bytes_are_the_commands() {
+    const NAME: &str = "refunds-within-a-day";
+    const SUBJECT: &str = "Each refund  reaches its buyer\u{2019}s bank within a day. ";
+    let (_, mut place, key) = intents();
+    let before = place.log();
+    for body in [
+        Some("# Refunds\r\n\nA buyer waits a day.\n"),
+        Some(""),
+        None,
+    ] {
+        let mut asked = with(&new_intent(SUBJECT), "intent", json!(NAME));
+        asked["body"] = json!(body);
+        place.at(asked["at"].as_u64().unwrap());
+        let file = body.map(|body| place.file("intent.md", body));
+        let mut args = vec!["intent", "propose", NAME, SUBJECT, "--key", "ada"];
+        if let Some(file) = &file {
+            args.extend(["--body", file]);
+        }
+        let outcome = place.run_with(&key, &args);
+        assert!(
+            outcome.stderr.contains("no one touched the key"),
+            "{asked}: {outcome:?}"
+        );
+        let message = key.message();
+        let given = judged(&place, &asked).unwrap();
+        assert_eq!(
+            given["signed"].as_str().unwrap(),
+            std::str::from_utf8(&message).unwrap()
+        );
+        assert_eq!(
+            URL_SAFE_NO_PAD
+                .decode(given["signed_data"].as_str().unwrap())
+                .unwrap(),
+            boom::sign::signed_data(&message)
+        );
+        let signed: Value = serde_json::from_slice(&message).unwrap();
+        assert_eq!(given["intent"], NAME);
+        assert_eq!(given["version"], signed["intent"]["version"]);
+        assert_eq!(
+            given["body"],
+            json!(body.map(|body| boom::sha256_hex(body.as_bytes())))
+        );
+        assert_eq!(given["body"], signed["intent"]["body"]);
+    }
+    assert_eq!(place.log(), before, "an act that no key signed is appended");
+}
+
+/// Ada's new intent, signed by her key over the judge's bytes, counts and
+/// is in progress at once. The same words then give the intent that stands,
+/// and other words that make the same name take a name of their own.
+#[test]
+fn a_new_intent_is_in_progress_once_its_person_signs() {
+    const SUBJECT: &str = "Each order ships within a day.";
+    const NAME: &str = "each-order-ships-within-a-day";
+    let place = Place::new();
+    let ada = place.made();
+    let asked = |subject: &str| {
+        let fixed = place.opened().last().unwrap();
+        with(&new_intent(subject), "fixed", json!(fixed))
+    };
+    let given = judged(&place, &asked(SUBJECT)).unwrap();
+    assert_eq!(given["intent"], NAME);
+    let signed = given["signed"].as_str().unwrap();
+    let logged = brought_signed(&place, &ada, signed, signed);
+    assert_eq!(logged["counted"], true, "{logged}");
+    let shown = place.json(&["intent", "show", NAME]);
+    assert_eq!(shown["state"], "in_progress");
+    assert_eq!(shown["words"]["version"], given["version"]);
+    assert_eq!(
+        judged(&place, &asked(SUBJECT)).unwrap(),
+        json!({"stands": {
+            "intent": NAME,
+            "version": given["version"],
+            "state": "in_progress",
+        }})
+    );
+    let second = judged(&place, &asked("Each order ships: within a day!")).unwrap();
+    assert_eq!(second["intent"], format!("{NAME}-2"));
+    let signed = second["signed"].as_str().unwrap();
+    let logged = brought_signed(&place, &ada, signed, signed);
+    assert_eq!(logged["counted"], true, "{logged}");
+    let third = judged(&place, &asked("Each order ships within a day?")).unwrap();
+    assert_eq!(third["intent"], format!("{NAME}-3"));
+}
+
+/// The subject of an intent that is proposed or in progress, in other case
+/// and with other spaces, gives that intent and nothing to sign, whatever
+/// name and body are asked. The subject of one that is done, canceled,
+/// rejected or split, or of a version that another replaced, makes a new
+/// intent.
+#[test]
+fn the_same_words_as_an_intent_that_stands() {
+    let (example, place, _) = intents();
+    let standing = [
+        (
+            CARD,
+            "in_progress",
+            " a CARD payment completes\tcheckout in  under a minute.",
+        ),
+        (
+            RETURNS,
+            "proposed",
+            "A buyer returns an order within a Month. ",
+        ),
+    ];
+    for (name, state, subject) in standing {
+        let version = example["tables"]["intent_versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap()["version"]
+            .clone();
+        let mut asked = new_intent(subject);
+        let stands = json!({"stands": {"intent": name, "version": version, "state": state}});
+        assert_eq!(judged(&place, &asked).unwrap(), stands);
+        asked["intent"] = json!("another-name");
+        asked["body"] = json!("More words.");
+        assert_eq!(judged(&place, &asked).unwrap(), stands);
+    }
+    for subject in [
+        "Each order ships within a day.",
+        "A buyer wraps a gift at checkout.",
+        "A wallet payment completes checkout in under a minute.",
+        "Users complete checkout in under a minute, on any device.",
+        "Users complete checkout in under a minute.",
+    ] {
+        let given = judged(&place, &new_intent(subject)).unwrap();
+        assert!(given["signed"].is_string(), "{given}");
+    }
+}
+
+/// The judge refuses a new intent that it does not read, or that would
+/// count for nothing, and the terminal says the same where it can be asked
+/// (wrong-input-is-one-table-of-cases-for-each-input).
+#[test]
+fn each_refusal_of_a_new_intent() {
+    let (example, place, key) = intents();
+    let good = new_intent("Each refund reaches its buyer within a day.");
+    let words = example["tables"]["intents"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["name"] == ORDERS)
+        .unwrap()["words"]
+        .as_str()
+        .unwrap();
+    let large = "a".repeat(262_145);
+    let shared = [
+        (
+            with(&good, "intent", json!(ORDERS)),
+            format!("an intent holds the name {ORDERS}: a new version of it amends its newest version, {words}"),
+        ),
+        (
+            with(&good, "intent", json!("Refunds_Fast")),
+            "an intent's name is kebab case, lowercase letters and digits in words joined by single hyphens: \"Refunds_Fast\" is not".to_owned(),
+        ),
+        (
+            with(&good, "subject", json!(" ")),
+            "an intent's subject is one line of words: this one is empty".to_owned(),
+        ),
+        (
+            with(&good, "subject", json!("One line.\nAnother.")),
+            "an intent's subject is one line: this one holds a line break".to_owned(),
+        ),
+        (
+            with(&good, "body", json!(large)),
+            "the body is 262 145 bytes: a body is 256 KiB or less".to_owned(),
+        ),
+    ];
+    for (asked, words) in shared {
+        assert_eq!(refusal(&place, &asked), words);
+        let file = asked["body"]
+            .as_str()
+            .map(|body| place.file("large.md", body));
+        let mut args = vec![
+            "intent",
+            "propose",
+            asked["intent"].as_str().unwrap_or("refunds-within-a-day"),
+            asked["subject"].as_str().unwrap(),
+            "--key",
+            "ada",
+        ];
+        if let Some(file) = &file {
+            args.extend(["--body", file]);
+        }
+        let outcome = place.run_with(&key, &args);
+        assert_eq!(outcome.code, 2, "{outcome:?}");
+        assert!(outcome.stderr.contains(&words), "{outcome:?}");
+    }
+    assert!(key.asked.lock().unwrap().is_empty());
+    let without = |field: &str| {
+        let mut asked = good.clone();
+        asked.as_object_mut().unwrap().remove(field);
+        asked
+    };
+    let unknown = |field: &str| {
+        format!("the act is not as boom reads it: unknown field `{field}`, expected one of `act`, `intent`, `subject`, `body`, `person`, `at`, `fixed`")
+    };
+    let cases = [
+        (without("subject"), "the act has no subject".to_owned()),
+        (without("person"), "the act has no person".to_owned()),
+        (without("at"), "the act has no at".to_owned()),
+        (without("fixed"), "the act has no fixed".to_owned()),
+        (with(&good, "version", json!(words)), unknown("version")),
+        (with(&good, "claim", json!(ORDERS)), unknown("claim")),
+        (
+            with(&good, "person", json!("zed")),
+            "no person zed is registered".to_owned(),
+        ),
+        (
+            with(&good, "fixed", json!(16)),
+            "the store's tree holds no head at entry 16".to_owned(),
+        ),
+    ];
+    for (asked, words) in cases {
+        assert_eq!(refusal(&place, &asked), words, "{asked}");
+    }
+    let stopped = json!({"number": 16, "event": "v7.RepositorySet"});
+    assert!(matches!(
+        judged(&place, &with(&good, "stopped", stopped)),
+        Err(Failure::NotRun(_))
+    ));
 }
