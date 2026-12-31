@@ -179,7 +179,7 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// signature. For an act on batches it gives too what the person reads
 /// before they sign: `takes`, each version that the act takes, its `claim`,
 /// `version` and `kind`, with `why` where `asked` does not name it, else
-/// null; `remains`, each narrative that goes on waiting though the act
+/// null; `remains`, each version that goes on waiting though the act
 /// touches it, with `why`; and `rests_on_closed`, each accepted `claim` and
 /// `version` with `on`, a source or cause of it that is rejected, withdrawn
 /// or a replaced draft, `now`, the version of that claim that counts, and

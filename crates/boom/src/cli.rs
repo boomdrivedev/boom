@@ -5443,7 +5443,7 @@ pub(crate) struct Accepts {
     remains: Vec<batch::Beside>,
 }
 
-/// Adds to an accept's answer each narrative of `remains`, which it left
+/// Adds to an accept's answer each version of `remains`, which it left
 /// waiting: a line of its words, and `remains` of its JSON, where there is
 /// one.
 fn remains_answer(
@@ -5597,11 +5597,7 @@ pub(crate) fn accept_takes(
         if takes.remains.is_empty() {
             closed.extend(takes.closed);
         }
-        for left in takes.remains {
-            if !remains.contains(&left) {
-                remains.push(left);
-            }
-        }
+        remains.extend(takes.remains);
     }
     if !closed.is_empty() {
         return Err(Failure::refused(format!(
@@ -5609,9 +5605,16 @@ pub(crate) fn accept_takes(
             batch::closed_refusal(&closed)
         )));
     }
+    let taken: Vec<Named> = entry
+        .iter()
+        .map(|(name, version)| Named {
+            name: name.clone(),
+            version: version.clone(),
+        })
+        .collect();
     Ok(Accepts {
         versions: entry,
-        remains,
+        remains: batch::still_waiting(&remains, &taken),
     })
 }
 
@@ -5776,7 +5779,7 @@ pub(crate) fn accept_versions(
 
 /// What an accept of `versions` takes, which the person reads before the
 /// key signs: each version with its kind, and what it takes out of force,
-/// then each narrative of `remains`, which goes on waiting, and each closed
+/// then each version of `remains`, which goes on waiting, and each closed
 /// version that one of `versions` rests on.
 fn accept_told(
     state: &State,
@@ -5820,7 +5823,7 @@ fn accept_told(
     told
 }
 
-/// Each narrative that goes on waiting though an act touches it, one on each
+/// Each version that goes on waiting though an act touches it, one on each
 /// line, which the person reads before the key signs.
 fn remains_told(remains: &[batch::Beside]) -> String {
     remains
@@ -5951,17 +5954,17 @@ fn accept_waiting(
     let waiting = store.read(|conn| batch::waiting(conn, accepter.as_deref()))?;
     let batches = &waiting.batches;
     let every = waiting.together(batches);
-    let versions: Vec<(String, String)> = every
+    let taken: Vec<Named> = every
         .versions()
         .into_iter()
-        .map(|named| (named.name.clone(), named.version.clone()))
+        .map(|one| one.entry())
         .collect();
-    let mut remains: Vec<batch::Beside> = Vec::new();
-    for left in every.taken.iter().flat_map(|batch| batch.remains()) {
-        if !remains.contains(left) {
-            remains.push(left.clone());
-        }
-    }
+    let left = every.taken.iter().flat_map(|batch| batch.remains());
+    let remains = batch::still_waiting(left, &taken);
+    let versions: Vec<(String, String)> = taken
+        .into_iter()
+        .map(|named| (named.name, named.version))
+        .collect();
     let command = batch::accept_command(every.taken.iter().copied(), &signing);
     let Some(key) = key else {
         let listed: Vec<Value> = batches

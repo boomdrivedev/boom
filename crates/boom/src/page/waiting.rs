@@ -157,7 +157,7 @@ fn notes_html(batch: &Batch) -> String {
 }
 
 /// What the person reads before they accept `batch`, where Boom takes its
-/// accept: each narrative that the accept leaves waiting, with why, and each
+/// accept: each version that the accept leaves waiting, with why, and each
 /// closed version that one of its versions rests on
 /// (the-book-and-the-drawer-take-notes-and-send-them).
 fn before_accept_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Failure> {
@@ -168,9 +168,16 @@ fn before_accept_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String
     for left in batch.remains() {
         let _ = writeln!(
             html,
-            "<p class=\"unheld\">An accept leaves the narrative {} waiting, as {}: send it back or drop it.</p>",
+            "<p class=\"unheld\">An accept leaves the {} {} waiting, as {}{}.</p>",
+            left.named.kind.as_str(),
             read_link(base, &left.named),
-            escape(&left.why)
+            escape(&left.why),
+            // Any other version waits for the narrative that brought it.
+            if left.named.kind == crate::claim::Kind::Narrative {
+                ": send it back or drop it"
+            } else {
+                ""
+            }
         );
     }
     let accepts: Vec<_> = batch
@@ -186,7 +193,7 @@ fn before_accept_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String
 }
 
 /// The fields that name to the page each version that the act of an
-/// elaboration's form takes, and each narrative that its accept leaves
+/// elaboration's form takes, and each version that its accept leaves
 /// waiting; nothing for a batch of another shape.
 fn versions_fields(batch: &Batch) -> String {
     if batch.elaboration().is_none() {

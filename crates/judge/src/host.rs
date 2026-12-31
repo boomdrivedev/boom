@@ -555,7 +555,7 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// (the-book-and-the-drawer-take-notes-and-send-them), each an array:
 /// `takes`, each version of the act in its order, its `claim`, `version` and
 /// `kind`, with `why` the act takes it where `text` does not name it, else
-/// null; `remains`, each narrative that goes on waiting though the act
+/// null; `remains`, each version that goes on waiting though the act
 /// touches it, with `why`; and `rests_on_closed`, each source or cause of an
 /// accepted version that is rejected, withdrawn or a replaced draft, the
 /// accepted `claim` and `version`, `on`, that source with its `status`,

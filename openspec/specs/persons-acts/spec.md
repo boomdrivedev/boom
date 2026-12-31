@@ -364,7 +364,7 @@ For each target of `boom accept` that is a version of a narrative, Boom SHALL pu
 
 ### Requirement: An accept says what it leaves waiting and what is closed
 
-Where `boom accept --correlation` or `boom accept --waiting` leaves a narrative of an elaboration waiting, since it includes a closed version, Boom SHALL name the narrative and why on standard error before the key signs, and in `remains` of its answer. Before the key signs, `boom accept` SHALL also write each closed version that a version of its entry rests on, by a source or a cause, as the judge gives it.
+Where `boom accept --correlation` or `boom accept --waiting` leaves a version waiting, a narrative that includes a closed version or what only that narrative brought, Boom SHALL name it and why on standard error before the key signs, and in `remains` of its answer. Before the key signs, `boom accept` SHALL also write each closed version that a version of its entry rests on, by a source or a cause, as the judge gives it.
 
 #### Scenario: The rest of an elaboration
 

@@ -1633,14 +1633,15 @@ pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<ser
         .iter()
         .map(|row| parsed(&row[0]))
         .collect();
-        // Of a batch that Boom takes, each narrative that its accept leaves
-        // waiting, with why.
+        // Of a batch that Boom takes, each version that its accept leaves
+        // waiting, with why: a narrative, and what only that one brought.
         let remains: Vec<Value> = read(
             "SELECT held.claim, held.version, held.kind, held.refused \
              FROM waiting_batch_versions AS held JOIN waiting_batches AS own \
              ON own.batch = held.batch AND own.shape = held.shape \
              WHERE held.batch = ? AND held.shape = ? AND own.refused IS NULL \
-             AND held.refused IS NOT NULL AND held.kind = 'narrative' ORDER BY held.position",
+             AND (held.kind = 'narrative' AND held.refused IS NOT NULL \
+             OR held.refused LIKE '% includes it, and goes on waiting') ORDER BY held.position",
             &key,
         )
         .into_iter()

@@ -1873,7 +1873,7 @@ impl Rows<'_> {
                 ))
             })?;
             let waits = named.status == Status::Proposed;
-            // The narrative that the batch's accept leaves waiting says why,
+            // A version that the batch's accept leaves waiting says why,
             // so a reader of the rows names it
             // (the-book-and-the-drawer-take-notes-and-send-them).
             let left = batch.remains().iter().find(|left| left.named == *named);

@@ -266,8 +266,9 @@ says so before the key signs.
 
 Once a rule of a narrative was sent back or dropped, `--correlation` and
 `--waiting` leave that narrative waiting and take the other versions of
-its elaboration. Boom names the narrative before the key signs, and in
-`remains` of the JSON answer. Send it back, or drop it.
+its elaboration. A version of another elaboration that only that narrative
+includes goes on waiting with it. Boom names each before the key signs, and
+in `remains` of the JSON answer. Send the narrative back, or drop it.
 
 `--waiting` lists what waits on a person, as the page "Waiting on you"
 gives it: each elaboration, two proposed versions or more of one

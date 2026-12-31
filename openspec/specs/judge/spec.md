@@ -578,12 +578,17 @@ Where one version alone of a correlation id waits, an act that names the id SHAL
 
 ### Requirement: An accept of an elaboration leaves out a narrative with a closed rule
 
-Where a narrative of an elaboration's batch includes a rejected, withdrawn, superseded or deprecated version, the accept of the batch SHALL leave the narrative waiting and take the other versions. The batch SHALL give the narrative and why in `remains`, and `refused` null. A send back and a drop of the batch SHALL take the narrative too. Where each version of the id is such a narrative, Boom SHALL refuse the accept, naming the closed versions.
+Where a narrative of an elaboration's batch includes a rejected, withdrawn, superseded or deprecated version, the accept of the batch SHALL leave waiting the narrative and each version of another origin that only such narratives include, and take the others. The batch SHALL give each and why in `remains`, and `refused` null. A send back and a drop of the batch SHALL take them too. Where each version of the id is such a narrative, Boom SHALL refuse the accept, naming the closed versions.
 
 #### Scenario: The accept of the rest after a drop
 
 - **WHEN** ada dropped one of five versions, which the batch's narrative includes, and boom's test asks for the accept of the batch
 - **THEN** the signed part names the three other versions, and `remains` names the narrative and says that the dropped version is rejected
+
+#### Scenario: A rule that only the narrative brought
+
+- **WHEN** the narrative left waiting also includes two waiting versions of `run-b`, one of which another narrative of the batch includes, and boom's test asks for the accept of the batch
+- **THEN** the signed part names that one, and `remains` names the other and says that the narrative includes it
 
 ### Requirement: An accept of a version alone names what it rests on
 
@@ -826,7 +831,7 @@ Two versions of an elaboration's batch in one act, each alone:
 
 ### Requirement: The module says what an act takes and what goes on waiting
 
-For an act on batches, the module's `act` SHALL give, beside `signed` and `signed_data`: `takes`, each version of `signed` in its order, with `claim`, `version`, `kind` and `why` the act takes it, null where the person named it; `remains`, each narrative that goes on waiting though the act leaves it out or takes a rule of it, in the same form; and `rests_on_closed`, each closed source or cause of an accepted version, with its `words`. An act on an intent SHALL give neither.
+For an act on batches, the module's `act` SHALL give, beside `signed` and `signed_data`: `takes`, each version of `signed` in its order, with `claim`, `version`, `kind` and `why` the act takes it, null where the person named it; `remains`, each version that goes on waiting though the act leaves it out or takes a rule of it, in the same form; and `rests_on_closed`, each closed source or cause of an accepted version, with its `words`. An act on an intent SHALL give neither.
 
 #### Scenario: A rule's narrative from the module
 

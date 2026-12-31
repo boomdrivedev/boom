@@ -172,9 +172,10 @@ pub struct Written {
     /// Of `takes`, each version that the act's batches do not name
     /// themselves, with why the act takes it.
     pub goes_with: Vec<Beside>,
-    /// Each narrative that goes on waiting though the act touches it: one
-    /// that an accept leaves out, since it includes a closed version, or one
-    /// that includes a version that a reject takes.
+    /// Each version that goes on waiting though the act touches it: a
+    /// narrative that an accept leaves out, since it includes a closed
+    /// version, a version that only that narrative brought into the batch, or
+    /// a narrative that includes a version that a reject takes.
     pub remains: Vec<Beside>,
     /// Each source or cause of an accepted version that is closed.
     pub rests_on_closed: Vec<RestsOnClosed>,
@@ -243,12 +244,8 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
             .map(|(_, batch)| *batch)
             .collect();
         with_what_it_rests_on(&waiting, &one_by_one, asked.batches.len() > 1, &versions)?;
-        let mut remains: Vec<Beside> = Vec::new();
-        for left in together.taken.iter().flat_map(|batch| batch.remains()) {
-            if !remains.contains(left) {
-                remains.push(left.clone());
-            }
-        }
+        let left = together.taken.iter().flat_map(|batch| batch.remains());
+        let remains = batch::still_waiting(left, &versions);
         (remains, batch::rests_on_closed(db, &versions)?)
     } else {
         (waiting.left_by_reject(&versions), Vec::new())

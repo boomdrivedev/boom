@@ -321,7 +321,7 @@ Boom SHALL compute the batches that wait on a person from the views: an elaborat
 
 ### Requirement: A batch says what its accept leaves waiting
 
-Under each batch that Boom does not refuse, the page SHALL name each narrative that the accept leaves waiting, with why, and each closed version that a version of the batch rests on. The form of an elaboration's batch SHALL give each such narrative in a field `remains`. An accept that would leave a narrative waiting that no such field gives SHALL ask no key and write nothing, and the page SHALL say that the batch's versions changed.
+Under each batch that Boom does not refuse, the page SHALL name each version that the accept leaves waiting, with why, and each closed version that a version of the batch rests on. The form of an elaboration's batch SHALL give each such version in a field `remains`. An accept that would leave a version waiting that no such field gives SHALL ask no key and write nothing, and the page SHALL say that the batch's versions changed.
 
 #### Scenario: The rest of an elaboration from the page
 

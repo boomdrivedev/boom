@@ -664,6 +664,84 @@ fn whole_accept_after_a_drop_leaves_the_narrative() {
     place.refused(&["accept", "--correlation", RUN_A, "--key", ada], &why);
 }
 
+/// A rule of another elaboration that only the narrative left waiting brought
+/// into the batch goes on waiting with it, and one that a narrative of the
+/// accept includes too goes.
+#[test]
+fn whole_accept_leaves_what_only_the_narrative_left_brought() {
+    let place = Place::new();
+    let ada = place.made();
+    let money = under(&place, RUN_A, MONEY, MONEY_WORDS, &[]);
+    let names = under(&place, RUN_A, "names-are-short", "A name is short.", &[]);
+    let lone = under(&place, RUN_B, REFUND, REFUND_WORDS, &[]);
+    let shared = under(&place, RUN_B, CENTS, CENTS_WORDS, &[]);
+    let story = telling(&place, RUN_A, STORY, &[&names, &lone, &shared], &[]);
+    let cart = telling(&place, RUN_A, "the-cart", &[&shared], &[]);
+    place.json(&["reject", &names, "--drop", "--key", &ada]);
+    let five = Five {
+        place,
+        ada,
+        money,
+        cents: shared,
+        refund: lone,
+        names,
+        story,
+    };
+    let (place, lone, shared) = (&five.place, &five.refund, &five.cents);
+    let left = [
+        (
+            five.story.clone(),
+            Some(format!("{} is rejected", five.names)),
+        ),
+        (
+            lone.clone(),
+            Some(format!("{} includes it, and goes on waiting", five.story)),
+        ),
+    ];
+    let mut going = list(&[&five.money, shared, &cart]);
+    going.sort();
+    let sorted = |mut versions: Vec<String>| {
+        versions.sort();
+        versions
+    };
+    let by_id = json!({ "correlation": RUN_A });
+    let given = five.given_by_the_module("accept", &by_id).unwrap();
+    assert_eq!(sorted(targets(&given["takes"])), going);
+    assert_eq!(whys(&given["remains"]), left);
+    // A send back and a drop of the whole take each version that waits in it.
+    for act in ["send_back", "drop"] {
+        let taken = five.by_the_module(act, &by_id).unwrap();
+        assert!(taken.contains(lone) && taken.len() == 5, "{taken:?}");
+    }
+    // Beside its own elaboration, the rule goes and only the narrative waits.
+    let mut both = five.asked(Ending::Accept, &[]);
+    both.batches = [RUN_A, RUN_B]
+        .map(|id| Head::Correlation(id.to_owned()))
+        .to_vec();
+    let act = place
+        .opened()
+        .read(|db| boom_judge::act::written(db, &both))
+        .unwrap();
+    assert!(act.takes.iter().any(|taken| taken.target() == *lone));
+    let waits: Vec<String> = act.remains.iter().map(|left| left.named.target()).collect();
+    assert_eq!(waits, list(&[&five.story]));
+    // The rows say the same.
+    let fold = super::fold::Fold::new();
+    for event in &super::fold::log(place) {
+        fold.fold(std::slice::from_ref(event));
+        support::held_to_the_judges_batches(&fold.tables, &format!("entry {}", event.number));
+    }
+
+    let answer = place.json(&["accept", "--correlation", RUN_A, "--key", &five.ada]);
+    assert_eq!(sorted(named_by(&last(place))), going);
+    assert_eq!(whys(&answer["remains"]), left);
+    let told = place.keys.told();
+    assert!(
+        told.contains(&format!("invariant {lone} goes on waiting: ")),
+        "{told}"
+    );
+}
+
 #[test]
 fn accept_of_all_that_waits_after_a_drop_names_the_narrative() {
     let (five, why) = one_dropped();

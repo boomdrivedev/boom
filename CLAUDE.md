@@ -163,7 +163,8 @@ waiting: an accept of a narrative takes its rules that wait, a send back of a
 rule takes its waiting narrative, and an accept that lacks a waiting source or
 cause of the version is refused, naming it. The accept of an elaboration's
 batch leaves waiting a narrative that includes a closed version, which the
-batch gives in `remains`, and takes the others. Beside an act's signed part the
+batch gives in `remains`, and each version of another origin that only such
+a narrative includes, and takes the others. Beside an act's signed part the
 judge gives what its person reads before they sign: each version that it takes
 with why, `takes`, what goes on waiting, `remains`, and each closed source or
 cause, `rests_on_closed`

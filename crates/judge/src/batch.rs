@@ -158,7 +158,8 @@ pub struct Takes {
     pub closed: Vec<Named>,
     /// Of `versions`, each narrative that the accept of an elaboration
     /// leaves waiting, since it includes a closed version, which its `why`
-    /// names; a send back and a drop take it
+    /// names, and each version of another origin that only such narratives
+    /// brought into the batch; a send back and a drop take them
     /// (the-book-and-the-drawer-take-notes-and-send-them).
     pub remains: Vec<Beside>,
 }
@@ -195,7 +196,11 @@ impl Takes {
 
     /// Each version of `other`, after its own.
     pub fn join(&mut self, other: Takes) {
-        self.remains.extend(other.remains);
+        for left in other.remains {
+            if !self.remains.iter().any(|seen| seen.named == left.named) {
+                self.remains.push(left);
+            }
+        }
         for named in other
             .versions
             .into_iter()
@@ -325,9 +330,11 @@ pub fn of_narrative(state: &State, name: &str, version: &Version) -> Takes {
 /// What the accept of the correlation id `id` takes: each proposed version
 /// of `state` that carries it, in the order proposed, and after a narrative
 /// each version that it includes, since the judge accepts the two together.
-/// A narrative that includes a closed version is left waiting and named, and
-/// the others go; where no version of the id would go, the closed versions
-/// refuse the accept (the-book-and-the-drawer-take-notes-and-send-them).
+/// A narrative that includes a closed version is left waiting and named, with
+/// each version that only such narratives bring, since the person's accept of
+/// the narrative is what would take it, and the others go; where no version of
+/// the id would go, the closed versions refuse the accept
+/// (the-book-and-the-drawer-take-notes-and-send-them).
 pub fn of_correlation(state: &State, id: &str) -> Takes {
     let mut carrying: Vec<(&str, &Version)> = state
         .claims
@@ -343,23 +350,52 @@ pub fn of_correlation(state: &State, id: &str) -> Takes {
         .collect();
     carrying.sort_by_key(|(_, version)| version.proposed_in);
     let mut takes = Takes::default();
-    let mut goes = false;
+    let mut going: Vec<Named> = Vec::new();
     for (name, version) in carrying {
         let mut each = of_version(state, name, version);
         if each.closed.is_empty() {
-            goes = true;
+            going.extend(each.versions.iter().cloned());
         } else {
+            let narrative = Named::of(name, version);
+            let why = format!("{} includes it, and goes on waiting", narrative.target());
+            let brought = each.versions.iter().filter(|named| **named != narrative);
+            let brought: Vec<Beside> = brought
+                .map(|named| Beside {
+                    named: named.clone(),
+                    why: why.clone(),
+                })
+                .collect();
             each.remains.push(Beside {
-                named: Named::of(name, version),
+                named: narrative,
                 why: closed_words(&each.closed),
             });
+            each.remains.extend(brought);
         }
         takes.join(each);
     }
-    if !goes {
+    if going.is_empty() {
         takes.remains.clear();
     }
+    takes.remains.retain(|left| !going.contains(&left.named));
     takes
+}
+
+/// Of `remains`, what the batches of one accept leave waiting, each version
+/// that goes on waiting after an accept that takes `taken`, one time: a
+/// version that one batch leaves can be taken by another.
+pub fn still_waiting<'a>(
+    remains: impl IntoIterator<Item = &'a Beside>,
+    taken: &[entry::Named],
+) -> Vec<Beside> {
+    let mut waiting: Vec<Beside> = Vec::new();
+    for left in remains {
+        if !taken.contains(&left.named.entry())
+            && !waiting.iter().any(|seen| seen.named == left.named)
+        {
+            waiting.push(left.clone());
+        }
+    }
+    waiting
 }
 
 /// What the accept of `name@version` takes: a narrative's, or the version
@@ -452,8 +488,8 @@ impl Batch {
             .map_or_else(|| self.head.target(), str::to_owned)
     }
 
-    /// The narratives that its accept leaves waiting, where Boom takes the
-    /// accept.
+    /// The versions that its accept leaves waiting, where Boom takes the
+    /// accept ([`Takes::remains`]).
     pub fn remains(&self) -> &[Beside] {
         if self.refused() {
             &[]
@@ -470,7 +506,7 @@ impl Batch {
     /// The batch in the one JSON form that `boom accept --waiting --json`
     /// gives, less its `command`, which names a machine's key: the command
     /// adds it, and an example ledger gives the batch without it. Where the
-    /// accept leaves a narrative waiting, `remains` gives each, with why.
+    /// accept leaves a version waiting, `remains` gives each, with why.
     pub fn json(&self) -> serde_json::Value {
         let named = |list: &[Named]| {
             list.iter()
