@@ -55,6 +55,7 @@ const pages = [
   ["an-agent-proposes", "/guides/an-agent-proposes/"],
   ["a-change-breaks-a-claim", "/guides/a-change-breaks-a-claim/"],
   ["importing-adrs", "/guides/importing-adrs/"],
+  ["keep-boom-host-running", "/guides/keep-boom-host-running/"],
   ["integrations", "/integrations/"],
   ["roadmap", "/roadmap/"],
 ].filter(([slug]) => !onlyPage || slug === onlyPage);

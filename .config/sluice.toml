@@ -92,7 +92,7 @@ require = [
   # "program:dist-x86_64-linux",
   # "program:dist-aarch64-linux",
   # "program:dist-aarch64-darwin",
-  # Off until an outside account holds data (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format).
+  # For main alone and never for a bolt, this waits until an outside account holds data (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format) and each Timber channel that .config/headwater.toml names has held a version.
   # "root:pins",
 ]
 systems = ["macos-arm64"]

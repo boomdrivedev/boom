@@ -25,6 +25,8 @@
 // booms-judge-crate-gives-each-level-with-the-claims-that-bind-it;
 // booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
 // a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
+// The module's answers in answers/module/ are held to the module too, byte
+// for byte.
 // boom's own test holds the machine's build to the same rows, batches,
 // pages, notes, sends, book, levels and acts (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
@@ -33,7 +35,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const folder = process.env.BOOM_JUDGE_WASM;
@@ -174,7 +176,10 @@ function replay(events, accepter, pages, acts) {
     book: JSON.parse(judge.book("", read)),
     levels: JSON.parse(judge.levels(read)),
     acts: acts.map(({ asked }) => {
-      const given = JSON.parse(judge.act(JSON.stringify(asked), read));
+      // An example gives what a person signs, and none of what they read
+      // before it.
+      const { signed, signed_data } = JSON.parse(judge.act(JSON.stringify(asked), read));
+      const given = { signed, signed_data };
       // The judge gives the authors of an act on claims alone.
       if ("intent" in asked) return { asked, ...given };
       return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
@@ -806,7 +811,13 @@ describe("the WebAssembly judge", () => {
       ),
     );
     db.close();
-    expect(Object.keys(given).sort()).toEqual(["signed", "signed_data"]);
+    expect(Object.keys(given).sort()).toEqual([
+      "remains",
+      "rests_on_closed",
+      "signed",
+      "signed_data",
+      "takes",
+    ]);
     expect(given.signed_data).toMatch(/^[A-Za-z0-9_-]+$/);
     const signedData = Buffer.from(given.signed_data, "base64url");
     const hash = createHash("sha512").update(given.signed).digest();
@@ -899,7 +910,7 @@ describe("the WebAssembly judge", () => {
       reader(db),
     );
     db.close();
-    expect(JSON.parse(listed)).toEqual({ signed, signed_data });
+    expect(JSON.parse(listed)).toMatchObject({ signed, signed_data });
   });
 
   test("answers two batches in one act: accepted at once, and sent back with a note each", () => {
@@ -1011,6 +1022,49 @@ describe("the WebAssembly judge", () => {
     expect(listed).toEqual([of(rule)]);
     expect(dropped).toEqual([of(rule)]);
     expect(back).toEqual([of(rule), of(story)]);
+  });
+
+  test("says beside the signed part what an act takes with a version, and what goes on waiting", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const rule = batch.versions.find(({ kind }) => kind === "invariant");
+    const story = batch.versions.find(({ kind }) => kind === "narrative");
+    const target = ({ claim, version }) => `${claim}@${version}`;
+    const waits = ({ claim, version, kind }, why) => ({ claim, version, kind, why });
+    const beside = (named, why, notes = []) => ({ ...waits(named, why), notes });
+    const db = loaded(example.events);
+    const act = (ending, { claim, version }) =>
+      JSON.parse(
+        judge.act(
+          JSON.stringify({
+            act: ending,
+            claim,
+            version,
+            alone: true,
+            person: example.accepter,
+            at: JSON.parse(last.args.signed).at,
+            fixed: last.number,
+            ...(ending === "accept" ? {} : { reason: "Not now." }),
+          }),
+          reader(db),
+        ),
+      );
+    const accept = act("accept", story);
+    const back = act("send_back", rule);
+    const drop = act("drop", rule);
+    db.close();
+    expect(accept.takes).toEqual([
+      beside(story, null),
+      beside(rule, `${target(story)} includes it`),
+    ]);
+    expect(back.takes).toEqual([
+      beside(rule, null),
+      beside(story, `it includes ${target(rule)}, which is sent back`, batch.notes),
+    ]);
+    expect(back.remains).toEqual([]);
+    expect(drop.takes).toEqual([beside(rule, null)]);
+    expect(drop.remains).toEqual([waits(story, `it includes ${target(rule)}`)]);
   });
 
   test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {
@@ -1510,4 +1564,52 @@ describe("the WebAssembly judge", () => {
       }
     `);
   });
+});
+
+/**
+ * The calls of the module whose answers answers/module/ holds, each its
+ * file, the example whose events the tables hold, the function and its
+ * arguments, `with`, or the number of the event that is its argument, which
+ * the tables then hold each event before. `joined` gives fields of its first
+ * argument in parts, joined here so that no file of the tree holds a secret's
+ * form. boom's program that makes the files reads the same list (crates/boom/examples/answers/main.rs).
+ */
+const calls = JSON.parse(readFileSync(join(import.meta.dir, "../../answers.json"), "utf8"));
+const answersFolder = join(import.meta.dir, "../../../../answers/module");
+
+/**
+ * What the module gives for a call of `calls`, or the words of the error that
+ * it throws, as `text`, and the error's `secret`, where it has one, as JSON
+ * text.
+ */
+function answered({ example: name, call, with: given = [], joined = {}, event }) {
+  const { events } = examples.find((example) => example.name === name);
+  const held = event === undefined ? events : events.filter(({ number }) => number < event);
+  const values = event === undefined ? structuredClone(given) : [events[held.length]];
+  for (const [field, parts] of Object.entries(joined)) {
+    values[0][field] = parts.join("");
+  }
+  const args = values.map((value) => (typeof value === "string" ? value : JSON.stringify(value)));
+  const db = loaded(held);
+  try {
+    // Of the functions listed, these two read no table.
+    const reads = call === "tables" || call === "stopped" ? [] : [reader(db)];
+    return { text: judge[call](...args, ...reads) };
+  } catch (error) {
+    return { text: error.message, secret: error.secret && JSON.stringify(error.secret) };
+  } finally {
+    db.close();
+  }
+}
+
+describe("the module's answers that Boom keeps", () => {
+  for (const call of calls) {
+    test(`gives answers/module/${call.file}`, () => {
+      const { text, secret } = answered(call);
+      expect(text).toBe(readFileSync(join(answersFolder, call.file), "utf8"));
+      const place = join(answersFolder, call.file.replace(/\.thrown\.txt$/, ".thrown.json"));
+      const kept = call.file.endsWith(".thrown.txt") && existsSync(place);
+      expect(secret).toBe(kept ? readFileSync(place, "utf8") : undefined);
+    });
+  }
 });

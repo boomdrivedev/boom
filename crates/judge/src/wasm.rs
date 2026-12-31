@@ -162,7 +162,10 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// signed part answers all of them, or the `Error`'s message starts with
 /// the batch that refuses it, `the batch of <claim>@<version>`. `alone`
 /// true beside a `claim` and a `version` names that one version, whatever
-/// batch it waits in, and the others of the batch go on waiting. For an
+/// batch it waits in, and the others of the batch go on waiting. An accept
+/// of a narrative takes each waiting version that it includes, and a send
+/// back, of a batch or of a version alone, each waiting narrative that
+/// includes a version that it takes. For an
 /// intent, it gives
 /// `intent`, the intent's name, in place of `claim`, no `reason`, and as
 /// `act` `accept`, `reject` or `split` of the `version` that waits, or
@@ -180,7 +183,14 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// text of `signed`, the signed part as the person's key
 /// signs it, and `signed_data`, the base64url with no padding of the
 /// bytes that a signature signs over it, the challenge of a passkey's
-/// signature. Throws an `Error` that says why where it does not read
+/// signature. For an act on batches it gives too what the person reads
+/// before they sign: `takes`, each version that the act takes, its `claim`,
+/// `version` and `kind`, with `why` where `asked` does not name it, else
+/// null, and `notes`, those that a send back names on it; `remains`, each version that goes on waiting though the act
+/// touches it, with `why`; and `rests_on_closed`, each accepted `claim` and
+/// `version` with `on`, a source or cause of it that is rejected, withdrawn
+/// or a replaced draft, `now`, the version of that claim that counts, and
+/// the same in `words`. Throws an `Error` that says why where it does not read
 /// `asked`, where the judge refuses the act, or where `read` throws or
 /// gives no rows. Where a text of `asked` but a correlation id holds a
 /// secret's form, that `Error` alone has `secret`, the place and no part of

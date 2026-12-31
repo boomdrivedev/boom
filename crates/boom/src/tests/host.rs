@@ -643,11 +643,14 @@ fn a_store_held_past_the_limit() {
 }
 
 /// Starts `boom host` on a thread of the test, with its keys in memory.
-fn start_in_thread(folder: &Path, accounts_folder: Option<&Path>) -> Result<(), boom::Failure> {
+fn start_in_thread(
+    folder: &Path,
+    accounts_folder: Option<&Path>,
+) -> Result<host::Woken, boom::Failure> {
     let at = folder.to_path_buf();
     let attached = accounts_folder.map(accounts);
     std::thread::spawn(move || host::run(&at, attached));
-    host::answers(folder)
+    host::answers(folder).map(|()| host::Woken::Answers(None))
 }
 
 /// Attaches the place's host for `drives`, in the accounts folder of its
@@ -809,6 +812,7 @@ fn boom_host_ends_when_idle() {
         let run = host::Resident {
             identity: host::Identity::own(),
             log: host::Log::to(lines.clone()),
+            managed: false,
         }
         .start(&folder)
         .unwrap();

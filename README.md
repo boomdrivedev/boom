@@ -127,6 +127,11 @@ claims that hold.
   acts with the example's `waiting`, `closed`, `pages`, `unsent`,
   `sends`, `book`, `levels` and `acts`: boom's own tests hold the machine's build, and bun holds
   the WebAssembly module.
+- **Boom's answers for each tool that reads them.** `answers/` holds one
+  bare file for each answer of a command, or of the judge's module, that
+  another tool or the cloud's page reads, refusals too, as Boom printed it.
+  Boom makes them from the example ledgers, and a test fails where a file is
+  not what Boom answers. `answers/README.md` says who reads each.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
   in an event. boom keeps it by its fingerprint in the drive's own
@@ -376,8 +381,8 @@ claims that hold.
   address that the host gives. Each paragraph of a page gives each note
   on that version at that paragraph. The page also gives each note on
   another version of the claim, with the words of its paragraph in that
-  version. Each batch that waits gives the notes that its send back
-  names. A note has one form wherever boom shows it: on a page, in a
+  version. Each batch that waits gives the notes on its claims
+  that its send back names. A note has one form wherever boom shows it: on a page, in a
   batch, in `boom show` and in `boom query --elaboration`. The crate
   gives the design book: the book that the table `book` keeps, or the
   book of another outline, computed from the tables. `boom show
@@ -471,15 +476,27 @@ claims that hold.
   signed, so `boom host` may end and other commands write while the
   person touches the key, and the act still commits. A
   write to a drive that a `host.toml` names starts `boom host`, so its
-  events sync. A read starts none, but where it waits for the Boom of a
+  events sync. The computer's service manager, launchd or systemd, starts
+  it for the command, so it goes on when the agent or the shell that ran
+  the command ends, and it holds nothing of theirs. Where the service
+  manager refuses, or the command may not open the socket of `boom host`,
+  as in a sandbox, boom starts none: it says why in one line and commits
+  with the store opened alone, and the next `boom host` sends the events.
+  The command gives `boom host` the accounts folder that it reads, as
+  `--accounts`. A read starts none, but in place of an older one that it
+  had end, or where it waits for the Boom of a
   drive that the computer joined. A command of a newer version than the
-  `boom host` that answers it has it take over, one time, and goes on as
-  where none answers once it has ended. An older command, and one of no
+  `boom host` that answers it has it take over, one time, and starts the
+  new one where the drive syncs. An older command, and one of no
   version, uses it as it is and never ends it, and `boom host` refuses
   an ask to end from them, naming why. A write from a boom older than
   the newest version that has run as `boom host` starts none, says why
   on its standard error, and commits with the store opened alone; the
-  next `boom host` of that version or newer sends its events. For a drive of the cloud, `boom host`
+  next `boom host` of that version or newer sends its events. A computer's
+  service manager can keep `boom host` running, by `boom host --managed`,
+  as [Keep boom host running](https://boom.boomdrive.dev/guides/keep-boom-host-running/)
+  says: it takes the place of one that a command started, does not end
+  for being idle, and leads each store that syncs from its start. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
   for at most 15 seconds, and commits where it cannot send them. It
   sends the files of each event that waits to push, each minute until
@@ -488,7 +505,8 @@ claims that hold.
   bytes match its size and fingerprint. A fetch never holds a command,
   and after a fetch that leaves a file lacking, it fetches nothing for
   that drive for a minute. Where the cloud refuses its token, it sends
-  and fetches nothing for that drive for an hour. `boom host` ends once
+  and fetches nothing for that drive for an hour. A `boom host` that a
+  command started ends once
   no command has asked for ten minutes and no event waits to sync.
   `boom host` keeps the newest version that has run as it in
   `resident/newest` of the folder of boom's stores, raised at each start
@@ -791,8 +809,12 @@ claims that hold.
   The person answers the versions of an elaboration together or one at a
   time, and the others go on waiting. Where an accept takes only some of
   them and one rests, by its source or its cause, on a version that still
-  waits, boom refuses it and names the version to accept with it. A send
-  back of some of them takes each waiting narrative that includes one.
+  waits, boom refuses it and names the version to accept with it, or what
+  the accept waits for where boom refuses that version too. A send back
+  takes each waiting narrative that includes a version sent back, whatever
+  batch it waits in, and `boom page` names it above the buttons. Once a
+  rule was sent back or dropped, the accept of the rest leaves its
+  narrative waiting and names it.
   Before the key signs, boom lists each version that the entry takes.
   `boom accept --waiting` lists each batch with its one command, and
   with the key accepts them all. `boom page` gives them first, under
@@ -1153,6 +1175,7 @@ tag.
 | `crates/boom-program` | the program `boom`, a thin command line over the engine, which alone names the files it was built from, and the end-to-end tests that run it |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, the signed part of a person's note, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |
+| `answers/` | each answer of Boom that another tool or the cloud's page reads, a bare file as Boom printed it, which `moon run boom:answers` makes from the examples and boom's tests hold to what Boom answers (`answers/README.md`) |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `check-schemas.sh` | the schemas task, `root:schemas`: no JSON file of the tree is a schema file of a store |

@@ -1732,7 +1732,7 @@ fn accept_commands_quote_an_id() {
 
 /// `fields` sent as a form of the page to `waiting/act`, answered once the
 /// act has ended.
-fn act_sent(page: &Served, fields: &[(&str, &str)]) -> Response {
+pub(super) fn act_sent(page: &Served, fields: &[(&str, &str)]) -> Response {
     let encoded = |text: &str| -> String {
         text.bytes()
             .map(|byte| {
@@ -1760,7 +1760,7 @@ fn act_sent(page: &Served, fields: &[(&str, &str)]) -> Response {
 }
 
 /// The section of the batch `at` in `html`.
-fn section<'a>(html: &'a str, at: &str) -> &'a str {
+pub(super) fn section<'a>(html: &'a str, at: &str) -> &'a str {
     let start = html
         .find(&format!("id=\"{at}\">\n<p class=\"hd\""))
         .unwrap_or_else(|| panic!("no batch {at}: {html}"));
@@ -1768,7 +1768,7 @@ fn section<'a>(html: &'a str, at: &str) -> &'a str {
 }
 
 /// The value of each field `name` of the forms in `html`.
-fn values<'a>(html: &'a str, name: &str) -> Vec<&'a str> {
+pub(super) fn values<'a>(html: &'a str, name: &str) -> Vec<&'a str> {
     let opening = format!("name=\"{name}\" value=\"");
     html.match_indices(&opening)
         .map(|(at, _)| {

@@ -2,8 +2,9 @@
 
 ## Purpose
 The one published schema set that boom's tree pins and builds its
-store's events from, the one file that names the branch its updates come
-from, and the check that fails a schema file of boom's own.
+store's events from, the one file that names the branch or the channel that
+each pin of our other repositories comes from, and the check that fails a
+schema file of boom's own.
 
 ## Requirements
 
@@ -64,9 +65,27 @@ The gate of `main` and of each bolt SHALL fail each JSON file in boom's tree tha
 - **WHEN** `headwater check` reads boom's tree
 - **THEN** it names the commit of `schemas` in `devenv.lock` and the branch that `.config/headwater.toml` names
 
-### Requirement: No gate holds the pin to the branch
+### Requirement: Each producer that boom pins has one entry
 
-The gate of `bolt/*` SHALL NOT require `root:pins`, by its name or by a tag that the task has. The gate of `main` SHALL NOT require it until an account outside our own holds data in Boomdrive.
+`.config/headwater.toml` SHALL name each repository of ours that `devenv.yaml` or `Cargo.lock` pins, those of `boomdrivedev` and the fork that holds LiveStore's Rust crates, in one entry: a branch, or a channel of Timber. It SHALL name no other repository.
+
+#### Scenario: The producers named
+
+- **WHEN** boom's tests read `.config/headwater.toml`, `devenv.yaml` and `Cargo.lock`
+- **THEN** the repositories that the entries name are those that the two files pin, each named one time, and each entry names a branch or a channel
+
+### Requirement: A change of any pin runs the check of the pins
+
+The inputs of `root:pins` SHALL hold `.config/headwater.toml` and each lock and manifest that `headwater check` reads a pin from: those of devenv, of the flake, of Cargo and of the site, and the workflows.
+
+#### Scenario: The inputs of the task
+
+- **WHEN** boom's tests read the inputs of `root:pins` in `moon.yml`
+- **THEN** they hold each of those files
+
+### Requirement: No gate holds a pin to its channel yet
+
+The gate of `bolt/*` SHALL NOT require `root:pins`, by its name or by a tag that the task has. The gate of `main` SHALL NOT require it until an account outside our own holds data in Boomdrive and each Timber channel that `.config/headwater.toml` names has held a version.
 
 #### Scenario: What each gate requires
 

@@ -1,7 +1,35 @@
-# The branch that the updates of each producer's pin come from, which this file
-# alone names
+# The channel or the branch that each pin of another repository of ours comes
+# from, which this file alone names
 # (dependency-channels-are-named-in-headwater-and-checked-in-the-merge-gate).
-# No build reads it: devenv.yaml pins one commit.
+# No build reads it: devenv.yaml and Cargo.toml pin one commit or one tag.
+# `headwater check`, which root:pins runs, holds each pin to its entry.
+
+# Pinned by a commit, or at a tag that no Timber channel holds.
+[[git]]
+identities = [
+  "pkg:github/boomdrivedev/boomdrive",
+  "pkg:github/boomdrivedev/plugin-openspec",
+  "pkg:github/boomdrivedev/weir",
+]
+branch = "main"
+
+# The published schemas, in an entry of their own: their branch is chosen
+# apart from the others'.
 [[git]]
 identities = ["pkg:github/boomdrivedev/schemas"]
 branch = "main"
+
+# LiveStore's Rust crates, from our fork, at the revision that weir's workspace
+# names (each-tool-takes-livestores-rust-crates-at-weirs-source-and-revision).
+[[git]]
+identities = ["pkg:github/afterthought/livestore-contrib"]
+branch = "rust-write-cost-for-pins"
+
+# Pinned at a version that Timber publishes.
+[[timber]]
+identities = [
+  "pkg:github/boomdrivedev/flume",
+  "pkg:github/boomdrivedev/headwater",
+  "pkg:github/boomdrivedev/sluice",
+]
+channel = "beta"

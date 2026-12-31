@@ -1,0 +1,1 @@
+{"format":"boom-refused/1","refused":{"reason":"an intent's name is kebab case, lowercase letters and digits in words joined by single hyphens: \"Gifts\" is not"}}
