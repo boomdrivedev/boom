@@ -497,6 +497,7 @@
         "chapter": "",
         "section": "",
         "place": null,
+        "heading": null,
         "version": "5ca961797ac6",
         "title": "Boom, end to end",
         "status": "accepted",
@@ -504,6 +505,7 @@
         "body": null
       }
     ],
+    "book_headings": [],
     "levels": [
       {
         "level": "system",

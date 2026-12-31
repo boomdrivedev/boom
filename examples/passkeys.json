@@ -184,6 +184,7 @@
     "blobs": [],
     "files": [],
     "book": [],
+    "book_headings": [],
     "levels": [
       {
         "level": "system",
