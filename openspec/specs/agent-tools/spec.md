@@ -56,7 +56,7 @@ record 0011).
 #### Scenario: Each command served or absent
 
 - **WHEN** boom reads its commands from the definition of its command line
-- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Boom names `terms check`, `approve`, `append`, `host`, `import ledger`, `intent accept`, `intent reject`, `intent split`, `intent done`, `intent reopen`, `intent cancel` and `intent acts` as absent. Each argument of a served command is an argument of its tool, except `key`, `store`, `drive` and `json`
+- **THEN** boom serves each command as a tool or names it as absent, and no command is both. Boom names `terms check`, `approve`, `append`, `host`, `import ledger`, `status`, `intent accept`, `intent reject`, `intent split`, `intent done`, `intent reopen`, `intent cancel` and `intent acts` as absent. Each argument of a served command is an argument of its tool, except `key`, `store`, `drive` and `json`
 
 #### Scenario: A term proposed through its tool
 

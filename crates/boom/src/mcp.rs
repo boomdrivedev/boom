@@ -83,6 +83,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "it checks the whole log and builds the views again, a check a person or a host's schedule runs",
     ),
     (
+        "status",
+        "the tool that runs the work asks it before it starts an agent, and each tool that writes says itself where the drive's rules are signed",
+    ),
+    (
         "repo add",
         "registering a repository is an owner's act, signed with their security key",
     ),
