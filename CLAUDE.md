@@ -157,7 +157,10 @@ waiting: an accept of a narrative takes its rules that wait, a send back of a
 rule takes its waiting narrative, and an accept that lacks a waiting source or
 cause of the version is refused, naming it. It writes the signed part of a person's accept, reject, split, mark
 done, reopen or cancel of an intent the same way, and `boom intent`
-writes its acts through it. It prepares a person's note, its signed part
+writes its acts through it. It writes a person's own new intent too, for the
+page: the bytes that `boom intent propose --key` gives their key, a name made
+from the subject where none is given, and the intent that stands in place of
+them where one that is proposed or in progress has the same subject. It prepares a person's note, its signed part
 and its name, with no bytes to sign, and `boom note` and `boom page`
 append what it prepares, with no signature. It gives the authors of a
 person's accept or reject: the person,

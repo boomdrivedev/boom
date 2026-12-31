@@ -1097,13 +1097,54 @@ describe("the WebAssembly judge", () => {
         "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`, \`starts\`",
         "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
         "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
-        "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+        "another act": "Error: an act on an intent is propose, accept, reject, split, done, reopen or cancel: drop is not",
         "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
         "no intent": "Error: the act has no claim",
         "what a reject starts": "Error: only an accept names what it starts: this act is reject",
         "what an accept starts, in no digest": "Error: an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not",
       }
     `);
+  });
+
+  test("gives a member's own new intent to sign, or the intent that stands with its words", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const asked = {
+      act: "propose",
+      subject: "Each refund reaches its buyer within a day.",
+      body: "A buyer waits a day.\n",
+      person: example.accepter,
+      at: 1763424000,
+      fixed: example.events.at(-1).number,
+    };
+    const db = loaded(example.events);
+    const act = (fields) =>
+      JSON.parse(judge.act(JSON.stringify({ ...asked, ...fields }), reader(db)));
+    const given = act({});
+    const stands = act({ subject: "a buyer returns  an order within a month." });
+    expect(() => act({ subject: "" })).toThrow("this one is empty");
+    expect(() => act({ version: given.version })).toThrow("unknown field `version`");
+    db.close();
+    const { intent, ...entry } = JSON.parse(given.signed);
+    const body = createHash("sha256").update(asked.body).digest("hex");
+    expect(entry).toMatchObject({
+      act: "intent_proposed",
+      at: asked.at,
+      actor: { person: asked.person },
+    });
+    expect(intent).toEqual({
+      name: "each-refund-reaches-its-buyer-within-a-day",
+      version: given.version,
+      base: null,
+      subject: asked.subject,
+      body,
+    });
+    expect([given.intent, given.body]).toEqual([intent.name, body]);
+    const hash = createHash("sha512").update(given.signed).digest();
+    expect(Buffer.from(given.signed_data, "base64url").subarray(-64)).toEqual(hash);
+    const { name, version } = example.tables.intent_versions.find(
+      (row) => row.name === "returns-within-a-month",
+    );
+    expect(stands).toEqual({ stands: { intent: name, version, state: "proposed" } });
   });
 
   test("gives no bytes to sign where its host says that an event stopped the tables", () => {

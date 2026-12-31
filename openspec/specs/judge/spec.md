@@ -580,6 +580,48 @@ Where an accept takes a version named alone whose source or cause still waits, a
 - **WHEN** ada split `checkout-in-under-a-minute@<v>` into two intents, and boom's test asks the judge for ada's split of the same version into two other intents
 - **THEN** the judge refuses it, saying that the version is `rejected` and waits on no answer
 
+### Requirement: The judge writes a person's own new intent
+
+`boom-judge` SHALL write, from the store's tables alone, the signed part of the first version of a person's new intent, byte for byte what `boom intent propose --key` gives their key for the same name, subject, body, person, time and place read. It SHALL refuse, in the words of the command, a name that an intent holds with other words, a name that is not kebab case, a subject that is empty or of two lines, and a body over 256 KiB.
+
+#### Scenario: The bytes of a new intent are the command's
+
+- **WHEN** boom's test runs `boom intent propose` with ada's key on the example `intents`, with a body, with an empty one and with none, and asks the judge for the same intent
+- **THEN** the judge's `signed` is the key's bytes, and its `signed_data` the bytes that a signature signs over them
+
+#### Scenario: A new intent signed
+
+- **WHEN** ada's key signs the judge's bytes, and the sync brings the event
+- **THEN** the entry counts, and the intent is `in_progress`
+
+#### Scenario: A new intent that is refused
+
+- **WHEN** boom's test asks the judge, and the command, for a new intent by the name `orders-ship-in-a-day` with other words, by the name `Refunds_Fast`, with an empty subject, with a subject of two lines, and with a body of 262 145 bytes
+- **THEN** each refuses it with the same words, and no key is asked to sign
+
+### Requirement: The judge names a new intent from its subject
+
+Where a new intent is asked for with no name, the judge SHALL make one from the subject: its first words in kebab case, eight words and 60 characters at most, or `intent` where no word fits a name. Where an intent holds that name, whatever its state, the judge SHALL add the first free number from 2.
+
+#### Scenario: A second intent of one name
+
+- **WHEN** an intent holds the name `each-order-ships-within-a-day`, and ada's new intent is asked for with the subject `Each order ships: within a day!`
+- **THEN** its name is `each-order-ships-within-a-day-2`
+
+### Requirement: The same words open the intent that stands
+
+Where the words, or the version that waits, of an intent that is `proposed` or `in_progress` have the subject of a new intent, spaces and case apart, the judge SHALL name that intent, the version and its state, and give nothing to sign, whatever name and body were asked for. An intent in another state SHALL not stand in the way.
+
+#### Scenario: The subject of an intent that waits
+
+- **WHEN** `returns-within-a-month` waits, and ada's new intent has its subject in other case and with other spaces
+- **THEN** the judge gives `returns-within-a-month`, its version and `proposed`, and no signed part
+
+#### Scenario: The subject of an intent that is done
+
+- **WHEN** `orders-ship-in-a-day` is `done`, and ada's new intent has its subject
+- **THEN** the judge gives a signed part of a new intent
+
 ### Requirement: An accept of an intent holds what it starts as asked
 
 Where a person's accept of an intent's version is asked for with `starts`, 64 lowercase hexadecimal characters, the signed part that the judge writes SHALL hold `starts` as given, right after `answer`. The judge SHALL refuse a `starts` of another form, and one with any other act.
@@ -776,6 +818,20 @@ The module's `act` SHALL take an act on an intent as JSON text of `act` (`accept
 
 - **WHEN** the WebAssembly test replays the example `intents` and asks the module for each of its acts on an intent
 - **THEN** the module gives each act's `signed` and `signed_data` as the example holds them
+
+### Requirement: The module takes a person's new intent
+
+The module's `act` SHALL take a new intent as JSON text of `act` `propose`, `subject`, `person`, `at`, `fixed` and an optional `intent`, its name, and `body`, its text. It SHALL give `signed` and `signed_data`, with the name as `intent`, the `version` and the body's fingerprint as `body`, or null. Where an intent stands with the same words, it SHALL give `stands` alone: its `intent`, `version` and `state`. It SHALL refuse any other field, naming it.
+
+#### Scenario: A new intent from the module
+
+- **WHEN** the WebAssembly test asks the module, after the example `intents`, for a new intent with a body and no name
+- **THEN** the module gives its signed part, the name made from its subject, and the SHA-256 of the body
+
+#### Scenario: An intent that stands
+
+- **WHEN** the WebAssembly test asks for the subject of the intent that waits in the example
+- **THEN** the module gives `stands`, with that intent's name, version and state, and nothing to sign
 
 ### Requirement: The module refuses an act that it does not read
 

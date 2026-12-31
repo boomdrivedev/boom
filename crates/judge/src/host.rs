@@ -26,7 +26,8 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::act::{
-    self, Asked, AskedOfIntent, AskedOfNote, Ending, Head, IntentMove, Made, WrittenOfIntent,
+    self, Asked, AskedOfIntent, AskedOfNewIntent, AskedOfNote, Ending, Head, IntentMove, Made,
+    WrittenOfIntent, WrittenOfNewIntent,
 };
 use crate::batch::{self, Batch, Closed, Shape};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
@@ -422,6 +423,29 @@ struct IntentActFields {
     starts: Option<String>,
 }
 
+/// The fields that a person's new intent takes, in the order a refusal
+/// looks for them; `intent` and `body` may be left out.
+const NEW_INTENT_FIELDS: [&str; 5] = ["act", "subject", "person", "at", "fixed"];
+
+/// A person's new intent as `act` reads it, its numbers read apart
+/// ([`whole`]).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewIntentFields {
+    #[serde(rename = "act")]
+    _act: Value,
+    #[serde(default)]
+    intent: Option<String>,
+    subject: String,
+    #[serde(default)]
+    body: Option<String>,
+    person: String,
+    #[serde(rename = "at")]
+    _at: Value,
+    #[serde(rename = "fixed")]
+    _fixed: Value,
+}
+
 /// An intent that a split makes, as `act` reads it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -487,7 +511,7 @@ fn move_of(word: &str, into: Vec<Made>, starts: Option<String>) -> Result<Intent
         "cancel" => IntentMove::Cancel,
         other => {
             return Err(format!(
-            "an act on an intent is accept, reject, split, done, reopen or cancel: {other} is not"
+            "an act on an intent is propose, accept, reject, split, done, reopen or cancel: {other} is not"
         ))
         }
     };
@@ -558,8 +582,18 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// makes, each its `name` and its `subject`. An accept may give `starts`,
 /// the digest of what it starts, 64 lowercase hexadecimal characters, which
 /// the signed part then holds as given; where one press accepts several
-/// intents, the host asks for each accept with the same digest. An act on a
-/// batch or on an intent may give `stopped`, the
+/// intents, the host asks for each accept with the same digest.
+/// A person's new intent gives `act` `propose`, `subject`, one line, and,
+/// where it has them, `intent`, its name, and `body`, the rest of its words
+/// as text; it gives no `version`, which the judge computes. With no name,
+/// the judge makes one from the subject that no intent holds. Its answer
+/// gives, beside `signed` and `signed_data`, `intent`, the name, `version`,
+/// and `body`, the fingerprint by which the event names the body that it
+/// carries, or null. Where an intent that is proposed or in progress has the
+/// same subject, spaces and case apart, there is nothing to sign, and the
+/// answer is `stands` alone: that intent's name as `intent`, its `version`
+/// with the subject and its `state`.
+/// An act on a batch or on an intent may give `stopped`, the
 /// event that stopped the host's tables as [`stopped`] gives it, its
 /// `number`, its `event` and its `rules`, or null: the judge reads the
 /// tables and no log, so only the host knows it, and it gives no bytes to
@@ -571,9 +605,12 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `starts` with an act on an intent that is no accept,
 /// or repeats an act that the log holds from the person, and with the
 /// judge's words where the judge refuses the act ([`act::written`],
-/// [`act::written_of_intent`]).
+/// [`act::written_of_intent`], [`act::written_of_new_intent`]).
 pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
     let fields = &fields_of(text, "act")?;
+    if fields.get("act").and_then(Value::as_str) == Some("propose") {
+        return new_intent(fields, db);
+    }
     let (signed, signed_data) = if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
         match act::written_of_intent(db, &asked)? {
@@ -590,6 +627,48 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
         "signed_data": URL_SAFE_NO_PAD.encode(&signed_data),
     })
     .to_string())
+}
+
+/// The signed part of the new intent that `fields` ask for, or the intent
+/// that stands with the same words, as [`act`] gives them.
+fn new_intent(fields: &Map<String, Value>, db: &dyn Db) -> Result<String, Failure> {
+    let asked = asked_of_new_intent(fields).map_err(Failure::Refused)?;
+    let given = match act::written_of_new_intent(db, &asked)? {
+        WrittenOfNewIntent::ToSign {
+            signed,
+            signed_data,
+            intent,
+        } => json!({
+            "signed": signed,
+            "signed_data": URL_SAFE_NO_PAD.encode(&signed_data),
+            "intent": intent.name,
+            "version": intent.version,
+            "body": intent.body,
+        }),
+        WrittenOfNewIntent::Stands(stands) => json!({
+            "stands": {
+                "intent": stands.name,
+                "version": stands.version,
+                "state": stands.state.as_str(),
+            },
+        }),
+    };
+    Ok(given.to_string())
+}
+
+/// The new intent that `fields` ask for.
+fn asked_of_new_intent(fields: &Map<String, Value>) -> Result<AskedOfNewIntent, String> {
+    holds_each(fields, "act", &NEW_INTENT_FIELDS)?;
+    let (at, fixed) = at_and_fixed(fields)?;
+    let read: NewIntentFields = as_read(fields, "act")?;
+    Ok(AskedOfNewIntent {
+        name: read.intent,
+        subject: read.subject,
+        body: read.body,
+        person: read.person,
+        at,
+        fixed,
+    })
 }
 
 /// The signed part of the note that `text` asks for, read through `db`, as
