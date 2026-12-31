@@ -2121,8 +2121,9 @@ impl Server {
     /// no words that they did not see
     /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). An act on an
     /// elaboration that would take a version that no field `version` of the
-    /// form gives asks no key either, and the place says that its versions
-    /// changed. It sends the browser to the batch on the page that the form is on, `<base><back>#<batch>`,
+    /// form gives, or an accept that would leave a narrative waiting that no
+    /// field `remains` gives, asks no key either, and the place says that its
+    /// versions changed. It sends the browser to the batch on the page that the form is on, `<base><back>#<batch>`,
     /// `<base>/waiting#<batch>` where the form gives no page.
     fn act(&self, body: &[u8]) -> Reply {
         let key = match settings::key(&self.env) {
@@ -2167,6 +2168,12 @@ impl Server {
             .filter(|(name, _)| name == waiting::VERSION)
             .map(|(_, version)| version.clone())
             .collect();
+        // The narratives that the form said its accept leaves waiting.
+        let remains: Vec<String> = fields
+            .iter()
+            .filter(|(name, _)| name == waiting::REMAINS)
+            .map(|(_, version)| version.clone())
+            .collect();
         let place = touch::Place {
             page: back.clone(),
             at: wanted.clone(),
@@ -2184,6 +2191,11 @@ impl Server {
                 versions
                     .iter()
                     .map(|version| (waiting::VERSION, version.as_str())),
+            )
+            .chain(
+                remains
+                    .iter()
+                    .map(|version| (waiting::REMAINS, version.as_str())),
             )
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect(),
@@ -2240,6 +2252,10 @@ impl Server {
                         .iter()
                         .any(|named| !versions.contains(&named.target()))
                 {
+                    return Err(Unseen::Version);
+                }
+                let left = |left: &crate::batch::Beside| !remains.contains(&left.named.target());
+                if ending == crate::act::Ending::Accept && act.remains.iter().any(left) {
                     return Err(Unseen::Version);
                 }
                 if act.notes.iter().any(|note| !given.contains(&note.name)) {

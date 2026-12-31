@@ -362,6 +362,20 @@ For each target of `boom accept` that is a version of a narrative, Boom SHALL pu
 - **WHEN** ada accepts `prices-in-cents@<p>` alone, whose source `money-has-currency@<m>` waits in the same batch
 - **THEN** boom exits 2 and says to accept `money-has-currency@<m>` with it, no key signs, and `boom accept` of the two exits 0
 
+### Requirement: An accept says what it leaves waiting and what is closed
+
+Where `boom accept --correlation` or `boom accept --waiting` leaves a narrative of an elaboration waiting, since it includes a closed version, Boom SHALL name the narrative and why on standard error before the key signs, and in `remains` of its answer. Before the key signs, `boom accept` SHALL also write each closed version that a version of its entry rests on, by a source or a cause, as the judge gives it.
+
+#### Scenario: The rest of an elaboration
+
+- **WHEN** ada dropped a rule that the narrative of `run-a` includes, and runs `boom accept --correlation run-a`
+- **THEN** the entry names each other waiting version of `run-a`, standard error and `remains` name the narrative and the dropped rule, and the narrative waits
+
+#### Scenario: A source that was sent back
+
+- **WHEN** ada accepts a version whose source was sent back, while the next version of the source waits
+- **THEN** boom exits 0, and standard error names the source, that it is rejected, and the version that waits
+
 ### Requirement: An accept lists what it takes
 
 Before the key signs, `boom accept` SHALL write on standard error each version that its entry takes, one on each line, with its kind, after a line that gives their number. Its answer SHALL list under `accepted` each version that the accept takes, with its status.
@@ -592,17 +606,22 @@ Under rule set 2, each signed entry's signed part SHALL name `signers_last_act`:
 
 ### Requirement: A send back of a rule takes its waiting narrative
 
-Where `boom reject --send-back` takes only a part of an elaboration's batch, its one entry SHALL also name each waiting narrative that includes a version of that part. Before the key signs, Boom SHALL write each such narrative on standard error, and its answer SHALL list it under `rejected`. A drop SHALL take the versions named and no other.
+The one entry of `boom reject --send-back` SHALL also name each waiting narrative that includes a version named, whatever batch either waits in. Before the key signs, Boom SHALL write each such narrative on standard error, and its answer SHALL list it under `rejected`. A drop, and a reject that is neither, SHALL take the versions named and no other, and Boom SHALL write before the key signs that each such narrative goes on waiting, and why.
 
 #### Scenario: A rule of a waiting narrative
 
 - **WHEN** a narrative and a rule that it includes wait in one elaboration's batch, and ada sends the rule back
 - **THEN** ada's key signs one time, standard error names the narrative, and the one `rejected` entry names the rule and then the narrative
 
+#### Scenario: A rule of a narrative's own batch
+
+- **WHEN** a rule waits in the batch of the narrative that includes it, neither with another version of one correlation id, and ada sends the rule back
+- **THEN** the entry names the rule and then the narrative, as the judge's send back of the rule alone does
+
 #### Scenario: A rule dropped
 
 - **WHEN** ada drops that rule
-- **THEN** the entry names the rule alone, and the narrative waits
+- **THEN** the entry names the rule alone, standard error says that the narrative goes on waiting, and the narrative waits
 
 ### Requirement: A person drops versions
 

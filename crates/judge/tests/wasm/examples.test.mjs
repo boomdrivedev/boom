@@ -176,7 +176,10 @@ function replay(events, accepter, pages, acts) {
     book: JSON.parse(judge.book("", read)),
     levels: JSON.parse(judge.levels(read)),
     acts: acts.map(({ asked }) => {
-      const given = JSON.parse(judge.act(JSON.stringify(asked), read));
+      // An example gives what a person signs, and none of what they read
+      // before it.
+      const { signed, signed_data } = JSON.parse(judge.act(JSON.stringify(asked), read));
+      const given = { signed, signed_data };
       // The judge gives the authors of an act on claims alone.
       if ("intent" in asked) return { asked, ...given };
       return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
@@ -808,7 +811,13 @@ describe("the WebAssembly judge", () => {
       ),
     );
     db.close();
-    expect(Object.keys(given).sort()).toEqual(["signed", "signed_data"]);
+    expect(Object.keys(given).sort()).toEqual([
+      "remains",
+      "rests_on_closed",
+      "signed",
+      "signed_data",
+      "takes",
+    ]);
     expect(given.signed_data).toMatch(/^[A-Za-z0-9_-]+$/);
     const signedData = Buffer.from(given.signed_data, "base64url");
     const hash = createHash("sha512").update(given.signed).digest();
@@ -901,7 +910,7 @@ describe("the WebAssembly judge", () => {
       reader(db),
     );
     db.close();
-    expect(JSON.parse(listed)).toEqual({ signed, signed_data });
+    expect(JSON.parse(listed)).toMatchObject({ signed, signed_data });
   });
 
   test("answers two batches in one act: accepted at once, and sent back with a note each", () => {
@@ -1013,6 +1022,48 @@ describe("the WebAssembly judge", () => {
     expect(listed).toEqual([of(rule)]);
     expect(dropped).toEqual([of(rule)]);
     expect(back).toEqual([of(rule), of(story)]);
+  });
+
+  test("says beside the signed part what an act takes with a version, and what goes on waiting", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const rule = batch.versions.find(({ kind }) => kind === "invariant");
+    const story = batch.versions.find(({ kind }) => kind === "narrative");
+    const target = ({ claim, version }) => `${claim}@${version}`;
+    const beside = ({ claim, version, kind }, why) => ({ claim, version, kind, why });
+    const db = loaded(example.events);
+    const act = (ending, { claim, version }) =>
+      JSON.parse(
+        judge.act(
+          JSON.stringify({
+            act: ending,
+            claim,
+            version,
+            alone: true,
+            person: example.accepter,
+            at: JSON.parse(last.args.signed).at,
+            fixed: last.number,
+            ...(ending === "accept" ? {} : { reason: "Not now." }),
+          }),
+          reader(db),
+        ),
+      );
+    const accept = act("accept", story);
+    const back = act("send_back", rule);
+    const drop = act("drop", rule);
+    db.close();
+    expect(accept.takes).toEqual([
+      beside(story, null),
+      beside(rule, `${target(story)} includes it`),
+    ]);
+    expect(back.takes).toEqual([
+      beside(rule, null),
+      beside(story, `it includes ${target(rule)}, which is sent back`),
+    ]);
+    expect(back.remains).toEqual([]);
+    expect(drop.takes).toEqual([beside(rule, null)]);
+    expect(drop.remains).toEqual([beside(story, `it includes ${target(rule)}`)]);
   });
 
   test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {

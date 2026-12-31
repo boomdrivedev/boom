@@ -545,7 +545,8 @@ enum Command {
         #[arg(long)]
         reason: Option<String>,
         /// Send the versions back with each note of their claims that the
-        /// reject leaves open, which the reject names.
+        /// reject leaves open, which the reject names, and with each waiting
+        /// narrative that includes one of them.
         #[arg(long, conflicts_with = "drop")]
         send_back: bool,
         /// Drop the versions: the reject names no note.
@@ -5420,13 +5421,46 @@ fn accept(
         ));
     };
     let mut store = Store::open_to_write(path)?;
-    let taken = store.read(|conn| {
-        let taken = accept_takes(conn, &versions, &causes, &ids)?;
-        with_what_it_rests_on(conn, &taken)?;
-        Ok(taken)
-    })?;
-    let (accepted, words) = accept_versions(&mut store, &taken, key, keys, env)?;
-    Ok(accepted_answer(accepted, words, serde_json::Map::new()))
+    let accepts = store.read(|conn| accept_takes(conn, &versions, &causes, &ids))?;
+    let signer = keys.signer(key)?;
+    let person = store
+        .state_for(&Scope::default())?
+        .person_by_key(signer.public_key())
+        .map(|person| person.name.clone());
+    store.read(|conn| with_what_it_rests_on(conn, person.as_deref(), &accepts.versions))?;
+    let (accepted, mut words) = accept_versions(&mut store, &accepts, key, keys, env)?;
+    let mut more = serde_json::Map::new();
+    remains_answer(&accepts.remains, &mut words, &mut more);
+    Ok(accepted_answer(accepted, words, more))
+}
+
+/// What an accept signs, and what it leaves waiting.
+pub(crate) struct Accepts {
+    /// Each version, its name and its version, in the order of its entry.
+    versions: Vec<(String, String)>,
+    /// Each narrative that it leaves waiting, since it includes a closed
+    /// version.
+    remains: Vec<batch::Beside>,
+}
+
+/// Adds to an accept's answer each narrative of `remains`, which it left
+/// waiting: a line of its words, and `remains` of its JSON, where there is
+/// one.
+fn remains_answer(
+    remains: &[batch::Beside],
+    words: &mut String,
+    more: &mut serde_json::Map<String, Value>,
+) {
+    if remains.is_empty() {
+        return;
+    }
+    for left in remains {
+        words.push_str(&format!("{}\n", left.waits_words()));
+    }
+    more.insert(
+        "remains".into(),
+        remains.iter().map(batch::Beside::json).collect(),
+    );
 }
 
 /// The versions that an accept of `targets`, of `causes` and of the
@@ -5437,13 +5471,15 @@ fn accept(
 /// (the-accept-of-a-narrative-accepts-the-claims-it-includes;
 /// proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision).
 /// A closed include or cause refuses it, and an id that no proposed version
-/// carries.
+/// carries. Of an id, a narrative that includes a closed version is left
+/// waiting, and the others go
+/// (the-book-and-the-drawer-take-notes-and-send-them).
 pub(crate) fn accept_takes(
     conn: &dyn Db,
     targets: &[(&str, &str)],
     causes: &[(&str, &str)],
     ids: &[String],
-) -> Result<Vec<(String, String)>, Failure> {
+) -> Result<Accepts, Failure> {
     let mut naming = Vec::new();
     for &(name, version) in causes {
         naming.extend(store::naming_cause(conn, name, version)?);
@@ -5547,6 +5583,7 @@ pub(crate) fn accept_takes(
             push(name, version);
         }
     }
+    let mut remains: Vec<batch::Beside> = Vec::new();
     for id in ids {
         let takes = batch::of_correlation(&state, id);
         if takes.versions.is_empty() {
@@ -5554,9 +5591,16 @@ pub(crate) fn accept_takes(
                 "no proposed version carries the correlation id {id}"
             )));
         }
-        closed.extend(takes.closed);
-        for named in &takes.versions {
+        for named in takes.accepts() {
             push(&named.name, &named.version);
+        }
+        if takes.remains.is_empty() {
+            closed.extend(takes.closed);
+        }
+        for left in takes.remains {
+            if !remains.contains(&left) {
+                remains.push(left);
+            }
         }
     }
     if !closed.is_empty() {
@@ -5565,16 +5609,24 @@ pub(crate) fn accept_takes(
             batch::closed_refusal(&closed)
         )));
     }
-    Ok(entry)
+    Ok(Accepts {
+        versions: entry,
+        remains,
+    })
 }
 
 /// Refuses the accept of `taken` where it takes only a part of an
 /// elaboration's batch and one version of that part rests, by a source or a
 /// cause, on a version that waits and that it lacks: the refusal names each
-/// to take with it, before any key signs
+/// to take with it, before any key signs, or says what the accept waits for
+/// where Boom refuses the accept of one of them by `person` too
 /// (the-book-and-the-drawer-take-notes-and-send-them).
-fn with_what_it_rests_on(conn: &dyn Db, taken: &[(String, String)]) -> Result<(), Failure> {
-    let waiting = batch::waiting(conn, None)?;
+fn with_what_it_rests_on(
+    conn: &dyn Db,
+    person: Option<&str>,
+    taken: &[(String, String)],
+) -> Result<(), Failure> {
+    let waiting = batch::waiting(conn, person)?;
     let taken: Vec<Named> = taken
         .iter()
         .map(|(name, version)| Named {
@@ -5588,18 +5640,20 @@ fn with_what_it_rests_on(conn: &dyn Db, taken: &[(String, String)]) -> Result<()
     }
 }
 
-/// Accepts `versions` as the person whose key is `key`: each version
-/// that waits goes into one entry, judged whole, which the key signs one
-/// time once Boom has told the person what it takes. A version this
+/// Accepts the versions of `accepts` as the person whose key is `key`: each
+/// version that waits goes into one entry, judged whole, which the key signs
+/// one time once Boom has told the person what it takes, what it leaves
+/// waiting and which closed version one of them rests on. A version this
 /// person accepted already is left out of it. Gives each version as the
 /// answer lists it, and its words.
 pub(crate) fn accept_versions(
     store: &mut Store,
-    versions: &[(String, String)],
+    accepts: &Accepts,
     key: &Key,
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<(Vec<Value>, String), Failure> {
+    let Accepts { versions, remains } = accepts;
     let signer = keys.signer(key)?;
     let scope = Scope::names(versions.iter().map(|(name, _)| name.as_str()));
     let mut state = store.state_for(&scope)?;
@@ -5660,7 +5714,10 @@ pub(crate) fn accept_versions(
         }
         let (state, entry) = read_by_its_person(store, &scope, state, entry)?;
         let told = match &entry.act {
-            Act::Accepted { versions } => accept_told(&state, versions),
+            Act::Accepted { versions } => {
+                let closed = store.read(|conn| batch::rests_on_closed(conn, versions))?;
+                accept_told(&state, versions, remains, &closed)
+            }
             _ => String::new(),
         };
         if let Verdict::Refused(why) = judged(&state, &entry) {
@@ -5718,8 +5775,15 @@ pub(crate) fn accept_versions(
 }
 
 /// What an accept of `versions` takes, which the person reads before the
-/// key signs: each version with its kind, and what it takes out of force.
-fn accept_told(state: &State, versions: &[Named]) -> String {
+/// key signs: each version with its kind, and what it takes out of force,
+/// then each narrative of `remains`, which goes on waiting, and each closed
+/// version that one of `versions` rests on.
+fn accept_told(
+    state: &State,
+    versions: &[Named],
+    remains: &[batch::Beside],
+    closed: &[batch::RestsOnClosed],
+) -> String {
     let mut told = format!(
         "This accept takes {} in one entry:\n",
         plural(versions.len(), "version", "versions")
@@ -5749,7 +5813,20 @@ fn accept_told(state: &State, versions: &[Named]) -> String {
         }
         told.push('\n');
     }
+    told.push_str(&remains_told(remains));
+    for on in closed {
+        told.push_str(&format!("{}\n", on.words()));
+    }
     told
+}
+
+/// Each narrative that goes on waiting though an act touches it, one on each
+/// line, which the person reads before the key signs.
+fn remains_told(remains: &[batch::Beside]) -> String {
+    remains
+        .iter()
+        .map(|left| format!("{}\n", left.waits_words()))
+        .collect()
 }
 
 /// What a send back of `versions` versions takes, which the person reads
@@ -5840,6 +5917,9 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
         (None, Some(why)) => words.push_str(&format!("  refused: {why}\n")),
         (None, None) => {}
     }
+    for left in batch.remains() {
+        words.push_str(&format!("  {}\n", left.waits_words()));
+    }
     words
 }
 
@@ -5876,6 +5956,12 @@ fn accept_waiting(
         .into_iter()
         .map(|named| (named.name.clone(), named.version.clone()))
         .collect();
+    let mut remains: Vec<batch::Beside> = Vec::new();
+    for left in every.taken.iter().flat_map(|batch| batch.remains()) {
+        if !remains.contains(left) {
+            remains.push(left.clone());
+        }
+    }
     let command = batch::accept_command(every.taken.iter().copied(), &signing);
     let Some(key) = key else {
         let listed: Vec<Value> = batches
@@ -5925,7 +6011,11 @@ fn accept_waiting(
         )
     } else {
         let mut store = Store::open_to_write(path)?;
-        accept_versions(&mut store, &versions, key, keys, env)?
+        let accepts = Accepts {
+            versions,
+            remains: remains.clone(),
+        };
+        accept_versions(&mut store, &accepts, key, keys, env)?
     };
     for (batch, why) in &every.left_out {
         words.push_str(&format!(
@@ -5936,6 +6026,7 @@ fn accept_waiting(
     }
     let mut more = serde_json::Map::new();
     more.insert("left_out".into(), left_out_json(&every, &signing));
+    remains_answer(&remains, &mut words, &mut more);
     Ok(accepted_answer(accepted, words, more))
 }
 
@@ -6017,8 +6108,8 @@ fn reject(
 /// naming each note that the reject leaves open, which the person is
 /// told of before the key signs
 /// (a-send-back-names-each-note-that-its-reject-leaves-open). A send back
-/// of a part of an elaboration's batch takes too each waiting narrative
-/// that includes a version of that part
+/// takes too each waiting narrative that includes one of `versions`, and a
+/// drop leaves it waiting; the person is told of either
 /// (the-book-and-the-drawer-take-notes-and-send-them). `boom
 /// reject` writes through it.
 pub fn reject_versions(
@@ -6030,14 +6121,13 @@ pub fn reject_versions(
     reason: String,
     now: u64,
 ) -> Result<Rejected, Failure> {
-    let also = if ending == Ending::SendBack {
-        store.read(|conn| {
-            let waiting = batch::waiting(conn, None)?;
-            Ok(waiting.narratives_of(&waiting.in_part(versions), versions))
-        })?
-    } else {
-        Vec::new()
-    };
+    let (also, remains) = store.read(|conn| {
+        let waiting = batch::waiting(conn, None)?;
+        Ok(match ending {
+            Ending::SendBack => (waiting.narratives_of(versions), Vec::new()),
+            Ending::Drop | Ending::Neither => (Vec::new(), waiting.left_by_reject(versions)),
+        })
+    })?;
     let versions = &[versions, &also].concat();
     let mut notes: Vec<judge::Note> = Vec::new();
     let (written, state) = write_told(
@@ -6059,7 +6149,7 @@ pub fn reject_versions(
             let told = if ending == Ending::SendBack {
                 send_back_told(versions.len(), &also, &notes)
             } else {
-                String::new()
+                remains_told(&remains)
             };
             let entry = Entry {
                 at: now,
@@ -6139,10 +6229,20 @@ pub fn write_act_seen(
             let state = store.state_for(&Scope::names(
                 versions.iter().map(|named| named.name.clone()),
             ))?;
-            accept_told(&state, versions)
+            accept_told(&state, versions, &written.remains, &written.rests_on_closed)
         }
-        (act::Ending::SendBack, _) => send_back_told(written.takes.len(), &[], &written.notes),
-        _ => String::new(),
+        (act::Ending::SendBack, _) => {
+            let also: Vec<Named> = written
+                .goes_with
+                .iter()
+                .filter(|with| with.named.kind == Kind::Narrative)
+                .map(|with| with.named.entry())
+                .collect();
+            let mut told = send_back_told(written.takes.len(), &also, &written.notes);
+            told.push_str(&remains_told(&written.remains));
+            told
+        }
+        _ => remains_told(&written.remains),
     };
     let signature = store.sign(signer, &told, &written.signed, &[])?;
     match store.append(&written.signed, Some(&signature), &[]) {

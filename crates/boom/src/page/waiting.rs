@@ -33,6 +33,11 @@ pub const NOTE: &str = "note";
 /// while the person reads it, and no key signs one that they did not see.
 pub const VERSION: &str = "version";
 
+/// The field of an elaboration's form that names a narrative that its accept
+/// leaves waiting, once for each: no key signs an accept that leaves one that
+/// they did not read of.
+pub const REMAINS: &str = "remains";
+
 /// The form the person picks batches with: its `id`, which each box
 /// names.
 const PICK: &str = "pick";
@@ -65,11 +70,16 @@ fn read_link(base: &str, named: &Named) -> String {
 /// for a revision and an elaboration with its old words and its new.
 fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Failure> {
     let mut html = format!(
-        "<details class=\"takes\"><summary>The {} that this sign takes</summary>\n<ul class=\"edges\">\n",
+        "<details class=\"takes\"><summary>The {} {}</summary>\n<ul class=\"edges\">\n",
         if batch.takes.versions.len() == 1 {
             "1 version".to_owned()
         } else {
             format!("{} versions", batch.takes.versions.len())
+        },
+        if batch.remains().is_empty() {
+            "that this sign takes"
+        } else {
+            "that wait together"
         }
     );
     for named in &batch.takes.versions {
@@ -146,19 +156,49 @@ fn notes_html(batch: &Batch) -> String {
     html
 }
 
+/// What the person reads before they accept `batch`, where Boom takes its
+/// accept: each narrative that the accept leaves waiting, with why, and each
+/// closed version that one of its versions rests on
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+fn before_accept_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Failure> {
+    let mut html = String::new();
+    if batch.refused() {
+        return Ok(html);
+    }
+    for left in batch.remains() {
+        let _ = writeln!(
+            html,
+            "<p class=\"unheld\">An accept leaves the narrative {} waiting, as {}: send it back or drop it.</p>",
+            read_link(base, &left.named),
+            escape(&left.why)
+        );
+    }
+    let accepts: Vec<_> = batch
+        .takes
+        .accepts()
+        .into_iter()
+        .map(Named::entry)
+        .collect();
+    for on in batch::rests_on_closed(conn, &accepts)? {
+        let _ = writeln!(html, "<p class=\"unheld\">{}.</p>", escape(&on.words()));
+    }
+    Ok(html)
+}
+
 /// The fields that name to the page each version that the act of an
-/// elaboration's form takes; nothing for a batch of another shape.
+/// elaboration's form takes, and each narrative that its accept leaves
+/// waiting; nothing for a batch of another shape.
 fn versions_fields(batch: &Batch) -> String {
     if batch.elaboration().is_none() {
         return String::new();
     }
-    batch
-        .takes
-        .versions
-        .iter()
-        .map(|named| {
+    let versions = batch.takes.versions.iter().map(|named| (VERSION, named));
+    let remains = batch.remains().iter().map(|left| (REMAINS, &left.named));
+    versions
+        .chain(remains)
+        .map(|(field, named)| {
             format!(
-                "<input type=\"hidden\" name=\"{VERSION}\" value=\"{}\">\n",
+                "<input type=\"hidden\" name=\"{field}\" value=\"{}\">\n",
                 escape(&named.target())
             )
         })
@@ -266,6 +306,7 @@ pub fn batch_html(
         escape(&batch.counts())
     );
     html.push_str(&versions_html(conn, batch, base)?);
+    html.push_str(&before_accept_html(conn, batch, base)?);
     match batch::command(batch, &context.signing) {
         Some(command) => {
             let _ = writeln!(

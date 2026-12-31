@@ -21,7 +21,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::act::Ending;
+use crate::act::{Ending, Head};
 use crate::claim::Kind;
 use crate::db::Db;
 use crate::entry::{self, Act, Actor, Entry};
@@ -98,9 +98,50 @@ impl Named {
         }
     }
 
+    /// The version as an act names it.
+    pub fn entry(&self) -> entry::Named {
+        entry::Named {
+            name: self.name.clone(),
+            version: self.version.clone(),
+        }
+    }
+
     /// `<name>@<version>`.
     pub fn target(&self) -> String {
         format!("{}@{}", self.name, self.version)
+    }
+}
+
+/// A version beside an act, with why: one that the act takes though its
+/// person did not name it, or one that the act leaves waiting.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Beside {
+    /// The version.
+    pub named: Named,
+    /// Why, in words that follow the version.
+    pub why: String,
+}
+
+impl Beside {
+    /// Its one JSON form: `claim`, `version`, `kind` and `why`.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "claim": self.named.name,
+            "version": self.named.version,
+            "kind": self.named.kind.as_str(),
+            "why": self.why,
+        })
+    }
+
+    /// The version that the act leaves waiting, as a person reads it before
+    /// their key signs: `<kind> <name>@<version> goes on waiting: <why>`.
+    pub fn waits_words(&self) -> String {
+        format!(
+            "{} {} goes on waiting: {}",
+            self.named.kind.as_str(),
+            self.named.target(),
+            self.why
+        )
     }
 }
 
@@ -115,6 +156,11 @@ pub struct Takes {
     /// Each rejected, superseded, deprecated or withdrawn version that refuses the
     /// accept.
     pub closed: Vec<Named>,
+    /// Of `versions`, each narrative that the accept of an elaboration
+    /// leaves waiting, since it includes a closed version, which its `why`
+    /// names; a send back and a drop take it
+    /// (the-book-and-the-drawer-take-notes-and-send-them).
+    pub remains: Vec<Beside>,
 }
 
 impl Takes {
@@ -132,8 +178,24 @@ impl Takes {
         }
     }
 
+    /// Each version that the accept signs, in its order: the proposed ones
+    /// less those that it leaves waiting.
+    pub fn accepts(&self) -> Vec<&Named> {
+        self.versions
+            .iter()
+            .filter(|named| !self.remains.iter().any(|left| left.named == **named))
+            .collect()
+    }
+
+    /// Whether a closed version refuses the accept: one that the accept
+    /// takes, with no narrative left waiting for it.
+    fn refused_by_closed(&self) -> bool {
+        !self.closed.is_empty() && self.remains.is_empty()
+    }
+
     /// Each version of `other`, after its own.
     pub fn join(&mut self, other: Takes) {
+        self.remains.extend(other.remains);
         for named in other
             .versions
             .into_iter()
@@ -197,10 +259,10 @@ fn judged(state: &State, accepter: &str, versions: &[&Named]) -> Option<String> 
 /// Boom takes it. `state` holds each claim of `takes` and each claim that
 /// one of its versions supersedes.
 pub fn refusal(state: &State, accepter: &str, takes: &Takes) -> Option<String> {
-    if !takes.closed.is_empty() {
+    if takes.refused_by_closed() {
         return Some(closed_refusal(&takes.closed));
     }
-    judged(state, accepter, &takes.versions.iter().collect::<Vec<_>>())
+    judged(state, accepter, &takes.accepts())
 }
 
 /// Why Boom refuses the accept of `takes` by the person `accepter`, read
@@ -263,6 +325,9 @@ pub fn of_narrative(state: &State, name: &str, version: &Version) -> Takes {
 /// What the accept of the correlation id `id` takes: each proposed version
 /// of `state` that carries it, in the order proposed, and after a narrative
 /// each version that it includes, since the judge accepts the two together.
+/// A narrative that includes a closed version is left waiting and named, and
+/// the others go; where no version of the id would go, the closed versions
+/// refuse the accept (the-book-and-the-drawer-take-notes-and-send-them).
 pub fn of_correlation(state: &State, id: &str) -> Takes {
     let mut carrying: Vec<(&str, &Version)> = state
         .claims
@@ -278,8 +343,21 @@ pub fn of_correlation(state: &State, id: &str) -> Takes {
         .collect();
     carrying.sort_by_key(|(_, version)| version.proposed_in);
     let mut takes = Takes::default();
+    let mut goes = false;
     for (name, version) in carrying {
-        takes.join(of_version(state, name, version));
+        let mut each = of_version(state, name, version);
+        if each.closed.is_empty() {
+            goes = true;
+        } else {
+            each.remains.push(Beside {
+                named: Named::of(name, version),
+                why: closed_words(&each.closed),
+            });
+        }
+        takes.join(each);
+    }
+    if !goes {
+        takes.remains.clear();
     }
     takes
 }
@@ -374,21 +452,25 @@ impl Batch {
             .map_or_else(|| self.head.target(), str::to_owned)
     }
 
+    /// The narratives that its accept leaves waiting, where Boom takes the
+    /// accept.
+    pub fn remains(&self) -> &[Beside] {
+        if self.refused() {
+            &[]
+        } else {
+            &self.takes.remains
+        }
+    }
+
     /// The proposed versions that it takes, as an act names them.
     pub fn proposed(&self) -> Vec<entry::Named> {
-        self.takes
-            .versions
-            .iter()
-            .map(|named| entry::Named {
-                name: named.name.clone(),
-                version: named.version.clone(),
-            })
-            .collect()
+        self.takes.versions.iter().map(Named::entry).collect()
     }
 
     /// The batch in the one JSON form that `boom accept --waiting --json`
     /// gives, less its `command`, which names a machine's key: the command
-    /// adds it, and an example ledger gives the batch without it.
+    /// adds it, and an example ledger gives the batch without it. Where the
+    /// accept leaves a narrative waiting, `remains` gives each, with why.
     pub fn json(&self) -> serde_json::Value {
         let named = |list: &[Named]| {
             list.iter()
@@ -402,7 +484,7 @@ impl Batch {
                 })
                 .collect::<Vec<_>>()
         };
-        serde_json::json!({
+        let mut json = serde_json::json!({
             "shape": self.shape.as_str(),
             "claim": self.head.name,
             "version": self.head.version,
@@ -417,7 +499,11 @@ impl Batch {
             "accepted": named(&self.takes.accepted),
             "closed": named(&self.takes.closed),
             "notes": self.notes.iter().map(Shown::json).collect::<Vec<_>>(),
-        })
+        });
+        if !self.remains().is_empty() {
+            json["remains"] = self.remains().iter().map(Beside::json).collect();
+        }
+        json
     }
 
     /// Its counts in words: what it takes, and what of it is accepted
@@ -551,7 +637,7 @@ impl Together<'_> {
     /// time, in their order.
     pub fn versions(&self) -> Vec<&Named> {
         let mut versions: Vec<&Named> = Vec::new();
-        for named in self.taken.iter().flat_map(|batch| &batch.takes.versions) {
+        for named in self.taken.iter().flat_map(|batch| batch.takes.accepts()) {
             if !versions.contains(&named) {
                 versions.push(named);
             }
@@ -586,7 +672,7 @@ impl Waiting {
     /// that `together` takes; none where it takes it.
     fn refused_with(&self, together: &Together<'_>, batch: &Batch) -> Option<String> {
         let mut versions = together.versions();
-        for named in &batch.takes.versions {
+        for named in batch.takes.accepts() {
             if !versions.contains(&named) {
                 versions.push(named);
             }
@@ -600,7 +686,7 @@ impl Waiting {
     /// that it needs, as a relationship does beside its two contexts, and
     /// the batch named is one that no order of the others makes pass.
     pub fn refused_of<'a>(&self, picked: &[&'a Batch]) -> Option<(&'a Batch, String)> {
-        if let Some(batch) = picked.iter().find(|batch| !batch.takes.closed.is_empty()) {
+        if let Some(batch) = picked.iter().find(|batch| batch.takes.refused_by_closed()) {
             return Some((batch, closed_refusal(&batch.takes.closed)));
         }
         let every = Together {
@@ -665,9 +751,123 @@ impl Waiting {
         Some(headed(state, &self.accepter, &group, takes))
     }
 
-    /// Of `versions`, those of an act, each one that waits in an
-    /// elaboration's batch of which the act takes only a part. A version
-    /// that another batch holds, which the act takes whole, is none of them.
+    /// The one version that carries the correlation id `id` and waits,
+    /// answered as [`Waiting::alone`] answers it: what is left of an
+    /// elaboration whose other versions were answered. None where no version
+    /// of the id waits, or where two or more wait as a batch.
+    pub fn left_of(&self, id: &str, ending: Ending) -> Option<Batch> {
+        let mut carrying = self.carrying(id).into_iter();
+        match (carrying.next(), carrying.next()) {
+            (Some((name, version)), None) => self.alone(name, &version.proposal.version, ending),
+            _ => None,
+        }
+    }
+
+    /// Each waiting version that carries the correlation id `id`.
+    fn carrying(&self, id: &str) -> Vec<(&str, &Version)> {
+        self.state
+            .claims
+            .values()
+            .flat_map(|claim| {
+                claim
+                    .versions
+                    .iter()
+                    .map(move |version| (claim.name.as_str(), version))
+            })
+            .filter(|(_, version)| version.status == Status::Proposed)
+            .filter(|(_, version)| version.correlation.as_deref() == Some(id))
+            .collect()
+    }
+
+    /// The versions that `head` names itself, each `<name>@<version>`: the
+    /// version alone, or the head of its batch, and each waiting version of
+    /// an elaboration's correlation id.
+    fn named_by(&self, head: &Head) -> Vec<String> {
+        let of_id = |id: &str| -> Vec<String> {
+            self.carrying(id)
+                .into_iter()
+                .map(|(name, version)| format!("{name}@{}", version.proposal.version))
+                .collect()
+        };
+        match head {
+            Head::Alone { claim, version } => vec![format!("{claim}@{version}")],
+            Head::Correlation(id) => of_id(id),
+            Head::Version { claim, version, .. } => {
+                let mut named = self
+                    .batches
+                    .iter()
+                    .find(|batch| head.names(batch))
+                    .and_then(Batch::elaboration)
+                    .map(of_id)
+                    .unwrap_or_default();
+                named.push(format!("{claim}@{version}"));
+                named
+            }
+        }
+    }
+
+    /// Of `takes`, the versions of an act that ends as `ending`, each that
+    /// none of `heads` names itself, with why the act takes it.
+    pub fn goes_with(&self, heads: &[Head], ending: Ending, takes: &[Named]) -> Vec<Beside> {
+        let named: BTreeSet<String> = heads.iter().flat_map(|head| self.named_by(head)).collect();
+        let includes = |narrative: &Named, held: &str| {
+            self.proposed(&narrative.name, &narrative.version)
+                .is_some_and(|found| found.proposal.includes.iter().any(|one| one == held))
+        };
+        takes
+            .iter()
+            .filter(|taken| !named.contains(&taken.target()))
+            .map(|taken| {
+                let target = taken.target();
+                let sent_back = takes
+                    .iter()
+                    .filter(|_| ending == Ending::SendBack)
+                    .find(|other| includes(taken, &other.target()));
+                let narrative = takes.iter().find(|other| includes(other, &target));
+                let cause = self
+                    .proposed(&taken.name, &taken.version)
+                    .and_then(|found| found.proposal.cause.clone());
+                let why = match (sent_back, narrative, cause) {
+                    (Some(rule), _, _) => {
+                        format!("it includes {}, which is sent back", rule.target())
+                    }
+                    (_, Some(narrative), _) => format!("{} includes it", narrative.target()),
+                    (_, _, Some(cause)) => format!("its cause is {cause}"),
+                    _ => "it waits in the same batch".to_owned(),
+                };
+                Beside {
+                    named: taken.clone(),
+                    why,
+                }
+            })
+            .collect()
+    }
+
+    /// Each waiting narrative that a reject of `versions` leaves waiting
+    /// though it includes one of them, in the order proposed: it waits for
+    /// an answer of its own.
+    pub fn left_by_reject(&self, versions: &[entry::Named]) -> Vec<Beside> {
+        self.telling(versions)
+            .into_iter()
+            .filter(|(name, narrative)| !versions.contains(&named(name, narrative)))
+            .map(|(name, narrative)| {
+                let held = versions
+                    .iter()
+                    .map(target_of)
+                    .filter(|target| narrative.proposal.includes.contains(target))
+                    .collect::<Vec<_>>();
+                Beside {
+                    named: Named::of(name, narrative),
+                    why: format!("it includes {}", held.join(" and ")),
+                }
+            })
+            .collect()
+    }
+
+    /// Of `versions`, those of an accept, each one that waits in an
+    /// elaboration's batch of which the accept takes only a part. A version
+    /// that another batch holds, which the accept takes whole, is none of
+    /// them.
     pub fn in_part(&self, versions: &[entry::Named]) -> Vec<entry::Named> {
         versions
             .iter()
@@ -675,7 +875,10 @@ impl Waiting {
                 let mut holding = self
                     .batches
                     .iter()
-                    .map(|batch| (batch.shape, batch.proposed()))
+                    .map(|batch| {
+                        let accepts = batch.takes.accepts().into_iter().map(Named::entry);
+                        (batch.shape, accepts.collect::<Vec<_>>())
+                    })
                     .filter(|(_, proposed)| proposed.contains(named))
                     .peekable();
                 let mut elaborated = false;
@@ -690,15 +893,11 @@ impl Waiting {
             .collect()
     }
 
-    /// Each waiting narrative that includes one of `sent_back` and that is
-    /// not one of `versions`, in the order proposed: a send back of the
-    /// first takes them too.
-    pub fn narratives_of(
-        &self,
-        sent_back: &[entry::Named],
-        versions: &[entry::Named],
-    ) -> Vec<entry::Named> {
-        self.telling(sent_back)
+    /// Each waiting narrative that includes one of `versions` and that is
+    /// not one of them, in the order proposed: a send back of `versions`
+    /// takes them too.
+    pub fn narratives_of(&self, versions: &[entry::Named]) -> Vec<entry::Named> {
+        self.telling(versions)
             .into_iter()
             .map(|(name, version)| named(name, version))
             .filter(|narrative| !versions.contains(narrative))
@@ -734,8 +933,11 @@ impl Waiting {
     /// Why an accept that takes `taken` leaves out what one of `resting`,
     /// versions of it, rests on: each version, a source or a cause, that
     /// still waits and that `taken` lacks, with those that it rests on in
-    /// turn, so that the accept with all of them passes this check. None
-    /// where it lacks none.
+    /// turn, so that the accept with all of them passes this check. Where
+    /// Boom refuses one of them too, such as the person's own proposal or a
+    /// version on an old base, it says why, and what the accept waits for in
+    /// its place. None where it lacks none, or where Boom refuses `taken`
+    /// with them and without them, for which the judge has its own words.
     pub fn rests_on(&self, resting: &[entry::Named], taken: &[entry::Named]) -> Option<String> {
         let mut together = taken.to_vec();
         let mut resting = resting.to_vec();
@@ -764,7 +966,7 @@ impl Waiting {
                     target_of(&rester),
                     target_of(&needed)
                 ));
-                lacking.push(target_of(&needed));
+                lacking.push(needed);
                 for with in of_version(&self.state, name, other).versions {
                     let with = entry::Named {
                         name: with.name,
@@ -777,20 +979,227 @@ impl Waiting {
                 }
             }
         }
-        (!lacking.is_empty()).then(|| {
-            format!(
-                "{}, which still {}: accept {} with it",
-                rests.join(", "),
-                if lacking.len() == 1 { "waits" } else { "wait" },
-                lacking.join(" and ")
-            )
-        })
+        if lacking.is_empty() {
+            return None;
+        }
+        let targets = |list: &[&entry::Named]| {
+            list.iter()
+                .map(|named| target_of(named))
+                .collect::<Vec<_>>()
+                .join(" and ")
+        };
+        let said = format!(
+            "{}, which still {}",
+            rests.join(", "),
+            if lacking.len() == 1 { "waits" } else { "wait" }
+        );
+        // Why Boom refuses each version to take with it, on its own.
+        let alone: Vec<(&entry::Named, Option<String>)> = lacking
+            .iter()
+            .map(|named| {
+                let why = self
+                    .proposed(&named.name, &named.version)
+                    .map(|found| of_version(&self.state, &named.name, found))
+                    .and_then(|takes| refusal(&self.state, &self.accepter, &takes));
+                (named, why)
+            })
+            .collect();
+        let closed = alone.iter().any(|(named, _)| {
+            self.proposed(&named.name, &named.version)
+                .is_some_and(|found| {
+                    of_version(&self.state, &named.name, found).refused_by_closed()
+                })
+        });
+        let whole = self.refused_together(&together);
+        if whole.is_none() && !closed {
+            let lacking: Vec<&entry::Named> = lacking.iter().collect();
+            return Some(format!("{said}: accept {} with it", targets(&lacking)));
+        }
+        if self.refused_together(taken).is_some() {
+            return None;
+        }
+        let mut refused: Vec<&entry::Named> = Vec::new();
+        let mut whys: Vec<String> = Vec::new();
+        for (named, why) in &alone {
+            if let Some(why) = why {
+                refused.push(named);
+                whys.push(why.clone());
+            }
+        }
+        if refused.is_empty() {
+            refused = lacking.iter().collect();
+            whys.extend(whole);
+        }
+        let others: Vec<&entry::Named> = lacking
+            .iter()
+            .filter(|named| !refused.contains(named))
+            .collect();
+        let with = if others.is_empty() {
+            String::new()
+        } else {
+            format!(", with {} in it", targets(&others))
+        };
+        Some(format!(
+            "{said}, and Boom refuses to accept {} with it: {}; this accept goes through once {} {} accepted, sent back or dropped{with}",
+            targets(&refused),
+            whys.join(", "),
+            targets(&refused),
+            if refused.len() == 1 { "is" } else { "are" },
+        ))
+    }
+
+    /// Why Boom refuses one accept of those of `versions` that wait; none
+    /// where it takes them, or where none waits.
+    fn refused_together(&self, versions: &[entry::Named]) -> Option<String> {
+        let waiting: Vec<entry::Named> = versions
+            .iter()
+            .filter(|named| self.proposed(&named.name, &named.version).is_some())
+            .cloned()
+            .collect();
+        if waiting.is_empty() {
+            return None;
+        }
+        judge::check_accepted(&self.state, &self.accepter, &waiting).err()
     }
 
     /// The version `name@version`, where it waits.
     fn proposed(&self, name: &str, version: &str) -> Option<&Version> {
         found(&self.state, name, version).filter(|found| found.status == Status::Proposed)
     }
+}
+
+/// A source or a cause of a version that an accept takes, at a version that
+/// was sent back, dropped, withdrawn or replaced by a newer draft. The
+/// accept goes through, and its person reads this before their key signs
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RestsOnClosed {
+    /// The version that the accept takes.
+    pub named: entry::Named,
+    /// The version that it rests on.
+    pub on: entry::Named,
+    /// That version's status.
+    pub status: Status,
+    /// The version of the same claim that counts now: its newest that waits,
+    /// else its accepted one, with its status.
+    pub now: Option<(String, Status)>,
+}
+
+impl RestsOnClosed {
+    /// Its one JSON form.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "claim": self.named.name,
+            "version": self.named.version,
+            "on": {
+                "claim": self.on.name,
+                "version": self.on.version,
+                "status": self.status.as_str(),
+            },
+            "now": self.now.as_ref().map(|(version, status)| serde_json::json!({
+                "version": version,
+                "status": status.as_str(),
+            })),
+            "words": self.words(),
+        })
+    }
+
+    /// It in words, as a person reads it before their key signs.
+    pub fn words(&self) -> String {
+        let mut words = format!(
+            "{} rests on {}, which is {}",
+            target_of(&self.named),
+            target_of(&self.on),
+            self.status.as_str()
+        );
+        match &self.now {
+            Some((version, Status::Proposed)) => {
+                words.push_str(&format!("; {}@{version} waits", self.on.name));
+            }
+            Some((version, status)) => words.push_str(&format!(
+                "; {}@{version} is {}",
+                self.on.name,
+                status.as_str()
+            )),
+            None => {}
+        }
+        words
+    }
+}
+
+/// Each source and cause of `taken`, the versions of an accept, that is at
+/// a rejected or withdrawn version, or at a draft that a newer one replaced,
+/// read from the views on `conn`. A version that was accepted and that a
+/// later one took the place of is none of them.
+pub fn rests_on_closed(
+    conn: &dyn Db,
+    taken: &[entry::Named],
+) -> Result<Vec<RestsOnClosed>, Failure> {
+    let state = tables::load_state_for(
+        conn,
+        &Scope::names(taken.iter().map(|named| named.name.clone())),
+    )?;
+    let mut edges: Vec<(&entry::Named, entry::Named)> = Vec::new();
+    for named in taken {
+        let Some(version) = found(&state, &named.name, &named.version) else {
+            continue;
+        };
+        for edge in version
+            .proposal
+            .source
+            .iter()
+            .chain(&version.proposal.cause)
+        {
+            let Some((name, meant)) = edge.split_once('@') else {
+                continue;
+            };
+            let edge = (
+                named,
+                entry::Named {
+                    name: name.to_owned(),
+                    version: meant.to_owned(),
+                },
+            );
+            if !edges.contains(&edge) {
+                edges.push(edge);
+            }
+        }
+    }
+    if edges.is_empty() {
+        return Ok(Vec::new());
+    }
+    let held = tables::load_state_for(
+        conn,
+        &Scope::names(edges.iter().map(|(_, on)| on.name.clone())),
+    )?;
+    Ok(edges
+        .into_iter()
+        .filter_map(|(named, on)| {
+            let claim = held.holding(&on.name, &on.version)?;
+            let version = claim.version(&on.version)?;
+            let closed = match version.status {
+                Status::Rejected | Status::Withdrawn => true,
+                Status::Superseded => version.decided_in.is_none(),
+                Status::Proposed | Status::Accepted | Status::Deprecated => false,
+            };
+            if !closed {
+                return None;
+            }
+            let now = claim
+                .versions
+                .iter()
+                .rev()
+                .find(|version| version.status == Status::Proposed)
+                .map(|version| (version.proposal.version.clone(), Status::Proposed))
+                .or_else(|| Some((claim.standing.clone()?, Status::Accepted)));
+            Some(RestsOnClosed {
+                named: named.clone(),
+                on,
+                status: version.status,
+                now,
+            })
+        })
+        .collect())
 }
 
 /// `version` of the claim `name`, as an act names it.

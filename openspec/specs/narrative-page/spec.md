@@ -319,6 +319,20 @@ Boom SHALL compute the batches that wait on a person from the views: an elaborat
 - **WHEN** no version is proposed, and `<base>/waiting` is asked for
 - **THEN** the page says that nothing waits on you, and the bar gives "Waiting on you" with no number
 
+### Requirement: A batch says what its accept leaves waiting
+
+Under each batch that Boom does not refuse, the page SHALL name each narrative that the accept leaves waiting, with why, and each closed version that a version of the batch rests on. The form of an elaboration's batch SHALL give each such narrative in a field `remains`. An accept that would leave a narrative waiting that no such field gives SHALL ask no key and write nothing, and the page SHALL say that the batch's versions changed.
+
+#### Scenario: The rest of an elaboration from the page
+
+- **WHEN** ada dropped a rule that the elaboration's narrative includes, and `<base>/waiting` is asked for
+- **THEN** the batch keeps Accept and names the narrative and the dropped rule, and the form's accept takes the other versions
+
+#### Scenario: A form drawn before the drop
+
+- **WHEN** the accept is sent with no field `remains`
+- **THEN** no key is asked, and the log is as before
+
 ### Requirement: A narrative's page lists what its accept takes
 
 The page of a proposed version of a narrative SHALL give, under "To accept", the command and each version that the accept takes: the narrative, then each proposed version that it includes. Where it includes a rejected, superseded or deprecated version, it SHALL name each one and give no command.

@@ -770,8 +770,11 @@ claims that hold.
   The person answers the versions of an elaboration together or one at a
   time, and the others go on waiting. Where an accept takes only some of
   them and one rests, by its source or its cause, on a version that still
-  waits, boom refuses it and names the version to accept with it. A send
-  back of some of them takes each waiting narrative that includes one.
+  waits, boom refuses it and names the version to accept with it, or what
+  the accept waits for where boom refuses that version too. A send back
+  takes each waiting narrative that includes a version sent back. Once a
+  rule was sent back or dropped, the accept of the rest leaves its
+  narrative waiting and names it.
   Before the key signs, boom lists each version that the entry takes.
   `boom accept --waiting` lists each batch with its one command, and
   with the key accepts them all. `boom page` gives them first, under

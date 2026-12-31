@@ -138,7 +138,9 @@ struct Member {
     kind: Kind,
     status: Status,
     proposed_in: u64,
-    /// Why no person's accept of the version alone would count.
+    /// Why no person's accept of the version alone would count, or, of a
+    /// narrative that its batch's accept leaves waiting, the closed versions
+    /// that it includes.
     refused: Option<String>,
     /// The claim that the version supersedes, while it waits.
     supersedes: Option<String>,
@@ -1871,10 +1873,10 @@ impl Rows<'_> {
                 ))
             })?;
             let waits = named.status == Status::Proposed;
-            let alone = Named {
-                name: named.name.clone(),
-                version: named.version.clone(),
-            };
+            // The narrative that the batch's accept leaves waiting says why,
+            // so a reader of the rows names it
+            // (the-book-and-the-drawer-take-notes-and-send-them).
+            let left = batch.remains().iter().find(|left| left.named == *named);
             members.push(Member {
                 claim: named.name.clone(),
                 version: named.version.clone(),
@@ -1885,10 +1887,10 @@ impl Rows<'_> {
                 kind: named.kind,
                 status: named.status,
                 proposed_in: found.proposed_in,
-                refused: if waits {
-                    judge::check_accepted(self.state, "", &[alone]).err()
-                } else {
-                    None
+                refused: match left {
+                    Some(left) => Some(left.why.clone()),
+                    None if waits => judge::check_accepted(self.state, "", &[named.entry()]).err(),
+                    None => None,
                 },
                 supersedes: superseded(found)
                     .filter(|_| waits)

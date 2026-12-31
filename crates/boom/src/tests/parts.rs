@@ -5,9 +5,11 @@
 //! (the-book-and-the-drawer-take-notes-and-send-them).
 
 use super::correlations::{
-    accept_of, acts, last, named_by, refused, split, telling, under, waited, waiting, written,
-    CENTS, CENTS_WORDS, MONEY, MONEY_WORDS, REFUND, REFUND_WORDS, RUN_A, RUN_B, STORY,
+    accept_of, act_sent, acts, last, named_by, refused, section, split, telling, under, values,
+    waited, waiting, written, CENTS, CENTS_WORDS, MONEY, MONEY_WORDS, REFUND, REFUND_WORDS, RUN_A,
+    RUN_B, STORY,
 };
+use super::page::served;
 use super::support::{self, Place};
 
 use boom_judge::act::{Asked, Ending, Head};
@@ -81,6 +83,15 @@ impl Five {
     /// What the module's `act` gives for `act` with `named`: the versions of
     /// its signed part, or its refusal.
     fn by_the_module(&self, act: &str, named: &Value) -> Result<Vec<String>, String> {
+        let given = self.given_by_the_module(act, named)?;
+        let signed = given["signed"].as_str().unwrap();
+        let versions = named_by(&serde_json::from_str(signed).unwrap());
+        assert_eq!(targets(&given["takes"]), versions, "{given}");
+        Ok(versions)
+    }
+
+    /// The whole answer of the module's `act` for `act` with `named`.
+    fn given_by_the_module(&self, act: &str, named: &Value) -> Result<Value, String> {
         let mut asked = json!({
             "act": act,
             "person": "ada",
@@ -97,11 +108,7 @@ impl Five {
             .opened()
             .read(|db| boom_judge::host::act(&asked.to_string(), db));
         match answer {
-            Ok(given) => {
-                let given: Value = serde_json::from_str(&given).unwrap();
-                let signed = given["signed"].as_str().unwrap();
-                Ok(named_by(&serde_json::from_str(signed).unwrap()))
-            }
+            Ok(given) => Ok(serde_json::from_str(&given).unwrap()),
             Err(boom::Failure::Refused(why) | boom::Failure::NotRun(why)) => Err(why),
         }
     }
@@ -115,6 +122,27 @@ fn one(target: &str) -> Value {
 
 fn list(targets: &[&String]) -> Vec<String> {
     targets.iter().map(|target| (*target).clone()).collect()
+}
+
+/// The `<claim>@<version>` of each of `list`.
+fn targets(list: &Value) -> Vec<String> {
+    let of = |one: &Value| {
+        format!(
+            "{}@{}",
+            one["claim"].as_str().unwrap(),
+            one["version"].as_str().unwrap()
+        )
+    };
+    list.as_array().unwrap().iter().map(of).collect()
+}
+
+/// Each of `list` as its target and its `why`.
+fn whys(list: &Value) -> Vec<(String, Option<String>)> {
+    let why = |one: &Value| one["why"].as_str().map(str::to_owned);
+    targets(list)
+        .into_iter()
+        .zip(list.as_array().unwrap().iter().map(why))
+        .collect()
 }
 
 // The judge's act on one version, on some and on all
@@ -446,4 +474,467 @@ fn rows_count_the_batch_down() {
     let (rows, _) = support::batches_by_sql(&fold.tables);
     assert_eq!(rows.len(), 1, "{rows:#?}");
     assert_eq!(rows[0]["versions"].as_array().unwrap().len(), 3);
+}
+
+// What an act says that it takes, and what goes on waiting
+
+#[test]
+fn module_says_why_each_version_goes() {
+    let five = five();
+    let (refund, names, story) = (&five.refund, &five.names, &five.story);
+    let given = five.given_by_the_module("accept", &one(story)).unwrap();
+    let includes = Some(format!("{story} includes it"));
+    assert_eq!(
+        whys(&given["takes"]),
+        [
+            (story.clone(), None),
+            (refund.clone(), includes.clone()),
+            (names.clone(), includes),
+        ]
+    );
+    let given = five.given_by_the_module("send_back", &one(refund)).unwrap();
+    assert_eq!(
+        whys(&given["takes"]),
+        [
+            (refund.clone(), None),
+            (
+                story.clone(),
+                Some(format!("it includes {refund}, which is sent back"))
+            ),
+        ]
+    );
+    assert_eq!(given["remains"], json!([]));
+    let given = five.given_by_the_module("drop", &one(refund)).unwrap();
+    assert_eq!(
+        whys(&given["remains"]),
+        [(story.clone(), Some(format!("it includes {refund}")))]
+    );
+    // Each version of a batch named by its id is named by its person.
+    let given = five
+        .given_by_the_module("accept", &json!({ "correlation": RUN_A }))
+        .unwrap();
+    assert!(whys(&given["takes"]).iter().all(|(_, why)| why.is_none()));
+}
+
+/// Two waiting narratives share a rule: its send back takes both, and an
+/// accept of both takes the rule one time.
+#[test]
+fn two_narratives_share_a_rule() {
+    let five = five();
+    let (refund, names, story) = (&five.refund, &five.names, &five.story);
+    let shop = telling(&five.place, RUN_B, "the-shop", &[refund], &[]);
+    assert_eq!(
+        five.alone(Ending::SendBack, &[refund]),
+        Ok(list(&[refund, story, &shop]))
+    );
+    assert_eq!(
+        five.alone(Ending::Accept, &[story, &shop]),
+        Ok(list(&[story, refund, names, &shop]))
+    );
+    five.place.json(&[
+        "reject",
+        refund,
+        "--send-back",
+        "--reason",
+        "Say more.",
+        "--key",
+        &five.ada,
+    ]);
+    assert_eq!(named_by(&last(&five.place)), list(&[refund, story, &shop]));
+}
+
+/// A version given alone and by its batch, or beside another whole batch, is
+/// named one time.
+#[test]
+fn judge_takes_a_version_alone_beside_a_whole_batch() {
+    let five = five();
+    let (money, cents) = (&five.money, &five.cents);
+    let tens = under(
+        &five.place,
+        RUN_B,
+        "carts-hold-ten",
+        "A cart holds ten.",
+        &[],
+    );
+    let carts = under(&five.place, RUN_B, "carts-expire", "A cart expires.", &[]);
+    let whole = |id: &str| Head::Correlation(id.to_owned());
+    for ending in [Ending::Accept, Ending::SendBack, Ending::Drop] {
+        let mut asked = five.asked(ending, &[cents]);
+        asked.batches.push(whole(RUN_A));
+        assert_eq!(
+            written(&five.place, &asked),
+            Ok(list(&[
+                cents,
+                money,
+                &five.refund,
+                &five.names,
+                &five.story
+            ]))
+        );
+        let mut asked = five.asked(ending, &[money]);
+        asked.batches.push(whole(RUN_B));
+        assert_eq!(
+            written(&five.place, &asked),
+            Ok(list(&[money, &tens, &carts]))
+        );
+    }
+}
+
+/// A send back takes no narrative that its person had not read.
+#[test]
+fn judge_refuses_a_narrative_newer_than_its_reader() {
+    let five = five();
+    let read = five.asked(Ending::SendBack, &[&five.refund]);
+    let shop = telling(&five.place, RUN_B, "the-shop", &[&five.refund], &[]);
+    let why = written(&five.place, &read).unwrap_err();
+    assert!(
+        why.contains(&format!("{shop} was proposed after the last entry")),
+        "{why}"
+    );
+}
+
+/// The id of an elaboration names the one version of it that is left.
+#[test]
+fn an_id_names_the_one_version_left() {
+    let five = five();
+    let (place, ada) = (&five.place, &five.ada);
+    let (money, story) = (&five.money, &five.story);
+    let by_id = json!({ "correlation": RUN_A });
+    place.json(&["accept", money, &five.cents, "--key", ada]);
+    place.json(&["accept", &five.refund, &five.names, "--key", ada]);
+    for act in ["accept", "send_back", "drop"] {
+        assert_eq!(five.by_the_module(act, &by_id), Ok(list(&[story])));
+    }
+    place.json(&["accept", story, "--key", ada]);
+    let why = five.by_the_module("accept", &by_id).unwrap_err();
+    assert!(why.contains("no proposed version carries"), "{why}");
+}
+
+// The accept of all that still waits, after a rule was dropped
+
+/// [`five`] with the rule `names-are-short` dropped, and why the narrative
+/// that includes it waits.
+fn one_dropped() -> (Five, String) {
+    let five = five();
+    five.place
+        .json(&["reject", &five.names, "--drop", "--key", &five.ada]);
+    let why = format!("{} is rejected", five.names);
+    (five, why)
+}
+
+#[test]
+fn whole_accept_after_a_drop_leaves_the_narrative() {
+    let (five, why) = one_dropped();
+    let (place, ada, story) = (&five.place, &five.ada, &five.story);
+    let going = list(&[&five.money, &five.cents, &five.refund]);
+    let by_id = json!({ "correlation": RUN_A });
+    let given = five.given_by_the_module("accept", &by_id).unwrap();
+    assert_eq!(targets(&given["takes"]), going);
+    let left = [(story.clone(), Some(why.clone()))];
+    assert_eq!(whys(&given["remains"]), left);
+    // A send back and a drop of the whole take the narrative too.
+    for act in ["send_back", "drop"] {
+        let taken = five.by_the_module(act, &by_id).unwrap();
+        assert!(taken.contains(story) && taken.len() == 4, "{taken:?}");
+    }
+    // Beside the narrative alone, Boom refuses it.
+    let mut both = five.asked(Ending::Accept, &[story]);
+    both.batches.push(Head::Correlation(RUN_A.to_owned()));
+    assert!(written(place, &both).unwrap_err().contains(&why));
+
+    let answer = place.json(&["accept", "--waiting"]);
+    let batch = &answer["batches"][0];
+    assert_eq!(batch["refused"], Value::Null);
+    assert_eq!(
+        batch["command"],
+        "boom accept --correlation run-a --key <key>"
+    );
+    assert_eq!(whys(&batch["remains"]), left);
+
+    let answer = place.json(&["accept", "--correlation", RUN_A, "--key", ada]);
+    assert_eq!(named_by(&last(place)), going);
+    assert_eq!(whys(&answer["remains"]), left);
+    let told = place.keys.told();
+    assert!(
+        told.contains(&format!("narrative {story} goes on waiting: {why}")),
+        "{told}"
+    );
+    // The narrative alone is left, and its accept is refused.
+    assert_eq!(five.left(), list(&[story]));
+    place.refused(&["accept", "--correlation", RUN_A, "--key", ada], &why);
+}
+
+#[test]
+fn accept_of_all_that_waits_after_a_drop_names_the_narrative() {
+    let (five, why) = one_dropped();
+    let (place, ada) = (&five.place, &five.ada);
+    let answer = place.json(&["accept", "--waiting", "--key", ada]);
+    assert_eq!(
+        named_by(&last(place)),
+        list(&[&five.money, &five.cents, &five.refund])
+    );
+    assert_eq!(whys(&answer["remains"]), [(five.story.clone(), Some(why))]);
+}
+
+#[test]
+fn page_accepts_the_rest_after_a_drop() {
+    let (five, why) = one_dropped();
+    let (place, story) = (&five.place, &five.story);
+    place.settings_key(&five.ada);
+    let page = served(place, &[STORY]);
+    let html = page.at("waiting").body;
+    let batch = section(&html, "elaboration-run-a");
+    assert_eq!(values(batch, "act"), ["accept", "send-back", "drop"]);
+    assert_eq!(values(batch, "remains"), [story.as_str()]);
+    assert!(batch.contains(&format!("waiting, as {why}")), "{batch}");
+    let mut fields = vec![
+        ("batch", "elaboration-run-a"),
+        ("back", "/waiting"),
+        ("act", "accept"),
+        ("reason", ""),
+    ];
+    fields.extend(
+        values(batch, "version")
+            .into_iter()
+            .map(|target| ("version", target)),
+    );
+    // A form that did not say that the narrative goes on waiting signs
+    // nothing.
+    let before = place.log();
+    assert_eq!(act_sent(&page, &fields).status, 303);
+    assert_eq!(place.log(), before);
+    fields.push(("remains", story.as_str()));
+    assert_eq!(act_sent(&page, &fields).status, 303);
+    assert_eq!(
+        named_by(&last(place)),
+        list(&[&five.money, &five.cents, &five.refund])
+    );
+}
+
+/// A drop says before the key signs that the narrative goes on waiting.
+#[test]
+fn drop_command_names_the_narrative_that_waits() {
+    let (five, _) = one_dropped();
+    let told = five.place.keys.told();
+    assert!(
+        told.contains(&format!(
+            "narrative {} goes on waiting: it includes {}",
+            five.story, five.names
+        )),
+        "{told}"
+    );
+}
+
+// A source that Boom refuses too, or that is closed
+
+/// A source that is the person's own proposal, or on an old base, is not
+/// offered: the refusal says why and what the accept waits for.
+#[test]
+fn accept_names_a_source_that_boom_refuses_too() {
+    let place = Place::new();
+    let ada = place.made();
+    let own = place.json_under(
+        RUN_A,
+        &["propose", "invariant", MONEY, MONEY_WORDS, "--key", &ada],
+    );
+    let own = format!("{MONEY}@{}", own["version"].as_str().unwrap());
+    let cents = under(&place, RUN_A, CENTS, CENTS_WORDS, &["--source", &own]);
+    let refund = under(&place, RUN_A, REFUND, REFUND_WORDS, &[]);
+    place.accepted(REFUND, split(&refund).1, &ada);
+    let amending = |words: &str| {
+        let amends = split(&refund).1;
+        under(&place, RUN_A, REFUND, words, &["--amends", amends])
+    };
+    let old = amending("A refund is at most the payment.");
+    let new = amending("A refund is never more than the payment.");
+    place.accepted(REFUND, split(&new).1, &ada);
+    let tens = under(
+        &place,
+        RUN_A,
+        "carts-hold-ten",
+        "A cart holds ten.",
+        &["--source", &old],
+    );
+    let signatures = place.keys.signatures();
+    for (rester, source, why) in [
+        (&cents, &own, "no one accepts their own proposal"),
+        (&tens, &old, "propose its words again"),
+    ] {
+        let (claim, version) = split(rester);
+        let fixed = place.log().len() as u64;
+        let asked = accept_of(vec![Head::alone(claim, version)], fixed);
+        let judged = written(&place, &asked).unwrap_err();
+        let said = place
+            .refused(&["accept", rester, "--key", &ada], why)
+            .stderr;
+        for words in [&judged, &said] {
+            assert!(words.contains(why), "{words}");
+            assert!(
+                words.contains(&format!("Boom refuses to accept {source} with it")),
+                "{words}"
+            );
+            assert!(
+                words.contains(&format!(
+                    "goes through once {source} is accepted, sent back or dropped"
+                )),
+                "{words}"
+            );
+        }
+    }
+    assert_eq!(place.keys.signatures(), signatures);
+    // Once the old draft is dropped, the accept goes through.
+    place.json(&["reject", &old, "--drop", "--key", &ada]);
+    place.json(&["accept", &tens, "--key", &ada]);
+    assert_eq!(named_by(&last(&place)), [tens]);
+}
+
+/// A source that was sent back while a newer version waits, and a draft that
+/// a newer one replaced, are said before the key signs.
+#[test]
+fn accept_says_that_its_source_is_closed() {
+    for (sent_back, status) in [(true, "rejected"), (false, "superseded")] {
+        let five = five();
+        let (place, ada) = (&five.place, &five.ada);
+        let (money, cents) = (&five.money, &five.cents);
+        if sent_back {
+            place.json(&[
+                "reject",
+                money,
+                "--send-back",
+                "--reason",
+                "Say which.",
+                "--key",
+                ada,
+            ]);
+        }
+        let newer = under(
+            place,
+            RUN_A,
+            MONEY,
+            "Each amount names one currency.",
+            &["--amends", split(money).1],
+        );
+        let words = format!("{cents} rests on {money}, which is {status}; {newer} waits");
+        let given = five.given_by_the_module("accept", &one(cents)).unwrap();
+        let said = &given["rests_on_closed"][0];
+        assert_eq!(said["words"], words.as_str());
+        assert_eq!(said["on"]["status"], status);
+        assert_eq!(said["now"]["version"], split(&newer).1);
+        place.json(&["accept", cents, "--key", ada]);
+        let told = place.keys.told();
+        assert!(told.contains(&words), "{told}");
+    }
+}
+
+/// An accepted source that a later accepted version took the place of is
+/// said of no accept.
+#[test]
+fn accept_says_nothing_of_a_source_that_was_accepted() {
+    let five = five();
+    let (place, ada, money) = (&five.place, &five.ada, &five.money);
+    place.json(&["accept", money, "--key", ada]);
+    let newer = under(
+        place,
+        RUN_A,
+        MONEY,
+        "Each amount names one currency.",
+        &["--amends", split(money).1],
+    );
+    place.json(&["accept", &newer, "--key", ada]);
+    let given = five
+        .given_by_the_module("accept", &one(&five.cents))
+        .unwrap();
+    assert_eq!(given["rests_on_closed"], json!([]));
+}
+
+// The send back of a rule of a narrative's own batch
+
+/// The command and the module take the same versions, and the command names
+/// the narrative before the key signs.
+#[test]
+fn send_back_of_a_rule_of_a_narrative_batch() {
+    let place = Place::new();
+    let ada = place.made();
+    let refund = format!("{REFUND}@{}", place.proposed(REFUND, REFUND_WORDS));
+    let story = telling(&place, RUN_A, STORY, &[&refund], &[]);
+    let (claim, version) = split(&refund);
+    let asked = Asked {
+        ending: Ending::SendBack,
+        reason: "Say more.".to_owned(),
+        ..accept_of(vec![Head::alone(claim, version)], place.log().len() as u64)
+    };
+    let both = vec![refund.clone(), story.clone()];
+    assert_eq!(written(&place, &asked), Ok(both.clone()));
+    place.json(&[
+        "reject",
+        &refund,
+        "--send-back",
+        "--reason",
+        "Say more.",
+        "--key",
+        &ada,
+    ]);
+    assert_eq!(named_by(&last(&place)), both);
+    let told = place.keys.told();
+    assert!(
+        told.contains(&format!("narrative {story}, which includes")),
+        "{told}"
+    );
+}
+
+/// The judge's own act of a send back alone, which a page signs, names the
+/// narrative that it adds before the key signs.
+#[test]
+fn a_judges_send_back_names_the_narrative_that_it_adds() {
+    use boom::sign::Keys as _;
+    let five = five();
+    let asked = five.asked(Ending::SendBack, &[&five.refund]);
+    let key = boom::sign::Key::at(std::path::Path::new(&five.ada));
+    let signer = five.place.keys.signer(&key).unwrap();
+    let mut store = five.place.opened();
+    boom::cli::write_act(&mut store, signer.as_ref(), &asked).unwrap();
+    let told = five.place.keys.told();
+    assert!(
+        told.contains(&format!("narrative {}, which includes", five.story)),
+        "{told}"
+    );
+}
+
+/// The rows are the judge's batches after each entry of a send back that
+/// adds a narrative, and after a drop that leaves one waiting.
+#[test]
+fn rows_after_a_narrative_goes_or_stays() {
+    let five = five();
+    let (place, ada) = (&five.place, &five.ada);
+    let shop = telling(place, RUN_B, "the-shop", &[&five.money], &[]);
+    place.json(&["reject", &five.names, "--drop", "--key", ada]);
+    let dropped = place.log().len() as u64;
+    place.json(&[
+        "reject",
+        &five.money,
+        "--send-back",
+        "--reason",
+        "Say more.",
+        "--key",
+        ada,
+    ]);
+    assert_eq!(named_by(&last(place)), list(&[&five.money, &shop]));
+    let fold = super::fold::Fold::new();
+    for event in &super::fold::log(place) {
+        fold.fold(std::slice::from_ref(event));
+        support::held_to_the_judges_batches(&fold.tables, &format!("entry {}", event.number));
+        if event.number == dropped {
+            let (rows, _) = support::batches_by_sql(&fold.tables);
+            let batch = rows.iter().find(|row| row["shape"] == "elaboration");
+            let batch = batch.unwrap();
+            assert_eq!(batch["refused"], Value::Null, "{batch}");
+            assert_eq!(targets(&batch["remains"]), list(&[&five.story]));
+        }
+    }
+    let (rows, _) = support::batches_by_sql(&fold.tables);
+    assert_eq!(rows.len(), 1, "{rows:#?}");
+    assert_eq!(
+        targets(&rows[0]["versions"]),
+        list(&[&five.cents, &five.refund, &five.story])
+    );
 }

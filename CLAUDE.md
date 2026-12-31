@@ -161,8 +161,14 @@ or none, with a refusal that names the batch. An act may name a version of a
 batch alone, `Head::Alone`, `alone` in the module's JSON, and the others go on
 waiting: an accept of a narrative takes its rules that wait, a send back of a
 rule takes its waiting narrative, and an accept that lacks a waiting source or
-cause of the version is refused, naming it. It writes the signed part of a person's accept, reject, split, mark
-done, reopen or cancel of an intent the same way, and `boom intent`
+cause of the version is refused, naming it. The accept of an elaboration's
+batch leaves waiting a narrative that includes a closed version, which the
+batch gives in `remains`, and takes the others. Beside an act's signed part the
+judge gives what its person reads before they sign: each version that it takes
+with why, `takes`, what goes on waiting, `remains`, and each closed source or
+cause, `rests_on_closed`
+(`the-book-and-the-drawer-take-notes-and-send-them`). It writes the signed
+part of a person's accept, reject, split, mark done, reopen or cancel of an intent the same way, and `boom intent`
 writes its acts through it. It prepares a person's note, its signed part
 and its name, with no bytes to sign, and `boom note` and `boom page`
 append what it prepares, with no signature. It gives the authors of a
