@@ -291,6 +291,10 @@ pub fn levels(db: &dyn Db) -> Result<String, Failure> {
 /// looks for them; `reason` may be left out.
 const ACT_FIELDS: [&str; 6] = ["act", "claim", "version", "person", "at", "fixed"];
 
+/// The same of an act on an elaboration's batch, which its correlation id
+/// names.
+const ELABORATION_FIELDS: [&str; 5] = ["act", "correlation", "person", "at", "fixed"];
+
 /// The greatest whole number that a JavaScript number holds exactly,
 /// 2^53 - 1.
 const SAFE: f64 = 9_007_199_254_740_991.0;
@@ -300,8 +304,12 @@ const SAFE: f64 = 9_007_199_254_740_991.0;
 #[serde(deny_unknown_fields)]
 struct ActFields {
     act: String,
-    claim: String,
-    version: String,
+    #[serde(default)]
+    claim: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+    #[serde(default)]
+    correlation: Option<String>,
     person: String,
     #[serde(rename = "at")]
     _at: Value,
@@ -331,38 +339,54 @@ struct SeveralFields {
     reason: Option<String>,
 }
 
-/// A batch of an act on several, by its head; `shape` may be left out.
+/// A batch of an act: by its head, whose `shape` may be left out, or an
+/// elaboration's by its correlation id alone.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HeadFields {
-    claim: String,
-    version: String,
+    #[serde(default)]
+    claim: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
     #[serde(default)]
     shape: Option<String>,
+    #[serde(default)]
+    correlation: Option<String>,
 }
 
 impl HeadFields {
     /// The batch that it names, refused where its shape is none of a
-    /// batch's.
+    /// batch's, or where it names a batch in both ways or in neither.
     fn head(self) -> Result<Head, String> {
+        let (claim, version) =
+            match (self.claim, self.version, self.correlation) {
+                (Some(claim), Some(version), None) => (claim, version),
+                (None, None, Some(id)) if self.shape.is_none() => return Ok(Head::Correlation(id)),
+                _ => return Err(
+                    "a batch is named by its head's claim and version, or by its correlation alone"
+                        .to_owned(),
+                ),
+            };
         let shape = self
             .shape
             .map(|name| {
                 Shape::from_name(&name).ok_or_else(|| {
-                    format!("a batch's shape is narrative, revision or ruling: {name} is not")
+                    format!(
+                        "a batch's shape is elaboration, narrative, revision or ruling: {name} is not"
+                    )
                 })
             })
             .transpose()?;
-        Ok(Head {
-            claim: self.claim,
-            version: self.version,
+        Ok(Head::Version {
+            claim,
+            version,
             shape,
         })
     }
 }
 
 /// The fields that an act on an intent takes, in the order a refusal looks
-/// for them; `into` may be left out.
+/// for them; `into` and `starts` may be left out.
 const INTENT_ACT_FIELDS: [&str; 6] = ["act", "intent", "version", "person", "at", "fixed"];
 
 /// An act on an intent as `act` reads it, its numbers read apart
@@ -380,6 +404,8 @@ struct IntentActFields {
     _fixed: Value,
     #[serde(default)]
     into: Vec<MadeFields>,
+    #[serde(default)]
+    starts: Option<String>,
 }
 
 /// An intent that a split makes, as `act` reads it.
@@ -434,12 +460,14 @@ fn ending_of(word: &str) -> Result<Ending, String> {
 }
 
 /// The act on an intent that `word`, the word of its command, names, a
-/// split into `into`; refused where another act names intents to make.
-fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
+/// split into `into`, an accept with what it `starts`; refused where
+/// another act names intents to make or what it starts.
+fn move_of(word: &str, into: Vec<Made>, starts: Option<String>) -> Result<IntentMove, String> {
+    let starts_work = starts.is_some();
     let named = match word {
-        "accept" => IntentMove::Accept,
+        "accept" => IntentMove::Accept { starts },
         "reject" => IntentMove::Reject,
-        "split" => return Ok(IntentMove::Split(into)),
+        "split" => IntentMove::Split(into.clone()),
         "done" => IntentMove::Done,
         "reopen" => IntentMove::Reopen,
         "cancel" => IntentMove::Cancel,
@@ -449,13 +477,17 @@ fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
         ))
         }
     };
-    if into.is_empty() {
-        Ok(named)
-    } else {
-        Err(format!(
-            "only a split names the intents it makes: this act is {word}"
-        ))
+    if starts_work && word != "accept" {
+        return Err(format!(
+            "only an accept names what it starts: this act is {word}"
+        ));
     }
+    if !into.is_empty() && word != "split" {
+        return Err(format!(
+            "only a split names the intents it makes: this act is {word}"
+        ));
+    }
+    Ok(named)
 }
 
 /// The time `at` of `fields`, refused where it is not a whole number of 0
@@ -491,16 +523,24 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `fixed`, the newest event that the host's store had fixed, and the act.
 /// An act on a batch gives `act`, `accept`, `send_back` or `drop`, `claim`
 /// and `version` of the batch's head, and `reason`, which may be left out.
+/// An act on an elaboration's batch may give `correlation`, its correlation
+/// id, in place of the two.
 /// An act on several batches gives, in place of `claim` and `version`,
 /// `batches`, a JSON array of the head of each batch that it answers, its
-/// `claim`, its `version` and its `shape`, which may be left out: one
+/// `claim`, its `version` and its `shape`, which may be left out, or the
+/// `correlation` alone of an elaboration's batch: one
 /// signed part takes all of them, or the act is refused and names the batch
-/// that refuses it, in words that start `the batch of <claim>@<version>`.
+/// that refuses it, in words that start `the batch of <claim>@<version>`,
+/// or `the batch of <correlation>`.
 /// An act on an intent gives `intent`, its name, in place of `claim`:
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
 /// for the other three, and, for a split, `into`, the two intents that it
-/// makes, each its `name` and its `subject`. Either may give `stopped`, the
+/// makes, each its `name` and its `subject`. An accept may give `starts`,
+/// the digest of what it starts, 64 lowercase hexadecimal characters, which
+/// the signed part then holds as given; where one press accepts several
+/// intents, the host asks for each accept with the same digest. An act on a
+/// batch or on an intent may give `stopped`, the
 /// event that stopped the host's tables as [`stopped`] gives it, its
 /// `number`, its `event` and its `rules`, or null: the judge reads the
 /// tables and no log, so only the host knows it, and it gives no bytes to
@@ -508,7 +548,8 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// JSON, is not an object, lacks a field, names another act,
 /// gives a time or an entry that is not a whole number from 0 to
 /// 2^53 - 1, holds a field of another form or one that it does not read,
-/// gives a reason with an accept or `into` with an act that is no split,
+/// gives a reason with an accept, `into` with an act that is no split or
+/// `starts` with an act on an intent that is no accept,
 /// or repeats an act that the log holds from the person, and with the
 /// judge's words where the judge refuses the act ([`act::written`],
 /// [`act::written_of_intent`]).
@@ -625,6 +666,8 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
     let several = fields.contains_key("batches");
     let needed: &[&str] = if several {
         &SEVERAL_FIELDS
+    } else if fields.contains_key("correlation") {
+        &ELABORATION_FIELDS
     } else {
         &ACT_FIELDS
     };
@@ -641,7 +684,13 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
         (read.act, heads, read.person, read.reason)
     } else {
         let read: ActFields = as_read(fields, "act")?;
-        let head = Head::of(read.claim, read.version);
+        let head = HeadFields {
+            claim: read.claim,
+            version: read.version,
+            shape: None,
+            correlation: read.correlation,
+        }
+        .head()?;
         (read.act, vec![head], read.person, read.reason)
     };
     let ending = ending_of(&act)?;
@@ -664,7 +713,7 @@ fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String>
     holds_each(fields, "act", &INTENT_ACT_FIELDS)?;
     // An act of another form is refused with the other fields' forms.
     if let Some(word) = fields["act"].as_str() {
-        move_of(word, Vec::new())?;
+        move_of(word, Vec::new(), None)?;
     }
     let (at, fixed) = at_and_fixed(fields)?;
     let read: IntentActFields = as_read(fields, "act")?;
@@ -677,7 +726,7 @@ fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String>
         })
         .collect();
     Ok(AskedOfIntent {
-        act: move_of(&read.act, into)?,
+        act: move_of(&read.act, into, read.starts)?,
         intent: read.intent,
         version: read.version,
         person: read.person,
@@ -812,7 +861,8 @@ mod tests {
                         "counts",
                         "proposer",
                         "repositories",
-                        "refused"
+                        "refused",
+                        "correlation"
                     ],
                     &json!(["batch", "shape"]),
                 ),
@@ -840,8 +890,18 @@ mod tests {
                 (
                     "closed_batches",
                     vec![
-                        "number", "position", "shape", "claim", "version", "kind", "title", "act",
-                        "person", "at", "reason"
+                        "number",
+                        "position",
+                        "shape",
+                        "claim",
+                        "version",
+                        "kind",
+                        "title",
+                        "act",
+                        "person",
+                        "at",
+                        "reason",
+                        "correlation"
                     ],
                     &json!(["number", "position"]),
                 ),

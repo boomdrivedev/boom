@@ -786,6 +786,7 @@ fn proposal(name: &str) -> (String, serde_json::Value) {
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let event = boom::entry::Event::of(&entry.signed_part(), None, &[]);
@@ -1307,6 +1308,7 @@ fn an_event_whose_file_the_machine_does_not_keep_through_boom_host() {
             claim,
             imported: None,
             attach: None,
+            correlation: None,
         },
         ..entry
     };

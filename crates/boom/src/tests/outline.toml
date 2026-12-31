@@ -1,0 +1,76 @@
+# What isn't named here gets Boom's four headings.
+[repositories]
+millpond = { template = "tool" }
+boom = { template = "tool" }
+rollway = { template = "tool" }
+flume = { template = "tool" }
+sluice = { template = "tool" }
+timber = { template = "tool" }
+headwater = { template = "tool" }
+
+[templates.tool]
+instructions = "Show each command with what it prints."
+
+[[templates.tool.headings]]
+title = "Overview"
+description = "What the tool is, and how you begin"
+sections = ["What it is for", "How you begin"]
+
+[[templates.tool.headings]]
+title = "Commands"
+description = "What you type, and what it says when it refuses"
+sections = ["The way through", "Every command", "When it says no", "Settings"]
+
+[[templates.tool.headings]]
+title = "Terminal"
+description = "What you watch in a terminal, and the keys there"
+sections = [
+  "What you watch",
+  "Its keys",
+  "The words it uses",
+  "When it needs you",
+  "Where it opens",
+]
+
+[[templates.tool.headings]]
+title = "Page"
+description = "What you read and do on the drive's page"
+sections = [
+  "What you read there",
+  "What you do there",
+  "What stays in the terminal",
+  "With Boomdrive Cloud",
+]
+
+[[templates.tool.headings]]
+title = "Agents and MCP"
+description = "What an agent knows, writes and calls"
+sections = [
+  "What your agent knows",
+  "What it writes",
+  "Step by step",
+  "The tool calls",
+  "What it never does",
+]
+
+[[templates.tool.headings]]
+title = "Integrations"
+description = "The other tools, the cloud, and what you already use"
+sections = [
+  "With the other tools",
+  "With Boomdrive Cloud",
+  "In Herdr, Rex and cmux",
+  "With what you already use",
+  "Adding another",
+]
+
+[[templates.tool.headings]]
+title = "How it works inside"
+description = "What it keeps, where, and what always holds"
+sections = [
+  "The things it knows",
+  "What it writes down",
+  "Where it keeps it",
+  "What runs, and when",
+  "What always holds",
+]

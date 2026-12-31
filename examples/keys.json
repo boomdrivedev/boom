@@ -204,7 +204,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"invariant\",\"version\":\"7a7370188186\",\"base\":null,\"statement\":\"Every amount is kept in cents.\",\"body\":null}"
+        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"invariant\",\"version\":\"7a7370188186\",\"base\":null,\"statement\":\"Every amount is kept in cents.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "currency-codes-are-upper-case",
@@ -223,7 +224,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"currency-codes-are-upper-case\",\"kind\":\"invariant\",\"version\":\"8c45a086ba2f\",\"base\":null,\"statement\":\"A currency's code is written in upper case.\",\"body\":null}"
+        "proposal": "{\"name\":\"currency-codes-are-upper-case\",\"kind\":\"invariant\",\"version\":\"8c45a086ba2f\",\"base\":null,\"statement\":\"A currency's code is written in upper case.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "money-has-currency",
@@ -242,7 +244,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}"
+        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -401,6 +404,7 @@
     "blobs": [],
     "files": [],
     "book": [],
+    "book_headings": [],
     "levels": [
       {
         "level": "system",
@@ -498,7 +502,8 @@
         "counts": "1 invariant",
         "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
         "repositories": "[]",
-        "refused": null
+        "refused": null,
+        "correlation": null
       }
     ],
     "waiting_batch_versions": [
@@ -528,7 +533,8 @@
         "act": "accepted",
         "person": "bo",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 8,
@@ -541,7 +547,8 @@
         "act": "accepted",
         "person": "bo",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [],
@@ -622,6 +629,7 @@
       "claim": "currency-codes-are-upper-case",
       "version": "8c45a086ba2f",
       "kind": "invariant",
+      "correlation": null,
       "title": "A currency's code is written in upper case.",
       "counts": "1 invariant",
       "proposer": {
@@ -650,6 +658,7 @@
       "claim": "money-has-currency",
       "version": "c9eb54c4520d",
       "kind": "invariant",
+      "correlation": null,
       "title": "Every amount names its currency.",
       "act": "accepted",
       "number": 6,
@@ -662,6 +671,7 @@
       "claim": "amounts-in-cents",
       "version": "7a7370188186",
       "kind": "invariant",
+      "correlation": null,
       "title": "Every amount is kept in cents.",
       "act": "accepted",
       "number": 8,
@@ -727,8 +737,8 @@
         "fixed": 10,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":13,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"333b72e90c96270d48c707f87bc9b2c076521ba1cd8e5f3d9d4d09895887c953\"},\"signers_last_act\":\"c9c9950f7904fa039d1612fce82fb8ba93cdd50e770541a28654a4ffe1a8c68f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDHx-fycda0UL6NgmUclU4GMLimioYj_bQHYMzf-YUm13S5mRy8Rffi9TqNLT7_2zJZx8oJoWn8OdNwWmFoPIF-",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":15,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"333b72e90c96270d48c707f87bc9b2c076521ba1cd8e5f3d9d4d09895887c953\"},\"signers_last_act\":\"c9c9950f7904fa039d1612fce82fb8ba93cdd50e770541a28654a4ffe1a8c68f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECvJDDUMvbCEBBy9G-iemZLCUbo8kqS-fm2_rfo4gN4lYmzATR83sdgQQYDRPUbD_N5TSFoudY7x31wZzVU6bcc",
       "authors": {
         "person": "bo",
         "versions": [
@@ -755,8 +765,8 @@
         "fixed": 10,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":13,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"333b72e90c96270d48c707f87bc9b2c076521ba1cd8e5f3d9d4d09895887c953\"},\"signers_last_act\":\"c9c9950f7904fa039d1612fce82fb8ba93cdd50e770541a28654a4ffe1a8c68f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECzUpwV-ma50dBJjqcQK_eCknaeZT-8rJ5FpsU53TwpuZrOXNiWby1f01bDGwqKlO1QoyQrR5L0niYhlCCMZ9O8",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":15,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"333b72e90c96270d48c707f87bc9b2c076521ba1cd8e5f3d9d4d09895887c953\"},\"signers_last_act\":\"c9c9950f7904fa039d1612fce82fb8ba93cdd50e770541a28654a4ffe1a8c68f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECm3BWuRCBbDIaCdYiRpRMtDTUGgWFGmEcfPb62tUL-XPA3d10qM573Ll0EdlTvW_kojWncOAfgz5X3jo3srV-l",
       "authors": {
         "person": "bo",
         "versions": [
@@ -783,8 +793,8 @@
         "fixed": 10,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":13,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"333b72e90c96270d48c707f87bc9b2c076521ba1cd8e5f3d9d4d09895887c953\"},\"signers_last_act\":\"c9c9950f7904fa039d1612fce82fb8ba93cdd50e770541a28654a4ffe1a8c68f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECOa6pQoyQv1ymKHfNIIHNvnsIV2A5lvP09EtoCkddlxMml8TvB61FUFTbLRlZajvFjWGjdXxYYYtXWQ90hhESN",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":15,\"actor\":{\"person\":\"bo\"},\"read_up_to\":{\"number\":10,\"head\":\"333b72e90c96270d48c707f87bc9b2c076521ba1cd8e5f3d9d4d09895887c953\"},\"signers_last_act\":\"c9c9950f7904fa039d1612fce82fb8ba93cdd50e770541a28654a4ffe1a8c68f\",\"name\":\"currency-codes-are-upper-case\",\"version\":\"8c45a086ba2f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDVPDdYBFN-KG8bAcjKhVQefIJQkBFUkLQmIC8RNCAdCH1k1FHsC0VAZGDjd8UzO_jPdmcIwxHbKFrY4xnhOlQ9",
       "authors": {
         "person": "bo",
         "versions": [

@@ -285,11 +285,39 @@ fn given_act(db: &dyn boom::db::Db, name: &str, asked: &Value) -> Value {
     serde_json::from_str(&given).expect("an act is JSON")
 }
 
+/// The example whose accepts of an intent name what they start.
+const STARTS: &str = "starts";
+
+/// The digest of what a yes to `intents`, each `<name>@<version>`, starts
+/// in the example `starts`: the SHA-256 of the canonical JSON of the
+/// elaboration's subject, its intents, its kind and its repository.
+fn started(intents: &[&str]) -> String {
+    // Each text is ASCII with nothing to escape, and the keys are sorted,
+    // so this is RFC 8785's form.
+    let starts = json!({
+        "intents": intents,
+        "kind": "boomdrive/research@4",
+        "repository": "acme/shop",
+        "subject": "A faster checkout",
+    });
+    boom::sha256_hex(starts.to_string().as_bytes())
+}
+
+/// The digest of the schema's first example of `starts`.
+#[test]
+fn the_digest_of_what_a_yes_starts() {
+    assert_eq!(
+        started(&["checkout-in-under-a-minute@7c41d0e2a9b3"]),
+        "9a10b92a57dbb8acfd772096099849468ca0840f43c5387836c4b670a4dc4ed6"
+    );
+}
+
 /// The acts of `accepter` that the state of each intent of `intents`
 /// allows, in its order, as the judge writes them through the host's
 /// interface: the accept and the reject of its version that waits, and
 /// the split of a proposed intent into two; the mark done and the cancel
-/// of an intent in progress; and the reopen of a done one. Each is at the
+/// of an intent in progress; and the reopen of a done one. In the example
+/// `starts` the accept names what it starts. Each is at the
 /// time of the log's last entry and read up to its last event, and gives
 /// its `asked`, `signed` and `signed_data`, and no `authors`, which the
 /// judge gives of an act on claims alone.
@@ -330,6 +358,10 @@ fn acts_of_intents(
                     {"name": format!("{named}-first-part"), "subject": format!("The first part of {named}.")},
                     {"name": format!("{named}-second-part"), "subject": format!("The second part of {named}.")},
                 ]);
+            }
+            if name == STARTS && act == "accept" {
+                let version = intent[version]["version"].as_str().unwrap();
+                asked["starts"] = json!(started(&[&format!("{named}@{version}")]));
             }
             let given = given_act(db, name, &asked);
             acts.push(json!({
@@ -1218,6 +1250,11 @@ pub fn scenarios() -> Vec<Scenario> {
         run: intents,
     },
     Scenario {
+        name: STARTS,
+        description: "A person's yes to two intents that starts one elaboration: an accept of each, both with the same digest of what the yes starts, signed with the rest; and an intent that waits, whose accept names what it starts.",
+        run: starts,
+    },
+    Scenario {
         name: "relationships",
         description: "Four contexts and three terms accepted, and the relationships between the contexts: an accepted shared kernel of two equals; two accepted relationships of the same two contexts, each upstream of the other with a term of its own, one of them an open host service that also offers a published language; one that waits with a note on it, and with a signed note of rule set 12 that counts for nothing, since a note carries no signature from rule set 11; and one of another program that counts for nothing, since its term crosses already. A later version of a context leaves the two relationships that name it out of date, and an agent's invariant of rule set 11 waits.",
         run: relationships,
@@ -1236,6 +1273,16 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "stopped",
         description: "A log whose tables stop: a person registered and an agent's invariant, then a person's answer to an intent in the words of version 6 of the store, which boom does not read, and another invariant after it. Each table and each other part is that of the events before the answer.",
         run: stopped,
+    },
+    Scenario {
+        name: "correlation-ids",
+        description: "Versions with a correlation id: two of one elaboration that two agents proposed, one of them with an intent, which a person accepted as one batch; a version of another id, which waits as a ruling; a version with none; an entry of rule set 13 with an id, which counts for nothing; and the elaboration's next batch, a relationship and a narrative that includes an invariant, with a note on the narrative.",
+        run: correlation_ids,
+    },
+    Scenario {
+        name: "layouts",
+        description: "An outline whose text is its layout: a template for the drive and one for a repository, with pages of the whole system, of that repository and of another under their headings, a page under no heading, one whose heading its level lacks and one that the outline does not hold; an outline of rule set 13 whose body is any text, which a person rejected; and an outline of another program whose text names a repository that nobody registered, which counts for nothing.",
+        run: layouts,
     },
     Scenario {
         name: "stopped-by-rule-set",
@@ -2178,6 +2225,7 @@ fn old_proposal(name: &str, statement: &str, scenarios: &[&str], rules: u32) -> 
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -2606,10 +2654,67 @@ fn intents(place: &Place) -> &'static str {
             name: "returns-within-a-month".to_owned(),
             version: waits,
             answer: boom::entry::IntentAnswer::Accept,
+            starts: None,
             into: Vec::new(),
         },
     };
     place.commit_by_hand(&[boom::entry::Event::of(&accept.signed_part(), None, &[])]);
+    "ada"
+}
+
+/// The example `starts`: an agent proposes three intents, and ada accepts
+/// two of them with one yes, which starts one elaboration: an accept of
+/// each, as the judge gives it for a page, both with the digest of the whole
+/// (every-answer-to-a-decision-is-a-signed-claim).
+fn starts(place: &Place) -> &'static str {
+    let ada = place.made();
+    let proposed = [
+        (
+            "refunds-reach-the-buyer",
+            "Each refund reaches its buyer within a day.",
+        ),
+        (
+            "checkout-in-under-a-minute",
+            "Users complete checkout in under a minute.",
+        ),
+        ("orders-ship-in-a-day", "Each order ships within a day."),
+    ]
+    .map(|(name, subject)| {
+        let answer = ran(
+            place,
+            &["intent", "propose", name, subject, "--provenance", "run-1"],
+        );
+        (name, version(&answer))
+    });
+    let accepted = &proposed[..2];
+    let named: Vec<String> = accepted
+        .iter()
+        .map(|(name, version)| format!("{name}@{version}"))
+        .collect();
+    let digest = started(&named.iter().map(String::as_str).collect::<Vec<_>>());
+    for (name, version) in accepted {
+        let given = place
+            .opened()
+            .read(|db| {
+                let (fixed, at) = last_of(db);
+                let asked = json!({
+                    "act": "accept",
+                    "intent": name,
+                    "version": version,
+                    "person": "ada",
+                    "at": at,
+                    "fixed": fixed,
+                    "starts": digest,
+                });
+                Ok(given_act(db, STARTS, &asked))
+            })
+            .unwrap();
+        let signed = given["signed"].as_str().unwrap();
+        let signature = place
+            .keys
+            .sign_with(Path::new(&ada), "boom", signed.as_bytes());
+        place.synced_by_hand(&[boom::entry::Event::of(signed, Some(&signature), &[])]);
+    }
     "ada"
 }
 
@@ -2805,6 +2910,237 @@ fn several_batches(place: &Place) -> &'static str {
         0,
         "Say which payment.",
     );
+    "ada"
+}
+
+/// The correlation id of the elaboration of the example `correlation-ids`.
+const RUN: &str = "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35";
+
+/// The example `correlation-ids`: two agents of one elaboration propose an
+/// invariant each, one with an intent, and ada accepts the elaboration's
+/// batch; a version of another id and one of none wait as rulings, an id of
+/// rule set 13 counts for nothing, and the elaboration's next batch waits,
+/// with ada's note on its narrative
+/// (a-version-carries-the-correlation-id-of-the-place-that-proposed-it).
+fn correlation_ids(place: &Place) -> &'static str {
+    let ada = super::relationships::two_contexts(place);
+    let intent = version(&ran(
+        place,
+        &[
+            "intent",
+            "propose",
+            "refunds-in-a-day",
+            "A person gets a refund within a day.",
+            "--key",
+            &ada,
+        ],
+    ));
+    let intent = format!("refunds-in-a-day@{intent}");
+    let invariant = |id: &str, by: &str, name: &str, statement: &str, extra: &[&str]| {
+        let mut args = vec!["propose", "invariant", name, statement];
+        args.extend(extra);
+        args.extend(["--provenance", by]);
+        version(&place.json_under(id, &args))
+    };
+    invariant(
+        RUN,
+        "run-1",
+        "refund-within-payment",
+        "A refund never exceeds the payment.",
+        &["--intent", &intent],
+    );
+    invariant(
+        RUN,
+        "run-2",
+        "refunds-name-an-order",
+        "A refund names its order.",
+        &[],
+    );
+    ran(place, &["accept", "--correlation", RUN, "--key", &ada]);
+    invariant(
+        "Prices, round 2",
+        "run-3",
+        "prices-in-cents",
+        "A price is kept in cents.",
+        &[],
+    );
+    place.proposed("money-has-currency", "Every amount names its currency.");
+    let mut early = old_proposal(
+        "each-order-has-one-address",
+        "Each order has one address.",
+        &[],
+        13,
+    );
+    let boom::entry::Act::Proposed { correlation, .. } = &mut early.act else {
+        unreachable!("a proposal");
+    };
+    *correlation = Some(RUN.to_owned());
+    place.append_by_hand(&early, None);
+    place.json_under(
+        RUN,
+        &[
+            "propose",
+            "relationship",
+            "checkout-conforms-to-catalog",
+            "Checkout takes the words of the catalog as they are.",
+            "--pattern",
+            "conformist",
+            "--upstream",
+            "catalog",
+            "--downstream",
+            "checkout",
+            "--provenance",
+            "run-2",
+        ],
+    );
+    invariant(
+        RUN,
+        "run-2",
+        "status-read-from-events",
+        "A record never holds its status.",
+        &[],
+    );
+    let page = body(place, "refunds.md", super::support::NARRATIVE);
+    let story = version(&place.json_under(
+        RUN,
+        &[
+            "propose",
+            "narrative",
+            "refunds-end-to-end",
+            "Refunds, end to end",
+            "--body",
+            &page,
+            "--includes",
+            "status-read-from-events",
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.noted(
+        &format!("refunds-end-to-end@{story}"),
+        2,
+        "Say what a refund is.",
+    );
+    "ada"
+}
+
+/// The example `layouts`: an outline whose text is its layout.
+fn layouts(place: &Place) -> &'static str {
+    let ada = place.made();
+    for name in ["till", "stock"] {
+        place.repo_added(&ada, name, &format!("https://example.com/{name}.git"));
+    }
+    for (name, title, binds) in [
+        (
+            "what-the-shop-sells",
+            "What the shop sells",
+            &["--system"][..],
+        ),
+        (
+            "how-to-read-this-book",
+            "How to read this book",
+            &["--system"],
+        ),
+        (
+            "what-the-till-is",
+            "What the till is",
+            &["--repository", "till"],
+        ),
+        (
+            "selling-a-thing",
+            "Selling a thing",
+            &["--repository", "till"],
+        ),
+        ("a-late-page", "A late page", &["--repository", "till"]),
+        (
+            "counting-the-stock",
+            "Counting the stock",
+            &["--repository", "stock"],
+        ),
+    ] {
+        let text = "## Every command\n\nWhat it prints.\n";
+        version(&place.narrative(name, title, text, binds));
+    }
+    let held = place.show("how-to-read-this-book")["newest"]["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let held = format!("how-to-read-this-book@{held}");
+    // Another program's, whose text names a repository that nobody
+    // registered.
+    let unknown = "[repositories]\nshelf = { template = \"boom\" }\n";
+    let wrong = super::layouts::by_hand(boom::judge::RULES, &[&held], unknown);
+    super::layouts::committed(place, &wrong, unknown);
+    // An outline of rule set 13, whose body is any text.
+    let words = "The book, in words.\n";
+    let early = super::layouts::by_hand(13, &[&held], words);
+    super::layouts::committed(place, &early, words);
+    let first = place.show("the-design-book")["newest"]["version"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let of_the_first = format!("the-design-book@{first}");
+    ran(
+        place,
+        &[
+            "reject",
+            &of_the_first,
+            "--reason",
+            "The book has no headings.",
+            "--key",
+            &ada,
+        ],
+    );
+    let text = body(
+        place,
+        "outline.toml",
+        r#"template = "house"
+instructions = "Name each price."
+
+[repositories]
+till = { template = "command-line", instructions = "Show the till." }
+
+[[templates.house.headings]]
+title = "Overview"
+description = "What it is, and who uses it"
+
+[templates.command-line]
+instructions = "Show each command with what it prints."
+
+[[templates.command-line.headings]]
+title = "Commands"
+description = "What a person types"
+sections = ["Every command", "When it says no"]
+
+[[templates.command-line.headings]]
+title = "Overview"
+description = "What the tool is"
+
+[pages]
+Overview = ["what-the-shop-sells", "what-the-till-is"]
+Commands = ["selling-a-thing", "counting-the-stock"]
+"#,
+    );
+    let outline = version(&ran(
+        place,
+        &[
+            "propose",
+            "outline",
+            "the-design-book",
+            "The design book",
+            "--view",
+            "book",
+            "--narrative",
+            "how-to-read-this-book",
+            "--body",
+            &text,
+            "--amends",
+            &first,
+            "--provenance",
+            "run-1",
+        ],
+    ));
+    place.accepted("the-design-book", &outline, &ada);
     "ada"
 }
 
@@ -3048,6 +3384,7 @@ fn relationships(place: &Place) -> &'static str {
                 claim: Box::new(again),
                 imported: None,
                 attach: of_shop(),
+                correlation: None,
             },
         },
         None,
@@ -3215,6 +3552,7 @@ fn context_terms(place: &Place) -> &'static str {
                     repositories: Vec::new(),
                     contexts,
                 }),
+                correlation: None,
             },
         },
         None,
@@ -4217,6 +4555,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut passkey_act = false;
     let mut added_key_act = false;
     let mut removed_key_act = false;
+    let mut correlated = false;
     let mut levels = Levels::default();
     let mut intent_states = BTreeSet::new();
     let mut reopened = false;
@@ -4284,6 +4623,8 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
                 noted_on_a_statement |= signed["paragraph"] == 0;
                 noted_on_selected_words |= signed["selected"].is_object();
             }
+            correlated |=
+                counts && signed["act"] == "proposed" && signed["correlation"].is_string();
             if signed["act"] == "proposed" {
                 answered_by_another_kind |= signed["claim"]["kind"] != "narrative"
                     && signed["claim"]["answers"]
@@ -4414,7 +4755,12 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         }
     }
     use boom::batch::Shape;
-    for shape in [Shape::Narrative, Shape::Revision, Shape::Ruling] {
+    for shape in [
+        Shape::Elaboration,
+        Shape::Narrative,
+        Shape::Revision,
+        Shape::Ruling,
+    ] {
         if !shapes.contains(shape.as_str()) {
             missing.push(format!("a batch of the shape {}", shape.as_str()));
         }
@@ -4422,7 +4768,12 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     if !refused {
         missing.push("a batch whose accept Boom refuses".to_owned());
     }
-    for shape in [Shape::Narrative, Shape::Revision, Shape::Ruling] {
+    for shape in [
+        Shape::Elaboration,
+        Shape::Narrative,
+        Shape::Revision,
+        Shape::Ruling,
+    ] {
         if !closed_shapes.contains(shape.as_str()) {
             missing.push(format!("a closed batch of the shape {}", shape.as_str()));
         }
@@ -4461,6 +4812,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             "a person's act signed by a key that an owner added",
         ),
         (removed_key_act, "a person's act signed by a removed key"),
+        (correlated, "a version with a correlation id"),
     ] {
         if !held {
             missing.push(words.to_owned());
@@ -4565,8 +4917,8 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
     .collect()
 }
 
-/// Together, the examples hold each of the twenty-two events that boom
-/// reads, an entry of each rule set from 0 to 13, an intent in each of its six states, with
+/// Together, the examples hold each of the twenty-three events that boom
+/// reads, an entry of each rule set from 0 to 15, an intent in each of its six states, with
 /// a reopen that counts, each of the six acts on an intent as the judge
 /// writes it, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -4596,8 +4948,8 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 22);
-    assert_eq!(boom::judge::RULES, 13);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
+    assert_eq!(boom::judge::RULES, 15);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(
@@ -4908,6 +5260,115 @@ fn a_table_that_no_example_fills() {
             "a relationship that waits with a note on it"
         ]
     );
+}
+
+/// The example `correlation-ids` holds two versions of one id that two
+/// agents proposed, the first a `v7.Proposed` with an intent, a version of
+/// another id, a `v8.Proposed` of a relationship with an id, a version with
+/// none, an entry of rule set 13 whose id counts for nothing, a note on a
+/// version of an id, and an elaboration's batch that waits and one that an
+/// accept closed.
+#[test]
+fn correlation_ids_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "correlation-ids")
+        .expect("examples/ holds correlation-ids");
+    let counted = counted_of(&example);
+    let of_kind = |of: &dyn Fn(&str, &Value, bool) -> bool| {
+        example["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|event| {
+                let counts = counted.contains(&event["number"].as_u64().unwrap());
+                of(event["name"].as_str().unwrap(), &signed_of(event), counts)
+            })
+            .count()
+    };
+    let provenance = |signed: &Value| signed["actor"]["agent"]["provenance"].clone();
+    assert_eq!(
+        of_kind(&|name, signed, counts| {
+            name == "v7.Proposed"
+                && counts
+                && signed["correlation"] == RUN
+                && signed["claim"]["intents"]
+                    .as_array()
+                    .is_some_and(|intents| !intents.is_empty())
+                && provenance(signed) == "run-1"
+        }),
+        1
+    );
+    assert!(
+        of_kind(&|_, signed, counts| {
+            counts && signed["correlation"] == RUN && provenance(signed) == "run-2"
+        }) >= 1
+    );
+    assert_eq!(
+        of_kind(&|_, signed, counts| {
+            counts && signed["correlation"].is_string() && signed["correlation"] != RUN
+        }),
+        1
+    );
+    assert_eq!(
+        of_kind(&|name, signed, counts| {
+            name == "v8.Proposed"
+                && counts
+                && signed["claim"]["kind"] == "relationship"
+                && signed["correlation"].is_string()
+        }),
+        1
+    );
+    assert!(
+        of_kind(&|_, signed, counts| {
+            counts && signed["act"] == "proposed" && signed["correlation"].is_null()
+        }) >= 1
+    );
+    assert_eq!(
+        of_kind(&|_, signed, counts| {
+            !counts && signed["rules"] == 13 && signed["correlation"].is_string()
+        }),
+        1
+    );
+    for list in ["waiting", "closed"] {
+        let elaborations: Vec<&Value> = example[list]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|batch| batch["shape"] == "elaboration")
+            .collect();
+        assert_eq!(elaborations.len(), 1, "{list}");
+        assert_eq!(elaborations[0]["correlation"], RUN, "{list}");
+        if list == "waiting" {
+            let notes = elaborations[0]["notes"].as_array().unwrap();
+            assert_eq!(notes.len(), 1, "{notes:?}");
+            assert_eq!(notes[0]["correlation"], RUN, "{notes:?}");
+        }
+    }
+}
+
+/// With each `correlation` of an entry that counts taken out of every
+/// example, the check of what the examples hold names a version with a
+/// correlation id.
+#[test]
+fn correlation_ids_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        let counted = counted_of(example);
+        for event in example["events"].as_array_mut().into_iter().flatten() {
+            if !counted.contains(&event["number"].as_u64().unwrap()) {
+                continue;
+            }
+            let mut signed = signed_of(event);
+            if signed
+                .as_object_mut()
+                .is_some_and(|signed| signed.remove("correlation").is_some())
+            {
+                event["args"]["signed"] = json!(signed.to_string());
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a version with a correlation id"]);
 }
 
 /// With each closed batch of the shape `revision` taken out of every
@@ -5265,6 +5726,52 @@ fn an_intents_event_that_no_example_holds() {
         missing.contains(&"the event v6.IntentCanceled".to_owned()),
         "{missing:?}"
     );
+}
+
+/// The example `starts` holds two accepts that count, each a
+/// `v7.IntentAnswered` whose signed part holds one and the same digest, the
+/// one of the yes to both, and gives the accept of the intent that waits
+/// with what it starts.
+#[test]
+fn what_a_yes_starts_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == STARTS)
+        .expect("examples/ holds starts");
+    let counted = counted_of(&example);
+    let accepts: Vec<Value> = example["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| event["name"] == "v7.IntentAnswered")
+        .filter(|event| counted.contains(&event["number"].as_u64().unwrap()))
+        .map(signed_of)
+        .collect();
+    let named: Vec<String> = accepts
+        .iter()
+        .map(|signed| {
+            format!(
+                "{}@{}",
+                signed["name"].as_str().unwrap(),
+                signed["version"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(named.len(), 2);
+    let digest = started(&named.iter().map(String::as_str).collect::<Vec<_>>());
+    for signed in &accepts {
+        assert_eq!(signed["answer"], "accept");
+        assert_eq!(signed["starts"], digest.as_str());
+    }
+    let accept = example["acts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|act| act["asked"]["act"] == "accept")
+        .expect("an intent waits");
+    let signed: Value = serde_json::from_str(accept["signed"].as_str().unwrap()).unwrap();
+    assert!(signed["starts"].is_string());
+    assert_eq!(signed["starts"], accept["asked"]["starts"]);
 }
 
 /// The example `intents` brought into a new store: each intent that the

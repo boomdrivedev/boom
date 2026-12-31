@@ -98,6 +98,7 @@ async fn ordered_by_the_object(held: Vec<(String, Value)>) {
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let ours = boom::entry::Event::of(&ours.signed_part(), None, &[]);

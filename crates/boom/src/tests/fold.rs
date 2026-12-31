@@ -168,6 +168,7 @@ pub(super) fn proposed(provenance: &str, mut proposal: Proposal) -> Entry {
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     }
 }
@@ -536,7 +537,7 @@ fn a_note_hands_the_judge_no_proposal_of_another_narrative() {
         .iter()
         .find(|row| row[0] == "the-noted-narrative")
         .unwrap();
-    assert_eq!(noted_row[8], 1, "its open note: {noted_row}");
+    assert_eq!(noted_row[9], 1, "its open note: {noted_row}");
 }
 
 #[test]
@@ -726,6 +727,7 @@ fn an_act_writes_the_batches_that_it_closed() {
         "accepted",
         "ada",
         at,
+        null,
         null
     ]);
     assert_eq!(fold.rows("closed_batches"), std::slice::from_ref(&first));
@@ -1612,6 +1614,7 @@ impl Making<'_> {
                     claim: Box::new(claim),
                     imported: None,
                     attach,
+                    correlation: None,
                 }
             }
             5..=7 => Act::Accepted {

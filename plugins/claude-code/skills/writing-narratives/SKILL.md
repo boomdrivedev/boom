@@ -35,8 +35,12 @@ The design book is one book, written by many sessions. A reader opens it
 at a subject, never at an elaboration. So before you write a line, find
 where your findings belong.
 
-1. Read the contents. `boom query` names the outline of the book, and
-   `boom show <outline>` lists its pages in order, each with its title.
+1. Read the contents. `boom outline --repository <name>`, or `boom
+   outline` for the whole system, gives the headings of that chapter,
+   what belongs under each, its accepted pages, the sections that no page
+   covers, and the instructions to write by. `boom query` names the
+   outline of the book, and `boom show <outline>` lists its pages in
+   order, each with its title.
 2. List the subjects that your findings change. A subject is a thing of
    the system that a reader would look up: a gate, a store, a screen.
 3. For each subject, name the page that owns it, and read that page
@@ -249,11 +253,43 @@ $ boom propose outline the-design-book "The design book" \
     --provenance "<your place and session>"
 ```
 
+Its body, with `--body outline.toml`, lays the book out under headings.
+A template is a named list of headings. The drive takes one, a repository
+can take its own, and where neither is named, Boom's own holds: Overview,
+Conceptual design, Logical design and Physical design.
+
+```toml
+template = "boom"
+instructions = "Name each price."
+
+[repositories]
+till = { template = "tool", instructions = "Show the till." }
+
+[templates.tool]
+instructions = "Show each command with what it prints."
+
+[[templates.tool.headings]]
+title = "Commands"
+description = "What a person types"
+sections = ["Every command", "When it says no"]
+
+[pages]
+Overview = ["what-the-shop-sells"]
+Commands = ["selling-a-thing"]
+```
+
+`[pages]` names each page by its name alone, under a heading's title. Boom
+stores each at its accepted version, or its newest. Give `--narrative` for
+a page under no heading, which stands first in its chapter, and never for a
+page that `[pages]` names. Boom refuses a fault in the text and names its
+line.
+
 Boom computes the book from the log. Part I holds the narratives of the
 whole system and of the contexts of two repositories or more. Part II
-holds a chapter for each repository, with its contexts. Each part keeps
-the order of the outline, and then the narratives that the outline does
-not hold, marked. To add a narrative to the book, amend the outline.
+holds a chapter for each repository, with its contexts. Each chapter
+gives its headings in the order of its template, and shows none that has
+no page. A page whose heading the chapter lacks comes last, marked, and
+then the narratives that the outline does not hold, marked. To add a narrative to the book, amend the outline.
 
 Add a page to the outline beside the pages that a reader opens before
 and after it, never at the end because it is new. When you take a page

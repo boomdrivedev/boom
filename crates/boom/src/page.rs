@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use boom_judge::html::{markdown, DIAGRAM};
 
 use crate::claim::Kind;
-use crate::cli::Env;
+use crate::cli::{Env, Unseen};
 use crate::entry::Actor;
 use crate::judge::{self, Claim, State, Version};
 use crate::narrative::{self, Paragraph};
@@ -35,6 +35,7 @@ use crate::view::Book;
 use crate::Failure;
 
 mod claims;
+mod made_in;
 mod touch;
 mod waiting;
 
@@ -109,6 +110,9 @@ pub struct Options {
     /// The outline whose view is served; with no target and no outline,
     /// the design book.
     pub view: Option<String>,
+    /// The correlation id whose page is served, in place of a narrative or
+    /// a view.
+    pub correlation: Option<String>,
     /// The port; 0 for a free one.
     pub port: u16,
     /// Whether to open the URL in the browser.
@@ -533,6 +537,7 @@ nav.side .in li a,nav.side li.in>a{padding-left:1.2rem}
 nav.side li a:hover{background:var(--card)}
 nav.side li a[aria-current]{background:var(--claim);box-shadow:inset 3px 0 0 var(--claim-edge);font-weight:600}
 nav.side .unheld{display:block;font-size:11px}
+nav.side p.heading{margin:.5rem 0 .1rem;font:600 12px/1.4 system-ui,sans-serif;color:var(--soft)}
 nav.side li a .n{float:right;margin-left:.5rem;color:var(--soft);font-size:12px}
 main{max-width:46rem;margin:0 auto;padding:1.5rem 1rem 4rem;min-width:0}
 @media (min-width:60rem){
@@ -587,6 +592,8 @@ ul.list .title{font:600 1.05rem system-ui,sans-serif}
 .unheld{color:#b4452c;font:12px/1.5 system-ui,sans-serif}
 h3{font:600 .98rem/1.3 system-ui,sans-serif;margin:1.6rem 0 .3rem}
 h4{font:600 .9rem/1.3 system-ui,sans-serif;margin:1.2rem 0 .2rem;color:var(--soft)}
+h3.heading,h4.heading,h5.heading{font:italic 600 .9rem/1.3 system-ui,sans-serif;margin:1.1rem 0 .2rem;color:var(--soft)}
+ul.list.rest{margin-top:1.6rem}
 nav.book{display:flex;justify-content:space-between;gap:1rem;margin:2.4rem 0 0;padding-top:1rem;border-top:1px solid var(--line);font:13px/1.5 system-ui,sans-serif}
 .quote{border-left:2px solid var(--line);padding-left:.6rem;color:var(--soft)}
 .found .quote{margin:.3rem 0 0;font:14px/1.5 system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -754,6 +761,7 @@ pub fn narrative_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    main.push_str(&made_in::made_in_html(base, shown));
     // The Figures control goes here, once the page is written and holds
     // a figure.
     let control_at = main.len();
@@ -864,12 +872,21 @@ pub fn narrative_page(
             }
             main.push_str("</ul>\n");
         }
-        // The acts that end the round on the narrative batch that this
-        // version heads, as the view "Waiting on you" gives them.
+        // The acts that end the round on the batch of its own that this
+        // version heads, as the view "Waiting on you" gives them, or the
+        // link to the elaboration that it waits with.
         let waiting = crate::batch::waiting(conn, context.signing.person())?;
+        main.push_str(&made_in::batch_link_html(
+            base,
+            &waiting.batches,
+            name,
+            &version,
+        ));
         if let Some(batch) = waiting.batches.iter().find(|batch| {
-            batch.shape == crate::batch::Shape::Narrative
-                && batch.head.name == name
+            matches!(
+                batch.shape,
+                crate::batch::Shape::Narrative | crate::batch::Shape::Ruling
+            ) && batch.head.name == name
                 && batch.head.version == shown.proposal.version
         }) {
             let _ = writeln!(
@@ -959,33 +976,36 @@ fn book_of(conn: &dyn Db, outline: Option<&str>) -> Result<(State, Book), Failur
 /// narratives and a section for each of its contexts, then Part II with
 /// a chapter for each repository and a section for each of its
 /// contexts. Each narrative is a link to its page with its title, in the
-/// book's order; `current` has `aria-current="page"`, and each narrative
-/// that the outline does not hold is marked.
+/// book's order, under its heading; `current` has `aria-current="page"`,
+/// and each narrative that stands last in its level is marked.
 fn book_side(book: &Book, base: &str, home: &str, current: Option<&str>) -> String {
     let entries = |html: &mut String, entries: &[crate::view::Entry], class: &str| {
         if entries.is_empty() {
             return;
         }
-        let _ = writeln!(html, "<ul{class}>");
-        for entry in entries {
-            let here = if current == Some(entry.narrative.as_str()) {
-                " aria-current=\"page\""
-            } else {
-                ""
-            };
-            let unheld = if entry.held {
-                ""
-            } else {
-                "<span class=\"unheld\">not in the outline</span>"
-            };
-            let _ = writeln!(
-                html,
-                "<li><a href=\"{base}/n/{}\"{here}>{}{unheld}</a></li>",
-                escape(&entry.narrative),
-                escape(&entry.title)
-            );
+        for (heading, group) in crate::view::by_heading(entries) {
+            if let Some(title) = heading {
+                let _ = writeln!(html, "<p class=\"heading\">{}</p>", escape(title));
+            }
+            let _ = writeln!(html, "<ul{class}>");
+            for entry in group {
+                let here = if current == Some(entry.narrative.as_str()) {
+                    " aria-current=\"page\""
+                } else {
+                    ""
+                };
+                let unheld = entry.mark().map_or_else(String::new, |mark| {
+                    format!("<span class=\"unheld\">{}</span>", escape(&mark))
+                });
+                let _ = writeln!(
+                    html,
+                    "<li><a href=\"{base}/n/{}\"{here}>{}{unheld}</a></li>",
+                    escape(&entry.narrative),
+                    escape(&entry.title)
+                );
+            }
+            html.push_str("</ul>\n");
         }
-        html.push_str("</ul>\n");
     };
     let title = book
         .outline
@@ -1196,18 +1216,32 @@ fn open_words(open: usize) -> String {
 
 /// The entries of a level of the book, each a link to its narrative's
 /// page with its title, `<name>@<version>`, status, open notes and mark.
-fn entries_html(entries: &[crate::view::Entry], base: &str) -> String {
-    if entries.is_empty() {
-        return String::new();
-    }
-    let mut html = String::from("<ul class=\"list\">\n");
-    for entry in entries {
-        let unheld = if entry.held {
-            String::new()
+/// Each heading of the level that holds one is a heading of the page, of
+/// the rank `rank`.
+fn entries_html(entries: &[crate::view::Entry], base: &str, rank: u8) -> String {
+    let mut html = String::new();
+    let mut under = false;
+    for (heading, group) in crate::view::by_heading(entries) {
+        if let Some(title) = heading {
+            let _ = writeln!(
+                html,
+                "<h{rank} class=\"heading\">{}</h{rank}>",
+                escape(title)
+            );
+        }
+        // What stands last is not under the heading before it.
+        let class = if under && heading.is_none() {
+            "list rest"
         } else {
-            " · <span class=\"unheld\">not in the outline</span>".to_owned()
+            "list"
         };
-        let _ = writeln!(
+        under |= heading.is_some();
+        let _ = writeln!(html, "<ul class=\"{class}\">");
+        for entry in group {
+            let unheld = entry.mark().map_or_else(String::new, |mark| {
+                format!(" · <span class=\"unheld\">{}</span>", escape(&mark))
+            });
+            let _ = writeln!(
             html,
             "<li data-narrative=\"{name}\"><a class=\"title\" href=\"{base}/n/{name}\">{title}</a><div class=\"meta\"><code>{name}@{version}</code> · <span class=\"status\">{status}</span> · <span class=\"open\" data-open=\"{open}\">{open_words}</span>{unheld}</div></li>",
             name = escape(&entry.narrative),
@@ -1217,8 +1251,9 @@ fn entries_html(entries: &[crate::view::Entry], base: &str) -> String {
             open = entry.open_notes,
             open_words = open_words(entry.open_notes),
         );
+        }
+        html.push_str("</ul>\n");
     }
-    html.push_str("</ul>\n");
     html
 }
 
@@ -1251,7 +1286,18 @@ pub fn book_page(
                 head.status
             );
             if head.body.is_some() {
-                main.push_str(&markdown(&body_text(conn, head.body.as_deref())?));
+                // A layout is shown as written; an older outline's body is
+                // Markdown.
+                let body = body_text(conn, head.body.as_deref())?;
+                if crate::layout::Layout::read(&body).is_ok() {
+                    let _ = writeln!(
+                        main,
+                        "<details><summary>The outline's text</summary><pre><code>{}</code></pre></details>",
+                        escape(&body)
+                    );
+                } else {
+                    main.push_str(&markdown(&body));
+                }
             }
             head.title.clone()
         }
@@ -1261,10 +1307,10 @@ pub fn book_page(
         }
     };
     let _ = writeln!(main, "<h2>{}</h2>", crate::view::PART_I);
-    main.push_str(&entries_html(&book.system.narratives, base));
+    main.push_str(&entries_html(&book.system.narratives, base, 3));
     for section in &book.system.sections {
         let _ = writeln!(main, "<h3>{}</h3>", escape(&section.context));
-        main.push_str(&entries_html(&section.narratives, base));
+        main.push_str(&entries_html(&section.narratives, base, 4));
     }
     if book.system.narratives.is_empty() && book.system.sections.is_empty() {
         main.push_str("<p class=\"hint\">No narrative binds the whole system.</p>\n");
@@ -1272,10 +1318,10 @@ pub fn book_page(
     let _ = writeln!(main, "<h2>{}</h2>", crate::view::PART_II);
     for chapter in &book.repositories {
         let _ = writeln!(main, "<h3>{}</h3>", escape(&chapter.repository));
-        main.push_str(&entries_html(&chapter.narratives, base));
+        main.push_str(&entries_html(&chapter.narratives, base, 4));
         for section in &chapter.sections {
             let _ = writeln!(main, "<h4>{}</h4>", escape(&section.context));
-            main.push_str(&entries_html(&section.narratives, base));
+            main.push_str(&entries_html(&section.narratives, base, 5));
         }
     }
     if book.repositories.is_empty() {
@@ -1509,6 +1555,20 @@ fn form(body: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// `text` as one segment of a path or as a fragment: each byte that is not
+/// a letter, a digit or `-._~` as `%XX`.
+fn segment(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~".contains(&byte) {
+            out.push(char::from(byte));
+        } else {
+            let _ = write!(out, "%{byte:02X}");
+        }
+    }
+    out
+}
+
 /// `text` with each `+` a space and each `%XX` its byte.
 fn decoded(text: &str) -> String {
     let bytes = text.as_bytes();
@@ -1656,6 +1716,25 @@ impl Page {
         env: &Env,
     ) -> Result<Page, Failure> {
         let mut store = Store::open(path)?;
+        if let Some(id) = &options.correlation {
+            if options.target.is_some() || options.view.is_some() {
+                return Err(Failure::refused(
+                    "boom page takes --correlation <id> with no narrative and no --view",
+                ));
+            }
+            if store
+                .read(|conn| store::versions_of_correlation(conn, id))?
+                .is_empty()
+            {
+                return Err(made_in::no_version(id));
+            }
+            return Ok(Page {
+                path: path.to_owned(),
+                shown: format!("the correlation id {id}"),
+                first: made_in::path(id),
+                env: env.clone(),
+            });
+        }
         let name = options
             .target
             .as_deref()
@@ -1716,7 +1795,7 @@ impl Page {
     }
 
     /// What the page serves, as its line names it: `<name>@<version>`,
-    /// or the design book.
+    /// the correlation id or the design book.
     pub fn shown(&self) -> &str {
         &self.shown
     }
@@ -1875,6 +1954,15 @@ impl Server {
                     claims::claim_page(conn, name, version, context)
                 })
             }
+            ("GET" | "HEAD", None)
+                if rest.starts_with(made_in::MADE_IN)
+                    && !rest[made_in::MADE_IN.len()..].contains('/') =>
+            {
+                let id = decoded(&rest[made_in::MADE_IN.len()..]);
+                self.read(&made_in::path(&id), |conn, context| {
+                    made_in::page(conn, &id, context)
+                })
+            }
             ("GET" | "HEAD", None) if rest.starts_with("v/") && !rest[2..].contains('/') => self
                 .read(back, |conn, context| {
                     book_page(conn, Some(&rest[2..]), context)
@@ -2031,8 +2119,10 @@ impl Server {
     /// name a note that no field `note` of the form gives asks no key, and
     /// the batch's place says that its notes changed: the person signs for
     /// no words that they did not see
-    /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It sends the browser
-    /// to the batch on the page that the form is on, `<base><back>#<batch>`,
+    /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). An act on an
+    /// elaboration that would take a version that no field `version` of the
+    /// form gives asks no key either, and the place says that its versions
+    /// changed. It sends the browser to the batch on the page that the form is on, `<base><back>#<batch>`,
     /// `<base>/waiting#<batch>` where the form gives no page.
     fn act(&self, body: &[u8]) -> Reply {
         let key = match settings::key(&self.env) {
@@ -2056,21 +2146,26 @@ impl Server {
             Some("drop") => (crate::act::Ending::Drop, "drop"),
             _ => return Reply::words(400, "An act is accept, send-back or drop."),
         };
-        // An accept gives no reason.
-        let reason = match ending {
-            crate::act::Ending::Accept => String::new(),
-            crate::act::Ending::SendBack | crate::act::Ending::Drop => field("reason")
-                .unwrap_or_default()
-                .replace("\r\n", "\n")
-                .trim()
-                .to_owned(),
-        };
+        // The words of the form's reason, which its place gives again where
+        // the act is not written, whatever the act
+        // (no-page-loses-what-a-person-has-typed).
+        let typed = field("reason")
+            .unwrap_or_default()
+            .replace("\r\n", "\n")
+            .trim()
+            .to_owned();
         let back = back_of(&fields).unwrap_or(WAITING.path).to_owned();
         // The notes that the form gave the person, each by its name.
         let given: Vec<String> = fields
             .iter()
             .filter(|(name, _)| name == waiting::NOTE)
             .map(|(_, note)| note.clone())
+            .collect();
+        // The versions that an elaboration's form gave the person.
+        let versions: Vec<String> = fields
+            .iter()
+            .filter(|(name, _)| name == waiting::VERSION)
+            .map(|(_, version)| version.clone())
             .collect();
         let place = touch::Place {
             page: back.clone(),
@@ -2080,15 +2175,25 @@ impl Server {
             fields: [
                 ("batch", wanted.as_str()),
                 ("act", field("act").unwrap_or_default()),
-                ("reason", reason.as_str()),
+                ("reason", typed.as_str()),
                 ("back", back.as_str()),
             ]
             .into_iter()
             .chain(given.iter().map(|note| (waiting::NOTE, note.as_str())))
+            .chain(
+                versions
+                    .iter()
+                    .map(|version| (waiting::VERSION, version.as_str())),
+            )
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect(),
             key: self.key_known(&key),
             kept: touch::kept(&fields),
+        };
+        // An accept gives no reason.
+        let reason = match ending {
+            crate::act::Ending::Accept => String::new(),
+            crate::act::Ending::SendBack | crate::act::Ending::Drop => typed,
         };
         let (path, env, keys) = (self.path.clone(), self.env.clone(), Arc::clone(&self.keys));
         let work = move |touch: &crate::sign::Touch| {
@@ -2115,18 +2220,37 @@ impl Server {
                 ))
                 .into());
             };
+            let elaboration = batch.elaboration().map(str::to_owned);
+            let elaborates = elaboration.is_some();
             let asked = crate::act::Asked {
                 ending,
-                batches: vec![crate::act::Head::of(batch.head.name, batch.head.version)],
+                batches: vec![elaboration.map_or_else(
+                    || crate::act::Head::of(batch.head.name, batch.head.version),
+                    crate::act::Head::Correlation,
+                )],
                 person,
                 at: env.clock.now(),
                 fixed: store.fixed()?,
                 reason,
             };
-            let seen = |notes: &[judge::Note]| notes.iter().all(|note| given.contains(&note.name));
+            let seen = |act: &crate::act::Written| {
+                if elaborates
+                    && act
+                        .takes
+                        .iter()
+                        .any(|named| !versions.contains(&named.target()))
+                {
+                    return Err(Unseen::Version);
+                }
+                if act.notes.iter().any(|note| !given.contains(&note.name)) {
+                    return Err(Unseen::Note);
+                }
+                Ok(())
+            };
             match crate::cli::write_act_seen(&mut store, signer.as_ref(), &asked, seen)? {
-                Some(_) => Ok(()),
-                None => Err(touch::Unwritten::NotesChanged),
+                Ok(_) => Ok(()),
+                Err(Unseen::Note) => Err(touch::Unwritten::NotesChanged),
+                Err(Unseen::Version) => Err(touch::Unwritten::VersionsChanged),
             }
         };
         if let Some(told) = self.stopped(&place) {
@@ -2162,7 +2286,7 @@ impl Server {
     /// key's wait bound to the server's bound, and answers once it has
     /// ended: 303 to the place, which shows the act written, or says once
     /// that it timed out, that its key's program failed or that the batch's
-    /// open notes changed, with its form again; 400 for a refusal and 500
+    /// open notes or versions changed, with its form again; 400 for a refusal and 500
     /// for a failure before the key waited, each with why; and 409 where
     /// the key waits on the person for another act already
     /// (the-page-asks-for-the-touch-where-the-act-was-made,

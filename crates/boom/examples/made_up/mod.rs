@@ -410,6 +410,7 @@ impl Making<'_> {
             claim: Box::new(proposal),
             imported: None,
             attach,
+            correlation: None,
         };
         let blobs: Vec<Blob> = body.into_iter().collect();
         self.append(agent(), act, &blobs);

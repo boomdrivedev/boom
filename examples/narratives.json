@@ -307,7 +307,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"a-store-keeps-one-log\",\"kind\":\"invariant\",\"version\":\"087eca230890\",\"base\":\"ea81cfb717e3\",\"statement\":\"A drive's store keeps one log of its events.\",\"body\":null,\"answers\":[{\"note\":\"9a4d6fcc5ec4\",\"words\":\"It names the drive's store.\"}]}"
+        "proposal": "{\"name\":\"a-store-keeps-one-log\",\"kind\":\"invariant\",\"version\":\"087eca230890\",\"base\":\"ea81cfb717e3\",\"statement\":\"A drive's store keeps one log of its events.\",\"body\":null,\"answers\":[{\"note\":\"9a4d6fcc5ec4\",\"words\":\"It names the drive's store.\"}]}",
+        "correlation": null
       },
       {
         "name": "a-store-keeps-one-log",
@@ -326,7 +327,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"a-store-keeps-one-log\",\"kind\":\"invariant\",\"version\":\"ea81cfb717e3\",\"base\":null,\"statement\":\"A store keeps one log of its events.\",\"body\":null}"
+        "proposal": "{\"name\":\"a-store-keeps-one-log\",\"kind\":\"invariant\",\"version\":\"ea81cfb717e3\",\"base\":null,\"statement\":\"A store keeps one log of its events.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "boom-end-to-end",
@@ -345,7 +347,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"3333e62b40da\",\"base\":null,\"statement\":\"Boom, end to end\",\"body\":\"f505dd1486cd9262b83ff5b7faf992130240a2963519efcadadb69ac55621272\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}"
+        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"3333e62b40da\",\"base\":null,\"statement\":\"Boom, end to end\",\"body\":\"f505dd1486cd9262b83ff5b7faf992130240a2963519efcadadb69ac55621272\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"]}",
+        "correlation": null
       },
       {
         "name": "boom-end-to-end",
@@ -364,7 +367,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"a198e95ddc0c\",\"base\":\"3333e62b40da\",\"statement\":\"Boom, end to end\",\"body\":\"7f03bf28a4a43314883d7b417136689c49b301f8f57a7f9626b612e020fce6a5\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"],\"answers\":[{\"note\":\"a380eb77d275\",\"words\":\"The paragraph names the person and the key.\"}]}"
+        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"a198e95ddc0c\",\"base\":\"3333e62b40da\",\"statement\":\"Boom, end to end\",\"body\":\"7f03bf28a4a43314883d7b417136689c49b301f8f57a7f9626b612e020fce6a5\",\"images\":[\"0a80072ef7e9f7694df7bbdb99394201801013b95e995f3a8b961ded762948c6\"],\"includes\":[\"status-read-from-events@febbd1c3e80e\",\"persons-sign-their-acts@5ed0381d457c\"],\"answers\":[{\"note\":\"a380eb77d275\",\"words\":\"The paragraph names the person and the key.\"}]}",
+        "correlation": null
       },
       {
         "name": "persons-sign-their-acts",
@@ -383,7 +387,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}"
+        "proposal": "{\"name\":\"persons-sign-their-acts\",\"kind\":\"invariant\",\"version\":\"5ed0381d457c\",\"base\":null,\"statement\":\"A person signs each act with a security key.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "prices-are-final",
@@ -402,7 +407,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"prices-are-final\",\"kind\":\"invariant\",\"version\":\"f6f9d030f4ae\",\"base\":null,\"statement\":\"A price never changes once it is shown.\",\"body\":null}"
+        "proposal": "{\"name\":\"prices-are-final\",\"kind\":\"invariant\",\"version\":\"f6f9d030f4ae\",\"base\":null,\"statement\":\"A price never changes once it is shown.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "pricing",
@@ -421,7 +427,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"pricing\",\"kind\":\"narrative\",\"version\":\"a72542e9a0f2\",\"base\":null,\"statement\":\"How prices are shown\",\"body\":\"d97ad2a918d0262e644c95245b8056b6b85565923eacf288b1ea99954f7e9e7b\",\"includes\":[\"prices-are-final@f6f9d030f4ae\"]}"
+        "proposal": "{\"name\":\"pricing\",\"kind\":\"narrative\",\"version\":\"a72542e9a0f2\",\"base\":null,\"statement\":\"How prices are shown\",\"body\":\"d97ad2a918d0262e644c95245b8056b6b85565923eacf288b1ea99954f7e9e7b\",\"includes\":[\"prices-are-final@f6f9d030f4ae\"]}",
+        "correlation": null
       },
       {
         "name": "status-read-from-events",
@@ -440,7 +447,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}"
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "the-design-book",
@@ -459,7 +467,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"the-design-book\",\"kind\":\"outline\",\"version\":\"e2f5fa362e8f\",\"base\":null,\"statement\":\"The design book\",\"body\":null,\"view\":\"book\",\"narratives\":[\"boom-end-to-end@a198e95ddc0c\"]}"
+        "proposal": "{\"name\":\"the-design-book\",\"kind\":\"outline\",\"version\":\"e2f5fa362e8f\",\"base\":null,\"statement\":\"The design book\",\"body\":null,\"view\":\"book\",\"narratives\":[\"boom-end-to-end@a198e95ddc0c\"]}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -810,6 +819,7 @@
         "chapter": "",
         "section": "",
         "place": 0,
+        "heading": null,
         "version": "a198e95ddc0c",
         "title": "Boom, end to end",
         "status": "proposed",
@@ -822,6 +832,7 @@
         "chapter": "",
         "section": "",
         "place": null,
+        "heading": null,
         "version": "a72542e9a0f2",
         "title": "How prices are shown",
         "status": "proposed",
@@ -834,6 +845,7 @@
         "chapter": "",
         "section": "",
         "place": null,
+        "heading": null,
         "version": "e2f5fa362e8f",
         "title": "The design book",
         "status": "proposed",
@@ -841,6 +853,7 @@
         "body": null
       }
     ],
+    "book_headings": [],
     "levels": [
       {
         "level": "system",
@@ -1080,7 +1093,7 @@
         "paragraph": 0,
         "entry": 13,
         "open": 0,
-        "shown": "{\"note\":\"9a4d6fcc5ec4\",\"claim\":\"a-store-keeps-one-log\",\"version\":\"ea81cfb717e3\",\"paragraph\":0,\"fingerprint\":\"4c07e5fda455\",\"selected\":{\"words\":\"one log\",\"before\":\"A store keeps \",\"after\":\" of its events.\"},\"person\":\"chuck\",\"words\":\"Say whose log.\",\"at\":1763424000,\"entry\":13,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"087eca230890\",\"words\":\"It names the drive's store.\"}}"
+        "shown": "{\"note\":\"9a4d6fcc5ec4\",\"claim\":\"a-store-keeps-one-log\",\"version\":\"ea81cfb717e3\",\"paragraph\":0,\"fingerprint\":\"4c07e5fda455\",\"selected\":{\"words\":\"one log\",\"before\":\"A store keeps \",\"after\":\" of its events.\"},\"person\":\"chuck\",\"words\":\"Say whose log.\",\"at\":1763424000,\"entry\":13,\"elaboration\":null,\"correlation\":null,\"status\":\"answered\",\"answer\":{\"version\":\"087eca230890\",\"words\":\"It names the drive's store.\"}}"
       },
       {
         "note": "a380eb77d275",
@@ -1089,7 +1102,7 @@
         "paragraph": 2,
         "entry": 5,
         "open": 0,
-        "shown": "{\"note\":\"a380eb77d275\",\"claim\":\"boom-end-to-end\",\"version\":\"3333e62b40da\",\"paragraph\":2,\"fingerprint\":\"17279b5d1b52\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who accepts, and with what.\",\"at\":1763424000,\"entry\":5,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"a198e95ddc0c\",\"words\":\"The paragraph names the person and the key.\"}}"
+        "shown": "{\"note\":\"a380eb77d275\",\"claim\":\"boom-end-to-end\",\"version\":\"3333e62b40da\",\"paragraph\":2,\"fingerprint\":\"17279b5d1b52\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who accepts, and with what.\",\"at\":1763424000,\"entry\":5,\"elaboration\":null,\"correlation\":null,\"status\":\"answered\",\"answer\":{\"version\":\"a198e95ddc0c\",\"words\":\"The paragraph names the person and the key.\"}}"
       }
     ],
     "page_relationships": [],
@@ -1154,7 +1167,8 @@
         "counts": "1 narrative · 2 claims it includes are proposed",
         "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
         "repositories": "[]",
-        "refused": null
+        "refused": null,
+        "correlation": null
       },
       {
         "batch": "pricing@a72542e9a0f2",
@@ -1167,7 +1181,8 @@
         "counts": "1 narrative · 0 claims it includes are proposed",
         "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
         "repositories": "[]",
-        "refused": "prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one"
+        "refused": "prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one",
+        "correlation": null
       },
       {
         "batch": "the-design-book@e2f5fa362e8f",
@@ -1180,7 +1195,8 @@
         "counts": "1 outline",
         "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
         "repositories": "[]",
-        "refused": null
+        "refused": null,
+        "correlation": null
       }
     ],
     "waiting_batch_versions": [
@@ -1264,7 +1280,7 @@
         "note": "a380eb77d275",
         "claim": "boom-end-to-end",
         "entry": 5,
-        "shown": "{\"note\":\"a380eb77d275\",\"claim\":\"boom-end-to-end\",\"version\":\"3333e62b40da\",\"paragraph\":2,\"fingerprint\":\"17279b5d1b52\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who accepts, and with what.\",\"at\":1763424000,\"entry\":5,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"a198e95ddc0c\",\"words\":\"The paragraph names the person and the key.\"}}"
+        "shown": "{\"note\":\"a380eb77d275\",\"claim\":\"boom-end-to-end\",\"version\":\"3333e62b40da\",\"paragraph\":2,\"fingerprint\":\"17279b5d1b52\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say who accepts, and with what.\",\"at\":1763424000,\"entry\":5,\"elaboration\":null,\"correlation\":null,\"status\":\"answered\",\"answer\":{\"version\":\"a198e95ddc0c\",\"words\":\"The paragraph names the person and the key.\"}}"
       }
     ],
     "closed_batches": [
@@ -1279,7 +1295,8 @@
         "act": "rejected",
         "person": "ada",
         "at": 1763424000,
-        "reason": "Prices change with the currency."
+        "reason": "Prices change with the currency.",
+        "correlation": null
       },
       {
         "number": 15,
@@ -1292,7 +1309,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [],
@@ -1406,6 +1424,7 @@
       "claim": "boom-end-to-end",
       "version": "a198e95ddc0c",
       "kind": "narrative",
+      "correlation": null,
       "title": "Boom, end to end",
       "counts": "1 narrative · 2 claims it includes are proposed",
       "proposer": {
@@ -1450,6 +1469,7 @@
           "at": 1763424000,
           "entry": 5,
           "elaboration": null,
+          "correlation": null,
           "status": "answered",
           "answer": {
             "version": "a198e95ddc0c",
@@ -1463,6 +1483,7 @@
       "claim": "the-design-book",
       "version": "e2f5fa362e8f",
       "kind": "outline",
+      "correlation": null,
       "title": "The design book",
       "counts": "1 outline",
       "proposer": {
@@ -1489,6 +1510,7 @@
       "claim": "pricing",
       "version": "a72542e9a0f2",
       "kind": "narrative",
+      "correlation": null,
       "title": "How prices are shown",
       "counts": "1 narrative · 0 claims it includes are proposed",
       "proposer": {
@@ -1524,6 +1546,7 @@
       "claim": "prices-are-final",
       "version": "f6f9d030f4ae",
       "kind": "invariant",
+      "correlation": null,
       "title": "A price never changes once it is shown.",
       "act": "rejected",
       "number": 9,
@@ -1536,6 +1559,7 @@
       "claim": "a-store-keeps-one-log",
       "version": "087eca230890",
       "kind": "invariant",
+      "correlation": null,
       "title": "A drive's store keeps one log of its events.",
       "act": "accepted",
       "number": 15,
@@ -1549,6 +1573,7 @@
       "claim": "boom-end-to-end",
       "kind": "narrative",
       "version": "3333e62b40da",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1588,6 +1613,7 @@
               "at": 1763424000,
               "entry": 5,
               "elaboration": null,
+              "correlation": null,
               "status": "answered",
               "answer": {
                 "version": "a198e95ddc0c",
@@ -1637,6 +1663,7 @@
       "claim": "boom-end-to-end",
       "kind": "narrative",
       "version": "a198e95ddc0c",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1713,6 +1740,7 @@
           "at": 1763424000,
           "entry": 5,
           "elaboration": null,
+          "correlation": null,
           "status": "answered",
           "answer": {
             "version": "a198e95ddc0c",
@@ -1726,6 +1754,7 @@
       "claim": "pricing",
       "kind": "narrative",
       "version": "a72542e9a0f2",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1770,6 +1799,7 @@
       "claim": "a-store-keeps-one-log",
       "kind": "invariant",
       "version": "ea81cfb717e3",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1795,6 +1825,7 @@
               "at": 1763424000,
               "entry": 13,
               "elaboration": null,
+              "correlation": null,
               "status": "answered",
               "answer": {
                 "version": "087eca230890",
@@ -1887,8 +1918,8 @@
         "fixed": 15,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"versions\":[{\"name\":\"boom-end-to-end\",\"version\":\"a198e95ddc0c\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}]}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED-_F9y17Sr3q3TZEYdWuW1q7zrtlUd7UDSYB3ux_ydNy1QM-pj--QvtSmssTcYM3zGxTgTTJ6kzJb6Rneo2_0w",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"versions\":[{\"name\":\"boom-end-to-end\",\"version\":\"a198e95ddc0c\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECqbmWNydu1Avt0I8XpqUAnM2nUFuAMp8W_aKc_1k243Cdyd2HzTx8Id-cBkrsbTUjNGdrK6Qkb7a_0j80THJOu",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1933,8 +1964,8 @@
         "fixed": 15,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"versions\":[{\"name\":\"boom-end-to-end\",\"version\":\"a198e95ddc0c\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"\",\"round\":\"send_back\",\"notes\":[\"a380eb77d275\"]}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDidjOs-G58sl0qkhAnKOSc4N5USIoGRYbbi0XOluQqsm7c4sOrU-uP8SdC-Tl7DpzaCD-7Fh8BUAFGFWKoSNDW",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"versions\":[{\"name\":\"boom-end-to-end\",\"version\":\"a198e95ddc0c\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"\",\"round\":\"send_back\",\"notes\":[\"a380eb77d275\"]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBsNMrawsqp5Yhs2N1JdFPlkywXes7Qlw5YEHDxpM_3hhNiQoHVwo1GvPB4JuShTJqApYFTs73sPkkEd52Ch-SE",
       "authors": {
         "person": "ada",
         "versions": [
@@ -1979,8 +2010,8 @@
         "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"versions\":[{\"name\":\"boom-end-to-end\",\"version\":\"a198e95ddc0c\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDChGp73mdWExvdxe2C23AOOs2g3IVWjwUUQeNPyAto3my1yB2V1brJJgVmtyr8t3Ia6fwrchFdJo1I8HofsKoi",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"versions\":[{\"name\":\"boom-end-to-end\",\"version\":\"a198e95ddc0c\"},{\"name\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\"},{\"name\":\"persons-sign-their-acts\",\"version\":\"5ed0381d457c\"}],\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBn8WdZrhwVIOokhrtR_GtO0e5bUgtRlV9rv9zE2gox9mB5h7Z61gFA0qLipb_wtaoKc2gKdwmklhXxWtCkv4bi",
       "authors": {
         "person": "ada",
         "versions": [
@@ -2025,8 +2056,8 @@
         "fixed": 15,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"the-design-book\",\"version\":\"e2f5fa362e8f\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAdtAbR6TA-bCoALCsV4Cz3E0ZCxHzA5fNM76naVYN3olTc3TYaFtQVO5jFcWAAqJgnLB9PT8slCLVSoKSnpinG",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"the-design-book\",\"version\":\"e2f5fa362e8f\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBoGWo-ORKo4d1PkZjKDsOp3JO2FcsoCwWSvyAQi4Oct5DOv1H9untv1MnHa-gNWlOEdhQmpV0zfQOw2ExpIhBL",
       "authors": {
         "person": "ada",
         "versions": [
@@ -2053,8 +2084,8 @@
         "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"the-design-book\",\"version\":\"e2f5fa362e8f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB5Ft-EPJtzYAJbgb0aU6VEIUC8VpR-zpNT5_drNQGfVAFFJOwd4Q53LZ3z0Zh0HnxwkGuER4MLxiTbntBvwiRw",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"the-design-book\",\"version\":\"e2f5fa362e8f\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECvXdjmstf_LCzGw34OKrdbB9IKxVK9idM4fvmBIrI2KptuweDLlBAr4sdwTsXGJiRt0e_parkKMEYzT6zq3ema",
       "authors": {
         "person": "ada",
         "versions": [
@@ -2081,8 +2112,8 @@
         "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"the-design-book\",\"version\":\"e2f5fa362e8f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDutwnT5dNJRcZYEbbFgbLgUlXTraSpGwfNsUrnnFnBMgCfZry34R7JXSY3rJaCLMKIlj9Br3QsrSaV6095D98G",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"the-design-book\",\"version\":\"e2f5fa362e8f\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECKAncIVUUlSncgiyLDG86XDSqw-1dp4fDJQfJZNlmpimf0hBQ2p06ro5LEakd8U-ax4nUFUyq03y6VfOXr-qD1",
       "authors": {
         "person": "ada",
         "versions": [
@@ -2109,8 +2140,8 @@
         "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"pricing\",\"version\":\"a72542e9a0f2\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBj_Ooaq1GcN9z8pvrcxXz-9nCzecTjhEqBFzXEmK09U6PmtHTEXARFQ36p24KUXPexvGR63lxuWdE2bQAWYZgh",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"pricing\",\"version\":\"a72542e9a0f2\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBr1IOsnkVuhOypJsxIFNn41-Kde-cSYOcFc1xUrr56zXq1FYiwV4B2BwTppxWMrgk7b0X3aaBWFMBvtljuPDxY",
       "authors": {
         "person": "ada",
         "versions": [
@@ -2137,8 +2168,8 @@
         "fixed": 15,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"pricing\",\"version\":\"a72542e9a0f2\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBVgaFP7RdxBNFnFvPL3oWKgPk1pnt7oLjYVRLuiIbIagIFmwiq62XQKY2qkbCrdBOT1LTE6yOqG1bc-ur0QII6",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"943513ef44da95fa52c6e0c524c38939db9b8b14239b230c464652dca006a267\"},\"signers_last_act\":\"01128bacf03c53761fe594d0b14a45657828617350a3f641537f778b2f7c8f2f\",\"name\":\"pricing\",\"version\":\"a72542e9a0f2\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAEsD77jyZdhnLtLxHVtyUFe1ZMdGKxMz4MENlffNFJCy2_VH2M45sDSgPXaWnx-K-N1khZR1B4CWdWMhLywTer",
       "authors": {
         "person": "ada",
         "versions": [

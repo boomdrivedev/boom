@@ -29,6 +29,12 @@ serde_json.workspace = true
 serde_json_canonicalizer.workspace = true
 sha2.workspace = true
 ssh-key.workspace = true
+# The text of an outline, read with where each key stands. boom takes the
+# same release.
+toml = { version = "1.2.3", default-features = false, features = [
+  "parse",
+  "std",
+] }
 # The check of an event against its version, which the generated events
 # call.
 weir-instance.workspace = true

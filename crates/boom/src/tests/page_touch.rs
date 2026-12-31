@@ -188,6 +188,7 @@ fn page_of(place: &Place, target: Option<&str>, keys: Arc<Untouched>) -> Served 
     let options = boom::page::Options {
         target: target.map(str::to_owned),
         view: None,
+        correlation: None,
         port: super::page::PORT,
         open: false,
         idle: 60,

@@ -895,8 +895,8 @@ fn an_event_writes_the_changed_rows_of_the_book() {
     assert_eq!(written(&note), ["part-03"]);
     reads_no_book(&note);
     let mut noted = before.clone();
-    assert_eq!(noted[3][8], 0);
-    noted[3][8] = json!(1);
+    assert_eq!(noted[3][9], 0);
+    noted[3][9] = json!(1);
     assert_eq!(books(&pages), noted);
 
     // A note on a claim that is no narrative.
@@ -928,7 +928,7 @@ fn an_event_writes_the_changed_rows_of_the_book() {
     assert_eq!(written(&accept), ["part-04"]);
     reads_no_book(&accept);
     let accepted = books(&pages);
-    assert_eq!(accepted[4][7], "accepted");
+    assert_eq!(accepted[4][8], "accepted");
     let answer = pages.place.narrative(
         "part-04",
         "The shop, from the till",
@@ -946,8 +946,8 @@ fn an_event_writes_the_changed_rows_of_the_book() {
     assert_eq!(written(&accept), ["part-04"]);
     reads_no_book(&accept);
     let shown = books(&pages);
-    assert_eq!(shown[4][5], answer["version"]);
-    assert_eq!(shown[4][6], "The shop, from the till");
+    assert_eq!(shown[4][6], answer["version"]);
+    assert_eq!(shown[4][7], "The shop, from the till");
 }
 
 /// An outline gives each narrative that it holds its place, a new version

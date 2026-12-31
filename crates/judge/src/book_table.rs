@@ -23,6 +23,7 @@ use crate::claim::Kind;
 use crate::db::{Db, SqlValue, Writes};
 use crate::entry::Act;
 use crate::judge::{Claim, State, Status, Version};
+use crate::layout::Layout;
 use crate::tables::{self, Before, Was};
 use crate::view;
 use crate::Failure;
@@ -55,7 +56,7 @@ pub(crate) fn write(
     }
     let mut contexts = Contexts::new(db, state);
     if of_kind(Kind::Outline).next().is_some() {
-        write_outline(db, writes, &mut contexts, of_kind(Kind::Outline))?;
+        write_outline(db, writes, &mut contexts, state, of_kind(Kind::Outline))?;
     }
     for narrative in of_kind(Kind::Narrative) {
         let was = before
@@ -155,8 +156,8 @@ fn move_section(writes: &mut Writes, was: &Was, context: &Claim) {
     }
 }
 
-/// The columns of a row of `book` but `place`, which only the outline
-/// changes.
+/// The columns of a row of `book` but `place` and `heading`, which only the
+/// outline changes.
 const COLUMNS: [&str; 9] = [
     "name",
     "part",
@@ -170,7 +171,7 @@ const COLUMNS: [&str; 9] = [
 ];
 
 /// Writes `row`, a value for each of [`COLUMNS`]. A row of its name that
-/// stands keeps its place.
+/// stands keeps its place and its heading.
 fn put(writes: &mut Writes, row: Vec<SqlValue>) {
     let set: Vec<String> = COLUMNS[1..]
         .iter()
@@ -221,17 +222,21 @@ fn write_narrative(
 }
 
 /// The outline that the book shows: its name with its row, none where the
-/// store has none, and the place of each narrative that it holds.
+/// store has none, the place of each narrative that it holds with the
+/// heading that it lists it under, and the rows of `book_headings`.
 struct Outline {
     row: Option<(String, Vec<SqlValue>)>,
-    places: BTreeMap<String, usize>,
+    places: BTreeMap<String, (usize, Option<String>)>,
+    headings: Vec<Vec<SqlValue>>,
 }
 
 impl Outline {
     /// The outline that the book shows of `state`, which holds each outline
-    /// of the store whole.
+    /// of the store whole and the layout of the one that the book shows.
     fn of(state: &State) -> Outline {
         let shown = view::book_outline(state).and_then(|claim| Some((claim, view::shown(claim)?)));
+        let layout = shown.and_then(|(_, version)| state.layout(version));
+        let titles = layout.map(Layout::titles).unwrap_or_default();
         Outline {
             row: shown.map(|(claim, version)| {
                 let row = binds![
@@ -249,29 +254,66 @@ impl Outline {
             }),
             places: shown
                 .map(|(_, version)| view::places(version))
-                .unwrap_or_default(),
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(name, place)| {
+                    let title = titles.get(name.as_str()).map(|title| (*title).to_owned());
+                    (name, (place, title))
+                })
+                .collect(),
+            headings: layout
+                .map(view::headings)
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(repository, at, heading)| {
+                    binds![
+                        repository,
+                        at,
+                        &heading.title,
+                        &heading.description,
+                        tables::to_json(&heading.sections)
+                    ]
+                    .to_vec()
+                })
+                .collect(),
         }
     }
 }
 
-/// Writes the outline's row, and the place of each narrative that the
-/// outline puts elsewhere than before, where the entry changed one of
-/// `changed`, outlines as they are after it. A narrative that it comes to
-/// hold gets its row, though each version of it is closed, and one that it
-/// leaves loses its row where each is.
+/// Writes the outline's row, its headings, and the place and the heading of
+/// each narrative that the outline puts elsewhere than before, where the
+/// entry changed one of `changed`, outlines as they are after it. A
+/// narrative that it comes to hold gets its row, though each version of it
+/// is closed, and one that it leaves loses its row where each is.
 fn write_outline<'a>(
     db: &dyn Db,
     writes: &mut Writes,
     contexts: &mut Contexts<'_>,
+    state: &State,
     changed: impl Iterator<Item = &'a Claim>,
 ) -> Result<(), Failure> {
     let mut outlines = State::default();
     tables::load_claims(db, &mut outlines, "WHERE kind = 'outline'", &[])?;
+    // The layout of a version that the entry proposes, which the store does
+    // not hold yet.
+    outlines.layouts.clone_from(&state.layouts);
+    tables::load_layouts(db, &mut outlines);
     let old = Outline::of(&outlines);
     for claim in changed {
         outlines.claims.insert(claim.key(), claim.clone());
     }
+    tables::load_layouts(db, &mut outlines);
     let new = Outline::of(&outlines);
+    if old.headings != new.headings {
+        writes.exec("DELETE FROM book_headings", &[]);
+        for row in &new.headings {
+            writes.exec(
+                "INSERT INTO book_headings (repository, position, title, description, sections) \
+                 VALUES (?, ?, ?, ?, ?)",
+                row.clone(),
+            );
+        }
+    }
     if old.row != new.row {
         if let Some((name, _)) = &old.row {
             if new.row.as_ref().is_none_or(|(other, _)| other != name) {
@@ -287,7 +329,10 @@ fn write_outline<'a>(
         .keys()
         .filter(|name| !new.places.contains_key(*name))
     {
-        writes.exec("UPDATE book SET place = NULL WHERE name = ?", binds![name]);
+        writes.exec(
+            "UPDATE book SET place = NULL, heading = NULL WHERE name = ?",
+            binds![name],
+        );
         writes.exec(
             "DELETE FROM book WHERE name = ? AND NOT EXISTS (SELECT 1 FROM versions \
              WHERE versions.name = book.name \
@@ -302,11 +347,12 @@ fn write_outline<'a>(
         .map(String::as_str)
         .collect();
     write_lacking(db, writes, contexts, &joined)?;
-    for (name, place) in &new.places {
-        if old.places.get(name) != Some(place) {
+    for (name, at) in &new.places {
+        if old.places.get(name) != Some(at) {
+            let (place, heading) = at;
             writes.exec(
-                "UPDATE book SET place = ? WHERE name = ?",
-                binds![*place, name],
+                "UPDATE book SET place = ?, heading = ? WHERE name = ?",
+                binds![*place, heading, name],
             );
         }
     }

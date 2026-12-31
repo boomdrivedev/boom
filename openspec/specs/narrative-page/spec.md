@@ -195,6 +195,11 @@ The page SHALL give each raw HTML of a body as text. Each response but an image'
 
 The page of the design book SHALL give the outline's title, body, `<name>@<version>` and status. It SHALL give each part, chapter and section of the book as a heading, in the book's order. Under each heading, it SHALL give each narrative with its title, `<name>@<version>`, status and count of open notes, as a link to its page. It SHALL mark each narrative that the outline does not hold. With no outline of the view `book`, it SHALL say how to propose one.
 
+#### Scenario: The headings of a chapter on the page
+
+- **WHEN** the outline holds `boom-end-to-end` under Logical design and `change-records` under Physical design, both of which bind `boom`, and the page with no name is asked for
+- **THEN** the chapter `boom` gives each of the two headings with its narrative, gives no heading Overview, and the page gives the outline's text as written
+
 #### Scenario: The book on the page
 
 - **WHEN** the outline holds `the-drives-log`, which binds the whole system, and `boom-end-to-end`, which binds `boom` and has two open notes, and the page with no name is asked for
@@ -278,7 +283,7 @@ Each response SHALL give the header `Referrer-Policy: same-origin`, and each pag
 
 ### Requirement: The batches that wait on a person
 
-Boom SHALL compute the batches that wait on a person from the views. A batch SHALL be a narrative, a proposed narrative with each proposed version it includes; a revision, a cause with each proposed version that names it and the cause where proposed; or a ruling, each other proposed version alone. Each batch SHALL have one command. A batch with a closed version that refuses it SHALL name it and give no command. The batches SHALL be the oldest first.
+Boom SHALL compute the batches that wait on a person from the views: an elaboration, two proposed versions or more of one correlation id; a narrative with each proposed version it includes; a revision, a cause with each proposed version that names it and the cause where proposed; or a ruling, each other proposed version alone. Each SHALL have one command. A batch that a closed version refuses SHALL name it and give no command. The oldest SHALL be first.
 
 #### Scenario: The three shapes
 
@@ -289,6 +294,11 @@ Boom SHALL compute the batches that wait on a person from the views. A batch SHA
 
 - **WHEN** `status-read-from-events` is proposed and only the proposed narrative `boom-end-to-end` includes it
 - **THEN** Boom gives no ruling of `status-read-from-events`
+
+#### Scenario: An elaboration
+
+- **WHEN** three versions of one correlation id wait, a narrative among them
+- **THEN** Boom gives one batch of the three, whose command is `boom accept --correlation <id>`
 
 ### Requirement: The view "Waiting on you"
 
@@ -339,7 +349,7 @@ Each command SHALL be the one that the person runs. This SHALL hold on the view 
 
 ### Requirement: The view "Waiting on you" gives one command for every batch
 
-Where more than one batch waits, the view SHALL give one command for each batch that Boom does not refuse, in one sign. It SHALL give the heads of the narratives and the rulings in the order of the batches, then `--cause` with the head of each revision. It SHALL say that `boom accept --waiting` lists the batches. `boom accept --waiting` SHALL give the same command, as `command`.
+Where more than one batch waits, the view SHALL give one command for each batch that Boom does not refuse, in one sign. It SHALL give the heads of the narratives and the rulings in the order of the batches, then `--cause` with the head of each revision, then `--correlation` with the id of each elaboration. It SHALL say that `boom accept --waiting` lists the batches. `boom accept --waiting` SHALL give the same command, as `command`.
 
 #### Scenario: Three batches in one command
 
@@ -990,3 +1000,40 @@ Where the send back that a form asks for would name a note that no field `note` 
 
 - **WHEN** a form gives a note that its send back would name no more, and sends `act=send-back` with a reason
 - **THEN** the key is asked, and the entry names only the notes that the judge gives
+
+### Requirement: The view "Waiting on you" gives an elaboration as one batch
+
+The view SHALL give an elaboration's batch with its title, its counts, a link to the page of its correlation id, and one form of its acts, or its commands where the page cannot sign. `elaboration-<id>` SHALL name the batch in the box `pick`, in the field `batch` and in the batch's place. The view SHALL write the id as text, and never as HTML.
+
+#### Scenario: An elaboration of three versions
+
+- **WHEN** the settings name ada's key, three versions of the id `run-a` wait, and `<base>/waiting` is asked for
+- **THEN** the view gives one batch, whose form has `batch` `elaboration-run-a` and Accept, Send back and Drop
+
+#### Scenario: An accept of the whole elaboration
+
+- **WHEN** that form sends `act=accept`
+- **THEN** ada's key signs one time, and the log gets one `accepted` entry that names the three versions
+
+### Requirement: The page signs no act on a version that its form did not give
+
+The form of an elaboration's batch SHALL give each version that its act takes, as a field `version`. Where the act would take a version that the form did not give, Boom SHALL ask no key and append nothing. It SHALL answer 303 to the batch's place, which SHALL say once that the batch's versions changed, and give the form as it now stands, with the reason that the person typed.
+
+#### Scenario: A version proposed after the page was drawn
+
+- **WHEN** the form of an elaboration's batch gives two versions, its agent then proposes a third, and the form sends `act=accept`
+- **THEN** no key is asked, nothing is appended, and the batch says that its versions changed and gives a form with three
+
+### Requirement: The page of a correlation id gives its batch
+
+The page that lists the versions of a correlation id SHALL give, where they wait as an elaboration's batch, the acts of that batch as the view "Waiting on you" gives them. The page of a version in that batch SHALL link there. `boom page --correlation <id>` SHALL open it, SHALL take no claim and no `--view`, and SHALL exit 2 where no version carries the id.
+
+#### Scenario: The page of an elaboration that waits
+
+- **WHEN** an elaboration has an accepted version and two that wait, and ada runs `boom page --correlation <id>`
+- **THEN** the page lists the three, each with its status and its link, and gives one form that accepts the two
+
+#### Scenario: An id that no version carries
+
+- **WHEN** ada runs `boom page --correlation run-z`, and no version carries `run-z`
+- **THEN** boom exits 2 and names `run-z`

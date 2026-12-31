@@ -112,6 +112,7 @@ fn env(dir: &Path) -> boom::cli::Env {
     boom::cli::Env {
         boom_repository: None,
         boom_drive: None,
+        boom_correlation: None,
         start_host: boom::store::Starter::default(),
         store_wait: boom::store::Wait::default(),
         push_wait: boom::store::PushWait::default(),
@@ -218,6 +219,7 @@ fn generate(dir: &Path, entries: usize) {
                                 repositories: vec![format!("repo-{}", claim % REPOSITORIES)],
                                 contexts: Vec::new(),
                             }),
+                            correlation: None,
                         },
                     };
                     batch.push((entry.signed_part(), None));
@@ -300,6 +302,7 @@ fn behind(dir: &Path, count: usize) {
                     )),
                     imported: None,
                     attach: None,
+                    correlation: None,
                 },
             }
             .signed_part();
