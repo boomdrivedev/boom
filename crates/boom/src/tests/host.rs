@@ -809,6 +809,7 @@ fn boom_host_ends_when_idle() {
         let run = host::Resident {
             identity: host::Identity::own(),
             log: host::Log::to(lines.clone()),
+            managed: false,
         }
         .start(&folder)
         .unwrap();

@@ -40,6 +40,7 @@ model {
         paths [
           'crates/boom/src/host.rs',
           'crates/boom/src/host_log.rs',
+          'crates/boom/src/managed.rs',
           'crates/boom/src/arrival.rs',
           'crates/boom/src/beginning.rs',
           'crates/boom/src/fetch.rs',

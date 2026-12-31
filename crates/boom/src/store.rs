@@ -335,9 +335,10 @@ impl Location {
     /// or what stops it where it is neither.
     fn arrive(&self) -> Result<Arrived, Failure> {
         let host = crate::host::socket(&self.folder);
-        let mut client = match crate::host::Client::connect(&host, &self.identity) {
-            Some(client) => client,
-            None => {
+        let mut client = match crate::host::Client::find(&host, &self.identity) {
+            crate::host::Found::Answers(client, _) => client,
+            crate::host::Found::OfService(words) => return Err(Failure::not_run(words)),
+            crate::host::Found::Silent => {
                 if let Some(refused) = starts_none(self) {
                     return Err(Failure::not_run(format!(
                         "the Boom of the drive {} is not whole on this computer yet, and boom starts no boom host to bring it: {refused}",
@@ -1202,7 +1203,9 @@ fn kept(location: &Location) -> Option<Access> {
 /// where that version is recorded: it then says why on the command's
 /// standard error and opens the store alone, so its events wait on the
 /// machine for the next `boom host` to send
-/// (an-older-client-never-ends-a-newer-resident). Besides such a write,
+/// (an-older-client-never-ends-a-newer-resident). It starts none either
+/// where the service manager started the one that ended at its ask
+/// (the-service-manager-starts-each-resident). Besides such a write,
 /// only a command that waits for a drive's Boom to come from the cloud
 /// starts `boom host` ([`Location::arrive`]).
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
@@ -1210,8 +1213,20 @@ fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
         return Ok(kept);
     }
     let host = crate::host::socket(&location.folder);
-    if let Some(client) = crate::host::Client::connect(&host, &location.identity) {
-        return Ok(hosted(client, location));
+    match crate::host::Client::find(&host, &location.identity) {
+        crate::host::Found::Answers(client, words) => {
+            if let Some(words) = words {
+                say_once(&words);
+            }
+            return Ok(hosted(client, location));
+        }
+        crate::host::Found::OfService(words) => {
+            if writes && location.attached() {
+                say_once(&words);
+            }
+            return alone(location, writes);
+        }
+        crate::host::Found::Silent => {}
     }
     if writes && location.attached() {
         if let Some(refused) = starts_none(location) {
@@ -1245,9 +1260,11 @@ fn started(location: &Location) -> Result<crate::host::Client, Failure> {
 }
 
 fn hosted(client: crate::host::Client, location: &Location) -> Access {
-    Access::Host(std::rc::Rc::new(crate::host::Hosted::new(
+    Access::Host(std::rc::Rc::new(crate::host::Hosted::of_host(
         client,
         &location.drive,
+        &location.folder,
+        &location.identity,
     )))
 }
 

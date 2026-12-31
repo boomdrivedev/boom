@@ -438,6 +438,50 @@ fn boom_host_writes_why_it_ends_at_a_signal() {
     );
 }
 
+/// `boom host --managed` takes the place of the `boom host` that a command
+/// started. Its exit code says whether its service is to start it again: 75
+/// after an ask to end and after a signal, and 0 where a newer one has run
+/// (the-service-manager-starts-each-resident).
+#[test]
+fn a_managed_boom_host_tells_its_service_by_its_exit_code() {
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let program = packaged(&place, "0.45.0");
+    let managed = |program: &std::path::Path| {
+        in_place(&place, program)
+            .args(["host", "--managed", "--store"])
+            .arg(&place.store)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map(HostProcess)
+            .unwrap()
+    };
+    let mut woken = HostProcess::of(&place, &program);
+    let mut first = managed(&program);
+    assert!(woken.ended(), "the boom host of a command runs on");
+    assert_eq!(woken.0.wait().unwrap().code(), Some(0));
+    boom::host::answers(&place.store).unwrap();
+    ended_by(&place, "0.45.0");
+    assert!(first.ended());
+    assert_eq!(first.0.wait().unwrap().code(), Some(75));
+
+    let mut second = managed(&program);
+    boom::host::answers(&place.store).unwrap();
+    let sent = std::process::Command::new("kill")
+        .args(["-TERM", &second.0.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+    assert!(second.ended());
+    assert_eq!(second.0.wait().unwrap().code(), Some(75));
+
+    let mut older = managed(&packaged(&place, "0.44.0"));
+    assert!(older.ended());
+    assert_eq!(older.0.wait().unwrap().code(), Some(0));
+}
+
 /// A `boom host` of 0.45.0 is killed with `SIGKILL`, and a command starts
 /// another in the same folder: the second's log says that the last run, of
 /// 0.45.0, with the first one's process id and its start, ended with no

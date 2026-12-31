@@ -246,7 +246,14 @@ version where it is there, starts none, says why and exits 3
 (`an-older-client-never-ends-a-newer-resident`). A command of a newer
 version than the `boom host` that answers has it take over, and an older
 command, and one of no version, uses it as it is and never ends it;
-boom host refuses an ask to end from them, and a write from a boom older
+boom host refuses an ask to end from them. `boom host --managed`
+(`crates/boom/src/managed.rs`), which the computer's service manager starts
+and starts again, asks the `boom host` that a command started to end, waits for
+it, named by its process id after 30 seconds, and takes its place. It never
+ends for being idle, leads each store that syncs from its start, and exits 0
+only where a newer version has run, 75 after each run that ended. A command
+whose `boom host` ends goes on through the next one and writes no commit twice
+(`the-service-manager-starts-each-resident`). A write from a boom older
 than the newest starts no boom host, says why and commits with the store
 opened alone. A command that holds the store
 alone answers the reads of each other command of its version on
