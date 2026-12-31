@@ -36,6 +36,15 @@ position, and Boom alone judges its log
 - **WHEN** `boom wait money-has-currency@000000000000` runs, and the store holds no such version
 - **THEN** boom exits 2 and says that the claim has no version `000000000000`
 
+### Requirement: A round of an elaboration ends once each version is answered
+
+Where a person answers the versions of one correlation id one at a time, each answer SHALL count at once, and `boom wait --correlation <id>` SHALL wait until none of them waits. The round SHALL then read as sent back where one act sends back, and SHALL give the notes that the send backs name and no other.
+
+#### Scenario: Four accepted and one sent back
+
+- **WHEN** ada accepts four of five versions of one id, writes a note on the fifth and sends it back, and `boom wait --correlation <id> --json` runs before and after the send back
+- **THEN** boom exits 5 before it and 3 after it, and the acts give the one note alone
+
 ### Requirement: boom wait waits on each version of an origin
 
 `boom wait --origin <origin>` SHALL wait on each version whose origin is `<origin>`, `elaboration:<repository>/<name>` or `git:<repository>@<commit>:<path>`. A round of an origin SHALL start when one of its versions is proposed while none waits, and SHALL end when none waits. Boom SHALL give the last round that ended, and SHALL wait while one waits or while no version names the origin. Boom SHALL refuse an origin of another form.

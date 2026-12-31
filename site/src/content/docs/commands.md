@@ -248,6 +248,16 @@ correlation id, and what each narrative among them includes, and Boom
 refuses an id that no proposed version carries. Before the key signs, boom lists each version that the entry
 takes.
 
+The versions of an elaboration are accepted together or one at a time:
+name some of them, and the others go on waiting. Where one of those named
+rests, by its source or its cause, on a version that still waits, boom
+refuses the accept and names the version to accept with it:
+
+```console
+$ boom accept prices-in-cents@404333dfae74
+boom: refused: boom refuses the accept: prices-in-cents@404333dfae74 rests on money-has-currency@c9eb54c4520d, which still waits: accept money-has-currency@c9eb54c4520d with it
+```
+
 `--waiting` lists what waits on a person, as the page "Waiting on you"
 gives it: each elaboration, two proposed versions or more of one
 correlation id, each narrative with the claims that it includes, each
@@ -312,7 +322,9 @@ answers once the reject counts, and Boom lists each note before the key
 signs. A note whose answer it rejects is open again, and the next
 version answers it. A drop names no note. A send back that names a note,
 and a drop, need no `--reason`; a send back that names no note gives
-one. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
+one. A send back of some of an elaboration's versions takes too each
+waiting narrative that includes one of them, and Boom names it before the
+key signs. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
 of `boom page` gives the same acts under each batch, as Accept, Send back
 and Drop, and signs each with the key of Boom's settings.
 
