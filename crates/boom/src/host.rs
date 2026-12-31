@@ -31,7 +31,9 @@
 //! It ends once no ask has come for ten minutes, none is in hand and none
 //! of its stores holds an event that waits to sync, when a command's ask to end or to
 //! take over passes, and when it is stopped, and it shuts each store
-//! before it exits.
+//! before it exits. One that the computer's service manager started, `boom
+//! host --managed`, says so in its `hello`, does not end for being idle, and
+//! takes the place of one that a command started ([`crate::managed`]).
 //!
 //! Its run is weir-resident's, with the folder that `--store` names as
 //! the resident's state folder: it keeps the newest version that has run
@@ -81,10 +83,10 @@
 //! The socket, its `hello` and the reading of each ask stay boom's, as
 //! weir-resident leaves them to each tool.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs::{File, OpenOptions, TryLockError};
 use std::future::Future;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -160,6 +162,11 @@ const LOOK_AGAIN: Duration = Duration::from_millis(25);
 /// instant only, where it looks whether the folder is free or keeps the
 /// log of the `boom host` before, and a `boom host` holds it while it runs.
 const LOCK_WAIT: Duration = Duration::from_secs(1);
+
+/// How long a command whose `boom host` ended waits for the next one, once
+/// no process holds the folder's lock: the one that takes its place takes
+/// the lock well within it ([`crate::managed`]).
+const NEXT_WITHIN: Duration = Duration::from_secs(1);
 
 /// How long the sends of one commit may run before the commit goes on.
 pub const SEND_BOUND: Duration = Duration::from_secs(15);
@@ -480,6 +487,7 @@ pub struct Host {
     heard: Heard,
     identity: Identity,
     speaks: crate::store::Speaks,
+    managed: bool,
 }
 
 impl Host {
@@ -506,7 +514,17 @@ impl Host {
             heard: Heard::default(),
             identity: Identity::own(),
             speaks: crate::store::Speaks::default(),
+            managed: false,
         }
+    }
+
+    /// Says that the computer's service manager started this `boom host`
+    /// and starts it again each time it ends: it then never ends for being
+    /// idle, and leads each store that syncs from its start, so it sends the
+    /// events that the one before it had not sent
+    /// (the-service-manager-starts-each-resident).
+    pub fn set_managed(&mut self) {
+        self.managed = true;
     }
 
     /// Opens each store offering the events of `speaks`, in place of each
@@ -571,6 +589,19 @@ impl Host {
     /// to the cloud only once the cloud's log begins with its first entry
     /// ([`crate::beginning`]).
     pub async fn store(&mut self, drive: &str) -> Result<&OpenStore, Failure> {
+        if let Err(failure) = self.open(drive).await {
+            (self.say)(&format!(
+                "the store of the drive {drive} did not open: {}",
+                words(&failure)
+            ));
+            return Err(failure);
+        }
+        Ok(&self.stores[drive])
+    }
+
+    /// Opens the store of `drive` as [`Host::store`] does, where it is not
+    /// open, and leaves it to its caller to say why it did not open.
+    async fn open(&mut self, drive: &str) -> Result<(), Failure> {
         if !self.stores.contains_key(drive) {
             let mut opening = crate::store::opening(&self.folder, drive, self.speaks.0);
             let attached = self
@@ -595,12 +626,7 @@ impl Host {
             }
             let open = weir_resident::store::open(opening, &self.tasks, self.stop.child_token())
                 .await
-                .map_err(|error| {
-                    (self.say)(&format!(
-                        "the store of the drive {drive} did not open: {error}"
-                    ));
-                    Failure::not_run(error.to_string())
-                })?;
+                .map_err(|error| Failure::not_run(error.to_string()))?;
             (self.say)(&match open.backend() {
                 // boom gives no sync of its own, so its store syncs only
                 // as host.toml names, but a store given one syncs alike.
@@ -637,7 +663,45 @@ impl Host {
             self.beginnings.insert(drive.to_owned(), beginning);
             self.stores.insert(drive.to_owned(), open);
         }
-        Ok(&self.stores[drive])
+        Ok(())
+    }
+
+    /// Opens each store of the folder whose drive an account's `host.toml`
+    /// names, where it is not open, and opens again each store whose
+    /// attachment is another than it opened with. A `boom host` that ends
+    /// when idle takes both up at its next start, and a managed one has none.
+    /// A store that a command holds alone is opened at a later call.
+    async fn lead_synced(&mut self) {
+        let Some(accounts) = self.accounts.clone() else {
+            return;
+        };
+        // An account's file that does not read says nothing of its drives.
+        if !accounts.unread().is_empty() {
+            return;
+        }
+        let prefix = format!("{STORE}_");
+        let mut drives: BTreeSet<String> = self.stores.keys().cloned().collect();
+        if let Ok(entries) = std::fs::read_dir(self.folder.join("stores")) {
+            drives.extend(entries.filter_map(|entry| {
+                let name = entry.ok()?.file_name().into_string().ok()?;
+                let drive = name.strip_prefix(&prefix)?.to_owned();
+                accounts.naming(&drive).is_some().then_some(drive)
+            }));
+        }
+        for drive in drives {
+            let attachment = accounts.attachment(&drive);
+            if self.stores.contains_key(&drive) && self.attachments.get(&drive) != Some(&attachment)
+            {
+                self.close(&drive).await;
+            }
+            if let Err(failure) = self.open(&drive).await {
+                let now = tokio::time::Instant::now();
+                let line = self.heard.failed(&drive, "opening", &words(&failure), now);
+                if let Some(line) = line {
+                    (self.say)(&line);
+                }
+            }
+        }
     }
 
     /// What this computer holds of the Boom of `drive`, its store opened
@@ -1051,6 +1115,20 @@ async fn arrive(
             return Ok(arrival);
         }
         tokio::time::sleep(ARRIVAL_LOOK).await;
+    }
+}
+
+/// Leads each store that syncs while a managed `boom host` runs
+/// ([`Host::lead_synced`]), looking again each time that the wait between
+/// sends has passed, until `ended`.
+async fn lead_synced(host: Arc<tokio::sync::Mutex<Host>>, ended: CancellationToken) {
+    let between = host.lock().await.waits.between;
+    while !ended.is_cancelled() {
+        host.lock().await.lead_synced().await;
+        tokio::select! {
+            () = ended.cancelled() => {}
+            () = tokio::time::sleep(between) => {}
+        }
     }
 }
 
@@ -1661,6 +1739,23 @@ pub fn lock(folder: &Path) -> Result<File, Failure> {
 /// asking again for up to `within` where another holds it: not run where
 /// one holds it still.
 fn lock_within(folder: &Path, within: Duration) -> Result<File, Failure> {
+    let file = lock_file(folder)?;
+    let until = std::time::Instant::now() + within;
+    while !try_lock(&file, folder)? {
+        if std::time::Instant::now() >= until {
+            return Err(Failure::not_run(format!(
+                "a boom host runs for the folder {}",
+                folder.display()
+            )));
+        }
+        std::thread::sleep(LOOK_AGAIN);
+    }
+    Ok(file)
+}
+
+/// The lock's file of the folder `folder`, open and not locked, with the
+/// folder made where it is not.
+pub(crate) fn lock_file(folder: &Path) -> Result<File, Failure> {
     std::fs::create_dir_all(folder).map_err(|error| {
         Failure::not_run(format!(
             "the folder {} could not be made: {error}",
@@ -1668,7 +1763,7 @@ fn lock_within(folder: &Path, within: Duration) -> Result<File, Failure> {
         ))
     })?;
     let path = folder.join(LOCK);
-    let file = OpenOptions::new()
+    OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
@@ -1678,27 +1773,19 @@ fn lock_within(folder: &Path, within: Duration) -> Result<File, Failure> {
                 "the lock {} could not be opened: {error}",
                 path.display()
             ))
-        })?;
-    let until = std::time::Instant::now() + within;
-    loop {
-        match file.try_lock() {
-            Ok(()) => return Ok(file),
-            Err(TryLockError::WouldBlock) if std::time::Instant::now() < until => {
-                std::thread::sleep(LOOK_AGAIN);
-            }
-            Err(TryLockError::WouldBlock) => {
-                return Err(Failure::not_run(format!(
-                    "a boom host runs for the folder {}",
-                    folder.display()
-                )))
-            }
-            Err(TryLockError::Error(error)) => {
-                return Err(Failure::not_run(format!(
-                    "the lock {} could not be taken: {error}",
-                    path.display()
-                )))
-            }
-        }
+        })
+}
+
+/// Whether `file`, the lock's file of the folder `folder`, is locked now by
+/// this process: false where another holds the lock.
+pub(crate) fn try_lock(file: &File, folder: &Path) -> Result<bool, Failure> {
+    match file.try_lock() {
+        Ok(()) => Ok(true),
+        Err(TryLockError::WouldBlock) => Ok(false),
+        Err(TryLockError::Error(error)) => Err(Failure::not_run(format!(
+            "the lock {} could not be taken: {error}",
+            folder.join(LOCK).display()
+        ))),
     }
 }
 
@@ -1814,6 +1901,9 @@ pub struct Resident {
     pub identity: Identity,
     /// Where it writes its lines.
     pub log: Log,
+    /// Whether the computer's service manager started it
+    /// ([`crate::managed`]).
+    pub managed: bool,
 }
 
 impl Resident {
@@ -1822,6 +1912,7 @@ impl Resident {
         Resident {
             identity: Identity::own(),
             log: Log::stderr(),
+            managed: false,
         }
     }
 
@@ -1844,9 +1935,9 @@ impl Resident {
 }
 
 /// Serves `host` on `listener` as the run `run` until it is stopped, a
-/// command's ask to end or to take over passes, or no ask has come for
-/// `idle`, none is in hand and none of its stores holds an event that waits
-/// to sync; then
+/// command's ask to end or to take over passes, or, where no service manager
+/// started it, no ask has come for `idle`, none is in hand and none of its
+/// stores holds an event that waits to sync; then
 /// shuts each store and ends the run with its one line of why
 /// (a-resident-writes-why-it-ends). At each look it starts the sends of
 /// the files of the events that wait to push ([`Host::send_waiting`]) and
@@ -1880,6 +1971,7 @@ pub async fn serve_while(
     stop: CancellationToken,
     waits: impl Fn(&Host) -> bool,
 ) -> Result<(), Failure> {
+    let managed = host.managed;
     let host = Arc::new(tokio::sync::Mutex::new(host));
     let run: Shared = Arc::new(std::sync::Mutex::new(run));
     let asked: Asked = Arc::new(std::sync::Mutex::new(Asks {
@@ -1889,6 +1981,9 @@ pub async fn serve_while(
     let passed: Passed = Arc::default();
     let ended = stop.child_token();
     let connections = TaskTracker::new();
+    if managed {
+        connections.spawn(lead_synced(host.clone(), ended.clone()));
+    }
     let mut look = tokio::time::interval(LOOK_EVERY);
     let signal = stopped();
     tokio::pin!(signal);
@@ -1905,6 +2000,7 @@ pub async fn serve_while(
                         ended.clone(),
                         run.clone(),
                         passed.clone(),
+                        managed,
                     ));
                 }
             }
@@ -1926,7 +2022,7 @@ pub async fn serve_while(
                     let asks = asked.lock().unwrap_or_else(PoisonError::into_inner);
                     asks.in_hand == 0 && asks.last.elapsed() >= idle
                 };
-                if is_idle && !waits(&*host.lock().await) {
+                if is_idle && !managed && !waits(&*host.lock().await) {
                     break Some(Why::Idle(idle));
                 }
             }
@@ -1960,6 +2056,7 @@ async fn connection(
     ended: CancellationToken,
     run: Shared,
     passed: Passed,
+    managed: bool,
 ) {
     let pid = stream
         .peer_cred()
@@ -1982,7 +2079,7 @@ async fn connection(
         let (answer, why) = match serde_json::from_str::<Value>(&line) {
             Ok(ask) if ask["ask"] == "end" => {
                 let run = run.lock().unwrap_or_else(PoisonError::into_inner);
-                end(&run, &ask, hello.as_deref(), pid)
+                end(&run, managed, &ask, hello.as_deref(), pid)
             }
             Ok(ask) => {
                 if ask["ask"] == "hello" {
@@ -2012,13 +2109,25 @@ async fn connection(
 /// refuses it (an-older-client-never-ends-a-newer-resident): a pass
 /// answers `ending`, with the [`Why`] that the run ends with, and a
 /// refusal answers why, and the host runs on.
-fn end(run: &Run, ask: &Value, hello: Option<&str>, pid: u32) -> (Value, Option<Why>) {
+///
+/// An ask that names `managed` comes from a `boom host` that the service
+/// manager started. It ends one that a command started and that is not
+/// newer, and one that a service manager started, which is `managed`, only
+/// where that one is older, so no two of one version end each other.
+fn end(
+    run: &Run,
+    managed: bool,
+    ask: &Value,
+    hello: Option<&str>,
+    pid: u32,
+) -> (Value, Option<Why>) {
     let version = ask["version"]
         .as_str()
         .or(hello)
         .unwrap_or_default()
         .to_owned();
-    let ask = if ask["take_over"].as_bool() == Some(true) {
+    let by_service = ask["managed"].as_bool() == Some(true);
+    let ask = if ask["take_over"].as_bool() == Some(true) || (managed && by_service) {
         Ask::TakeOver { version }
     } else {
         Ask::End { version, pid }
@@ -2049,7 +2158,10 @@ fn events_of(ask: &Value) -> Vec<(String, Value)> {
 
 /// The answer to the ask `ask` that is not `end`.
 async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
-    let identity = host.lock().await.identity.clone();
+    let (identity, managed) = {
+        let host = host.lock().await;
+        (host.identity.clone(), host.managed)
+    };
     let read = |drive: String, asks: Reading| async move {
         let mut host = host.lock().await;
         host.goes_on(&drive).await?;
@@ -2063,7 +2175,10 @@ async fn answer(host: &tokio::sync::Mutex<Host>, ask: &Value) -> Value {
             ..answered
         })
     };
-    if let Some(answer) = hello_or_read(ask, &identity, read).await {
+    if let Some(mut answer) = hello_or_read(ask, &identity, read).await {
+        if managed && ask["ask"] == "hello" {
+            answer["managed"] = json!(true);
+        }
         return answer;
     }
     let drive = ask["drive"]
@@ -2145,6 +2260,18 @@ pub fn run_as(
     resident: &Resident,
 ) -> Result<(), Failure> {
     let lock = lock_within(folder, LOCK_WAIT)?;
+    run_on(lock, folder, accounts, waits, resident)
+}
+
+/// `boom host` as [`run_as`] runs it, once it holds the folder's lock,
+/// `lock`, which it lets go as it ends.
+pub(crate) fn run_on(
+    lock: File,
+    folder: &Path,
+    accounts: Option<Accounts>,
+    waits: Waits,
+    resident: &Resident,
+) -> Result<(), Failure> {
     let runtime = weir_resident::tasks::runtime(64)
         .map_err(|error| Failure::not_run(format!("no runtime could be made: {error}")))?;
     let answered = runtime.block_on(async {
@@ -2164,6 +2291,9 @@ pub fn run_as(
         host.set_identity(resident.identity.clone());
         host.set_waits(waits);
         host.set_say(say);
+        if resident.managed {
+            host.set_managed();
+        }
         let served = serve(host, run, listener, IDLE, stop.clone()).await;
         stop.cancel();
         tasks.close();
@@ -2215,6 +2345,26 @@ pub struct Client {
     /// Whether the connection was lost: an ask that could not be written,
     /// or whose answer did not come.
     lost: bool,
+    /// Whether the other end closed the connection. A `boom host` answers
+    /// each ask that it has begun before it closes one, and an answer that
+    /// only did not come in time leaves this false.
+    closed: bool,
+    /// Whether the `hello` said that a service manager started the
+    /// `boom host`.
+    managed: bool,
+}
+
+/// What a command found at the socket of `boom host`.
+pub enum Found {
+    /// A `boom host` to use as it is, with what the command says of it, if
+    /// anything.
+    Answers(Client, Option<String>),
+    /// None, and the command may start one.
+    Silent,
+    /// None: the one that ended at the command's ask was started by the
+    /// service manager, which started no other in time, in these words. The
+    /// command starts none (the-service-manager-starts-each-resident).
+    OfService(String),
 }
 
 /// What a socket answered to a `hello`.
@@ -2243,52 +2393,117 @@ impl Client {
     /// answers only where it is of the command's version and revision, and
     /// is a command and no resident, so it is asked nothing more otherwise.
     pub fn connect(socket: &Path, identity: &Identity) -> Option<Client> {
-        match Client::greet(socket, identity) {
-            Greeted::Answers(client) => Some(client),
-            Greeted::Another(client, theirs) => match socket.parent() {
-                Some(folder) if is_hosts(socket) => client.reached(folder, identity, &theirs),
-                _ => None,
-            },
-            Greeted::Silent => None,
+        match Client::find(socket, identity) {
+            Found::Answers(client, _) => Some(client),
+            Found::Silent | Found::OfService(_) => None,
+        }
+    }
+
+    /// What answers the socket `socket`, as [`Client::connect`] reaches it.
+    /// Where the `boom host` that took the connection ends before it answers
+    /// the `hello`, the command waits for the one that takes its place
+    /// ([`crate::managed`]).
+    pub fn find(socket: &Path, identity: &Identity) -> Found {
+        Client::find_within(socket, identity, WAIT)
+    }
+
+    /// [`Client::find`], waiting up to `within` for the `boom host` that
+    /// follows one that ended.
+    pub fn find_within(socket: &Path, identity: &Identity, within: Duration) -> Found {
+        let until = std::time::Instant::now() + within;
+        let folder = socket.parent().filter(|_| is_hosts(socket));
+        loop {
+            let (greeted, closed) = Client::greeted(socket, identity);
+            return match (greeted, folder) {
+                (Greeted::Answers(client), _) => Found::Answers(client, None),
+                (Greeted::Another(client, theirs), Some(folder)) => {
+                    client.reached(folder, identity, &theirs, until)
+                }
+                (Greeted::Silent, Some(folder)) if closed && follows(folder, until) => continue,
+                (Greeted::Another(..) | Greeted::Silent, _) => Found::Silent,
+            };
         }
     }
 
     /// This connection to the `boom host` of the folder `folder`, whose
     /// `hello` named the version `theirs`, as a command of `identity`
-    /// reaches it: used as it is, or asked one time to take over, and none
-    /// once it has gone.
-    fn reached(mut self, folder: &Path, identity: &Identity, theirs: &str) -> Option<Client> {
+    /// reaches it: used as it is, or asked one time to take over. Once it
+    /// has gone, the one that a service manager starts next is waited for
+    /// until `until` where a service manager started it, and one that took
+    /// its place already is used, and asked nothing that ends it.
+    fn reached(
+        mut self,
+        folder: &Path,
+        identity: &Identity,
+        theirs: &str,
+        until: std::time::Instant,
+    ) -> Found {
         let own = identity.word();
-        match weir_resident::version::reach(folder, &own, Some(theirs)) {
-            Reach::TakeOver => {
-                let asked = self.ask(&json!({"ask": "end", "version": own, "take_over": true}));
-                if asked.is_err() && !self.lost {
-                    return Some(self);
+        let older = |theirs: &str| {
+            weir_resident::version::reach(folder, &own, Some(theirs)) == Reach::TakeOver
+        };
+        if !older(theirs) {
+            return Found::Answers(self, None);
+        }
+        let before = socket_file(folder);
+        let asked = self.ask(&json!({"ask": "end", "version": own, "take_over": true}));
+        if asked.is_err() && !self.lost {
+            return Found::Answers(self, None);
+        }
+        let managed = self.managed;
+        drop(self);
+        gone(folder, before);
+        loop {
+            let (next, version) = match Client::greet(&socket(folder), identity) {
+                Greeted::Answers(next) => return Found::Answers(next, None),
+                Greeted::Another(next, version) => (next, version),
+                Greeted::Silent if managed && std::time::Instant::now() < until => {
+                    std::thread::sleep(LOOK_AGAIN);
+                    continue;
                 }
-                drop(self);
-                gone(folder);
-                None
-            }
-            Reach::Use | Reach::Start | Reach::StartNone(_) => Some(self),
+                Greeted::Silent if managed => {
+                    return Found::OfService(format!(
+                        "boom starts no boom host: the service manager started {}, which ended for this boom {own}, and it started no other in time: look at the service, and update it where it starts an older boom",
+                        crate::managed::named(theirs)
+                    ))
+                }
+                Greeted::Silent => return Found::Silent,
+            };
+            let words = (next.managed && older(&version)).then(|| {
+                format!(
+                    "the service manager starts {}, which is older than this boom {own}: update the service",
+                    crate::managed::named(&version)
+                )
+            });
+            return Found::Answers(next, words);
         }
     }
 
     /// What the process at `socket` answers to a `hello` of `identity`,
     /// with nothing more asked of it.
     pub fn greet(socket: &Path, identity: &Identity) -> Greeted {
+        Client::greeted(socket, identity).0
+    }
+
+    /// [`Client::greet`], with whether a process took the connection and
+    /// closed it with no answer, as one that ends does.
+    fn greeted(socket: &Path, identity: &Identity) -> (Greeted, bool) {
         let Some(mut client) = Client::reach(socket) else {
-            return Greeted::Silent;
+            return (Greeted::Silent, false);
         };
         let hello = match client.ask(&identity.hello(json!({"ask": "hello"}))) {
             Ok(hello) => hello,
-            Err(_) => return Greeted::Silent,
+            Err(_) => return (Greeted::Silent, client.closed),
         };
+        client.managed = hello["managed"] == true;
         let word = hello["version"].as_str().unwrap_or_default();
-        if word == identity.word() && hello["revision"] == identity.revision.as_str() {
+        let greeted = if word == identity.word() && hello["revision"] == identity.revision.as_str()
+        {
             Greeted::Answers(client)
         } else {
             Greeted::Another(client, word.to_owned())
-        }
+        };
+        (greeted, false)
     }
 
     /// Whether the connection was lost, as where the process that answered
@@ -2300,7 +2515,12 @@ impl Client {
     /// The socket `socket`, where something answers it.
     fn reach(socket: &Path) -> Option<Client> {
         let stream = std::os::unix::net::UnixStream::connect(socket).ok()?;
-        stream.set_read_timeout(Some(WAIT)).ok()?;
+        match stream.set_read_timeout(Some(WAIT)) {
+            // macOS takes no limit on a stream whose other end has closed,
+            // and no read of one waits.
+            Err(error) if error.kind() == ErrorKind::InvalidInput => {}
+            set => set.ok()?,
+        }
         let reader = BufReader::new(stream.try_clone().ok()?);
         Some(Client {
             reader,
@@ -2311,6 +2531,8 @@ impl Client {
                 "the command that holds the store"
             },
             lost: false,
+            closed: false,
+            managed: false,
         })
     }
 
@@ -2330,11 +2552,16 @@ impl Client {
             Ok(read) => read,
             Err(error) => {
                 self.lost = true;
+                self.closed = matches!(
+                    error.kind(),
+                    ErrorKind::BrokenPipe | ErrorKind::ConnectionReset | ErrorKind::NotConnected
+                );
                 return Err(lost(error));
             }
         };
         if read == 0 {
             self.lost = true;
+            self.closed = true;
             return Err(Failure::not_run(format!("{answerer} closed its socket")));
         }
         let answer: Value = serde_json::from_str(&line).map_err(|error| {
@@ -2488,13 +2715,14 @@ impl Client {
     /// with its words, where `boom host` refuses the ask: it runs on
     /// (an-older-client-never-ends-a-newer-resident).
     pub fn end(&mut self, folder: &Path, identity: &Identity) -> Result<(), Failure> {
+        let before = socket_file(folder);
         if let Err(Failure::Refused(why)) =
             self.ask(&json!({"ask": "end", "version": identity.word()}))
         {
             return Err(Failure::Refused(why));
         }
         let _ = self.writer.shutdown(std::net::Shutdown::Both);
-        gone(folder);
+        gone(folder, before);
         Ok(())
     }
 
@@ -2512,14 +2740,49 @@ fn is_hosts(socket: &Path) -> bool {
     socket.file_name() == Some(std::ffi::OsStr::new(SOCKET))
 }
 
-/// Returns once no `boom host` of the folder `folder` answers its
-/// socket, or after [`WAIT`].
-fn gone(folder: &Path) {
+/// Which file the socket of the folder `folder` is, none where it is not
+/// there: each `boom host` binds a file of its own.
+fn socket_file(folder: &Path) -> Option<(u64, i64, i64)> {
+    use std::os::unix::fs::MetadataExt;
+    let file = std::fs::metadata(socket(folder)).ok()?;
+    Some((file.ino(), file.ctime(), file.ctime_nsec()))
+}
+
+/// Returns once the `boom host` of the folder `folder` whose socket was the
+/// file `before` has gone: none answers the socket and none holds the lock,
+/// or another has bound a socket of its own. Returns after [`WAIT`] too.
+fn gone(folder: &Path, before: Option<(u64, i64, i64)>) {
     let until = std::time::Instant::now() + WAIT;
     while std::time::Instant::now() < until {
+        let now = socket_file(folder);
+        if now.is_some() && now != before {
+            return;
+        }
         if std::os::unix::net::UnixStream::connect(socket(folder)).is_err() && lock_is_free(folder)
         {
             return;
+        }
+        std::thread::sleep(LOOK_AGAIN);
+    }
+}
+
+/// Whether a `boom host` answers the socket of the folder `folder` after
+/// one there closed a connection: false once no process has held the
+/// folder's lock for [`NEXT_WITHIN`], or at `until`.
+fn follows(folder: &Path, until: std::time::Instant) -> bool {
+    let mut free: Option<std::time::Instant> = None;
+    loop {
+        if std::os::unix::net::UnixStream::connect(socket(folder)).is_ok() {
+            return true;
+        }
+        let now = std::time::Instant::now();
+        if now >= until {
+            return false;
+        }
+        if !lock_is_free(folder) {
+            free = None;
+        } else if now.duration_since(*free.get_or_insert(now)) >= NEXT_WITHIN {
+            return false;
         }
         std::thread::sleep(LOOK_AGAIN);
     }
@@ -2588,50 +2851,133 @@ pub fn answers(folder: &Path) -> Result<(), Failure> {
 
 /// The reads of a drive's store through `boom host`, or through the
 /// command that holds it alone.
+///
+/// Where the `boom host` ends in the middle of a command and another takes
+/// its place, the command goes on through that one: an ask whose answer did
+/// not come is asked again, and a commit only where the log does not hold
+/// its events, so none is lost and none is written twice.
 pub struct Hosted {
     client: std::cell::RefCell<Client>,
     drive: String,
+    /// The folder of `boom host` and who the command is: none for a command
+    /// that holds the store alone, which no other follows.
+    place: Option<(PathBuf, Identity)>,
 }
 
 impl Hosted {
-    /// The reads of `drive`'s store through `client`.
+    /// The reads of `drive`'s store through `client`, a command that holds
+    /// it alone.
     pub fn new(client: Client, drive: &str) -> Hosted {
         Hosted {
             client: std::cell::RefCell::new(client),
             drive: drive.to_owned(),
+            place: None,
         }
+    }
+
+    /// The reads of `drive`'s store through `client`, the `boom host` of
+    /// the folder `folder`, and through each that takes its place, by a
+    /// command of `identity`.
+    pub fn of_host(client: Client, drive: &str, folder: &Path, identity: &Identity) -> Hosted {
+        Hosted {
+            place: Some((folder.to_owned(), identity.clone())),
+            ..Hosted::new(client, drive)
+        }
+    }
+
+    /// Whether the `boom host` closed the connection and another took its
+    /// place, on whose connection the command then is. It asks the next one
+    /// nothing that ends it.
+    fn moved_on(&self) -> bool {
+        let Some((folder, identity)) = &self.place else {
+            return false;
+        };
+        if !self.client.borrow().closed {
+            return false;
+        }
+        let until = std::time::Instant::now() + WAIT;
+        while follows(folder, until) {
+            if let Greeted::Answers(next) | Greeted::Another(next, _) =
+                Client::greet(&socket(folder), identity)
+            {
+                *self.client.borrow_mut() = next;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// What `ask`, which writes nothing, gives: asked again where another
+    /// `boom host` took the place of the one asked.
+    fn asked<T>(&self, ask: impl Fn(&mut Client) -> Result<T, Failure>) -> Result<T, Failure> {
+        let asked = ask(&mut self.client.borrow_mut());
+        if asked.is_err() && self.moved_on() {
+            return ask(&mut self.client.borrow_mut());
+        }
+        asked
     }
 
     /// The number of the newest event that the store's orderer had fixed.
     pub fn fixed(&self) -> Result<u64, Failure> {
         Ok(self
-            .client
-            .borrow_mut()
-            .read(&self.drive, "SELECT 1", &[])?
+            .asked(|client| client.read(&self.drive, "SELECT 1", &[]))?
             .fixed)
     }
 
     /// The number of the store's last settled entry ([`Client::settled`]).
     pub fn settled(&self) -> Result<u64, Failure> {
-        self.client.borrow_mut().settled(&self.drive)
+        self.asked(|client| client.settled(&self.drive))
     }
 
     /// Whether the store takes `events` at a commit ([`Client::look`]).
     pub fn look(&self, events: &[(String, Value)]) -> Result<Looked, Failure> {
-        self.client.borrow_mut().look(&self.drive, events)
+        self.asked(|client| client.look(&self.drive, events))
     }
 
     /// Commits `events` at `base`.
     pub fn commit(&self, base: u64, events: &[crate::entry::Event]) -> Result<Committed, Failure> {
-        self.client.borrow_mut().commit(&self.drive, base, events)
+        let events = events
+            .iter()
+            .map(|event| json!({"name": event.name, "args": event.args()}))
+            .collect();
+        self.commit_raw(base, events)
     }
 
     /// Commits `events`, each its name and its arguments as they are, at
     /// `base`.
     pub fn commit_raw(&self, base: u64, events: Vec<Value>) -> Result<Committed, Failure> {
+        let committed = self
+            .client
+            .borrow_mut()
+            .commit_raw(&self.drive, base, events.clone());
+        if committed.is_ok() || !self.moved_on() {
+            return committed;
+        }
+        if let Some(last) = self.holds(base, &events)? {
+            return Ok(Committed::Committed(last));
+        }
         self.client
             .borrow_mut()
             .commit_raw(&self.drive, base, events)
+    }
+
+    /// The number of the last of `events` in the log, where it holds each
+    /// of them after the entry `base`.
+    fn holds(&self, base: u64, events: &[Value]) -> Result<Option<u64>, Failure> {
+        let after = self.client.borrow_mut().read(
+            &self.drive,
+            "SELECT signed, seq FROM acts WHERE seq > ? ORDER BY seq",
+            &crate::binds![base],
+        )?;
+        let mut held = HashMap::new();
+        for row in &after.rows {
+            held.insert(row.get::<String>(0)?, row.get::<u64>(1)?);
+        }
+        let numbers: Option<Vec<u64>> = events
+            .iter()
+            .map(|event| held.get(event["args"]["signed"].as_str()?).copied())
+            .collect();
+        Ok(numbers.and_then(|numbers| numbers.into_iter().max()))
     }
 
     /// Asks `boom host` to end, as a command of `identity`, and returns
@@ -2655,14 +3001,14 @@ impl Hosted {
 
 impl Db for Hosted {
     fn rows(&self, sql: &str, binds: &[SqlValue]) -> Result<Vec<Row>, Failure> {
-        Ok(self.client.borrow_mut().read(&self.drive, sql, binds)?.rows)
+        Ok(self
+            .asked(|client| client.read(&self.drive, sql, binds))?
+            .rows)
     }
 
     fn stopped(&self) -> Result<Option<Stopped>, Failure> {
         Ok(self
-            .client
-            .borrow_mut()
-            .read(&self.drive, "SELECT 1", &[])?
+            .asked(|client| client.read(&self.drive, "SELECT 1", &[]))?
             .stopped)
     }
 }

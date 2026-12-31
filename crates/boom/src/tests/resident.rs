@@ -70,6 +70,7 @@ impl Running {
         let resident = Resident {
             identity: of(version),
             log: Log::to(lines.clone()),
+            managed: false,
         };
         let at = folder.to_path_buf();
         let thread =

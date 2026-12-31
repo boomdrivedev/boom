@@ -34,7 +34,7 @@ when it starts and ends.
 
 ### Requirement: One boom host runs for each folder
 
-One `boom host` SHALL run for each folder that `--store` names, and hold the folder's lock while it runs. A `boom host` that starts and finds the lock held SHALL ask for it again for up to 1 second, since a command that looks whether the folder is free holds the lock for an instant. Where the lock is held still, it SHALL exit 3 and say that one runs.
+One `boom host` SHALL run for each folder that `--store` names, and hold the folder's lock while it runs. A `boom host` that starts with no `--managed` and finds the lock held SHALL ask for it again for up to 1 second, since a command that looks whether the folder is free holds the lock for an instant. Where the lock is held still, it SHALL exit 3 and say that one runs.
 
 #### Scenario: A second boom host
 
@@ -239,7 +239,7 @@ Where the cloud cannot be reached, refuses the computer's key, or says that the 
 
 ### Requirement: boom host ends when idle
 
-`boom host` SHALL end once no ask has come for 10 minutes, none of its stores holds an event that waits to sync, and none that is connected to the cloud still pulls its first log. It SHALL end when a command's ask to end or to take over passes, and when it is stopped. It SHALL shut each store before it exits.
+A `boom host` that no service manager started SHALL end once no ask has come for 10 minutes, none of its stores holds an event that waits to sync, and none that is connected to the cloud still pulls its first log. Any `boom host` SHALL end when an ask to end or to take over passes, and when it is stopped, and SHALL shut each store before it exits.
 
 #### Scenario: Idle
 
@@ -250,6 +250,85 @@ Where the cloud cannot be reached, refuses the computer's key, or says that the 
 
 - **WHEN** `boom host` holds the store of a drive that `host.toml` names, with an event that the object has not taken, and no ask comes for 10 minutes
 - **THEN** it runs on until the object takes the event, and then ends
+
+#### Scenario: Idle under a service manager
+
+- **WHEN** `boom host --managed` leads the folder and no ask comes for 30 minutes
+- **THEN** it runs on
+
+### Requirement: A managed boom host takes the place of one that a command started
+
+`boom host --managed`, which a service manager starts, SHALL ask the `boom host` that holds the folder's lock one time to end, where that one is not newer and a command started it, and take its place once it has ended. It SHALL ask one that a service manager started only where that one is older. Its `hello` SHALL say `managed`. The one that ends SHALL first answer each ask that it has begun.
+
+#### Scenario: An act in hand
+
+- **WHEN** a `boom host` that a command started sends the file of a commit, and `boom host --managed` of the same version starts
+- **THEN** the first answers the commit and ends with `ends: asked to end by <version>, pid <pid>`, the second leads the folder, and the log holds the commit one time
+
+#### Scenario: Two at once
+
+- **WHEN** two `boom host --managed` of one version start for one folder
+- **THEN** one leads the folder, the other asks it nothing that ends it, and leads once it has ended
+
+#### Scenario: A newer managed boom host
+
+- **WHEN** `boom host --managed` of `0.44.0` leads the folder, and one of `0.45.0` starts
+- **THEN** the first ends with `ends: 0.45.0 takes over`, and the second leads
+
+### Requirement: A managed boom host waits for one that does not end
+
+Where the `boom host` that holds the folder's lock has not ended 30 seconds after `boom host --managed` found it, the managed one SHALL say one time which process it waits for, by its process id, and its version where it gave one. It SHALL then look every 5 seconds until it leads, and never end the other by a signal.
+
+#### Scenario: One that does not answer
+
+- **WHEN** a `boom host` takes the connection of `boom host --managed` and answers no ask
+- **THEN** the managed one says `waits for process <pid> to end`, asks it nothing more, runs on, and leads once that process has ended
+
+### Requirement: A managed boom host leaves a newer one alone
+
+Where a newer version runs or has run as `boom host` in the folder, `boom host --managed` SHALL ask it nothing that ends it, say on its log both versions and to update the service, and exit 0. It SHALL exit 75 after each run that ended, whatever the cause, and with another code than 0 where it could not start, so that a service that starts again only what failed starts it again in each case but the first.
+
+#### Scenario: An older service
+
+- **WHEN** a `boom host` of `0.46.0` runs, and `boom host --managed` of `0.45.0` starts
+- **THEN** the second names `0.46.0` and `0.45.0`, says to update the service and exits 0, and the first runs on
+
+#### Scenario: An end that its service follows
+
+- **WHEN** a command's ask to end, or `SIGTERM`, ends `boom host --managed`
+- **THEN** it exits 75
+
+### Requirement: A managed boom host leads each store that syncs
+
+`boom host --managed` SHALL open each store of its folder whose drive an account's `host.toml` names when it starts, with no ask, and look again each minute for a store to open and for a store whose attachment changed, which it opens again.
+
+#### Scenario: Events that the one before had not sent
+
+- **WHEN** the store of the drive `d-1` lies in the folder, an account's `host.toml` names `d-1`, and `boom host --managed` starts
+- **THEN** it opens the store, synced with the cloud, with no ask of a command
+
+### Requirement: A command goes on through the next boom host
+
+Where a `boom host` closes the connection of a command and another takes its place, the command SHALL ask that one again. It SHALL write a commit again only where the log does not hold its events after the base. It SHALL wait up to 30 seconds while a process holds the folder's lock, and 1 second once none does.
+
+#### Scenario: A hand-over in the middle of a command
+
+- **WHEN** a command has read through a `boom host` that then ends for `boom host --managed`, and the command commits
+- **THEN** the commit is written through the managed one
+
+#### Scenario: A lost answer
+
+- **WHEN** a `boom host` writes a commit and ends before its answer reaches the command
+- **THEN** the command finds its event in the log through the next `boom host`, and the log holds it one time
+
+### Requirement: A newer command waits for the service's next boom host
+
+Where a command has a `boom host` end that says `managed`, it SHALL wait up to 30 seconds for the next one, use it as it is and start none. Where the next one is older than the command too, the command SHALL name both versions and say to update the service. Where none comes, a write SHALL say so and open the store alone.
+
+#### Scenario: A service that still starts the older boom
+
+- **WHEN** `boom host --managed` of `0.44.0` leads the folder, a command of `0.45.0` runs, and the service manager starts `0.44.0` again
+- **THEN** the command goes on through that one, asks it nothing that ends it, and says to update the service, naming `0.44.0` and `0.45.0`
 
 ### Requirement: boom host sends a commit's files before it commits
 
