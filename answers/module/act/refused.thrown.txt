@@ -1,0 +1,1 @@
+Boom refuses this accept: prices-are-final@f6f9d030f4ae is rejected; its author proposes a new version that names the current one

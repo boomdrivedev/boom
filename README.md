@@ -127,6 +127,11 @@ claims that hold.
   acts with the example's `waiting`, `closed`, `pages`, `unsent`,
   `sends`, `book`, `levels` and `acts`: boom's own tests hold the machine's build, and bun holds
   the WebAssembly module.
+- **Boom's answers for each tool that reads them.** `answers/` holds one
+  bare file for each answer of a command, or of the judge's module, that
+  another tool or the cloud's page reads, refusals too, as Boom printed it.
+  Boom makes them from the example ledgers, and a test fails where a file is
+  not what Boom answers. `answers/README.md` says who reads each.
 - **Files lie beside the store.** A file that an entry names, a file of
   an origin, a narrative's image or a file of a change record, is never
   in an event. boom keeps it by its fingerprint in the drive's own
@@ -1116,6 +1121,7 @@ tag.
 | `crates/boom-program` | the program `boom`, a thin command line over the engine, which alone names the files it was built from, and the end-to-end tests that run it |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, the signed part of a person's note, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |
+| `answers/` | each answer of Boom that another tool or the cloud's page reads, a bare file as Boom printed it, which `moon run boom:answers` makes from the examples and boom's tests hold to what Boom answers (`answers/README.md`) |
 | `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `check-schemas.sh` | the schemas task, `root:schemas`: no JSON file of the tree is a schema file of a store |

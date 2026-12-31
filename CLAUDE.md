@@ -101,6 +101,12 @@ that accepts two intents and names what it starts,
 `relationships` a relationship of each form, `context-map` each part
 of the context map, and `correlation-ids` versions of two correlation ids
 and the batch of an elaboration.
+`answers/` holds one bare file for each answer of a command, or of the
+WebAssembly module, that another tool or the cloud's page reads, refusals
+too, as Boom printed it. `sluice exec <branch> -- moon run boom:answers`
+makes them from the examples, `boom:test` and `judge:test` fail where a
+file is not what Boom answers, and `answers/README.md` says who reads each:
+a commit that changes one names its readers.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes

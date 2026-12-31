@@ -11,6 +11,12 @@ publish = false
 name = "scale"
 test = true
 
+# What makes `answers/`, each answer of boom's that another tool reads, from
+# the example ledgers. Its test holds each file to what boom answers.
+[[example]]
+name = "answers"
+test = true
+
 [dependencies]
 clap.workspace = true
 # boom's judge, its reading of entries, its signature check, the store's

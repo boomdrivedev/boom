@@ -5,7 +5,7 @@ layer: 'library'
 
 tasks:
   format:
-    script: 'cargo fmt --check -p boom-judge && biome format crates/judge/tests/wasm crates/judge/measure'
+    script: 'cargo fmt --check -p boom-judge && biome format crates/judge/answers.json crates/judge/tests/wasm crates/judge/measure'
     inputs: ['/crates/judge/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast, check-static]
     options: {runFromWorkspaceRoot: true}
@@ -18,7 +18,7 @@ tasks:
     options: {runFromWorkspaceRoot: true}
   test:
     script: 'cargo test --locked -p boom-judge && sh crates/judge/test-wasm.sh'
-    inputs: ['/crates/judge/**/*', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
+    inputs: ['/crates/judge/**/*', '/examples/**/*', '/answers/module/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as

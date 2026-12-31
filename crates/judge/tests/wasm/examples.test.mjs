@@ -25,6 +25,8 @@
 // booms-judge-crate-gives-each-level-with-the-claims-that-bind-it;
 // booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
 // a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
+// The module's answers in answers/module/ are held to the module too, byte
+// for byte.
 // boom's own test holds the machine's build to the same rows, batches,
 // pages, notes, sends, book, levels and acts (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
@@ -1343,4 +1345,40 @@ describe("the WebAssembly judge", () => {
       }
     `);
   });
+});
+
+/**
+ * The calls of the module whose answers answers/module/ holds, each its
+ * file, the example whose events the tables hold, the function and its
+ * arguments, `with`, or the number of the event that is its argument, which
+ * the tables then hold each event before. boom's program that makes the files
+ * reads the same list (crates/boom/examples/answers/main.rs).
+ */
+const calls = JSON.parse(readFileSync(join(import.meta.dir, "../../answers.json"), "utf8"));
+const answersFolder = join(import.meta.dir, "../../../../answers/module");
+
+/** What the module gives for a call of `calls`, or the words of the error that it throws. */
+function answered({ example: name, call, with: given = [], event }) {
+  const { events } = examples.find((example) => example.name === name);
+  const held = event === undefined ? events : events.filter(({ number }) => number < event);
+  const values = event === undefined ? given : [events[held.length]];
+  const args = values.map((value) => (typeof value === "string" ? value : JSON.stringify(value)));
+  const db = loaded(held);
+  try {
+    // Of the functions listed, these two read no table.
+    const reads = call === "tables" || call === "stopped" ? [] : [reader(db)];
+    return judge[call](...args, ...reads);
+  } catch (error) {
+    return error.message;
+  } finally {
+    db.close();
+  }
+}
+
+describe("the module's answers that Boom keeps", () => {
+  for (const call of calls) {
+    test(`gives answers/module/${call.file}`, () => {
+      expect(answered(call)).toBe(readFileSync(join(answersFolder, call.file), "utf8"));
+    });
+  }
 });

@@ -64,7 +64,7 @@ let
   ];
 
   # The files that no host takes: the pages, the site, the specs, the
-  # examples, the notes' template, the policy itself, the shell and the
+  # examples, the answers, the notes' template, the policy itself, the shell and the
   # checks' configuration.
   noHost = [
     "README.md"
@@ -72,6 +72,7 @@ let
     "site/package.json"
     "openspec/config.yaml"
     "examples/claims.json"
+    "answers/README.md"
     "cliff.toml"
     ".config/timber.toml"
     "devenv.nix"
