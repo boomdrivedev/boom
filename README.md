@@ -607,7 +607,7 @@ claims that hold.
 - **An agent's program calls boom's commands as tools.** `boom mcp` is
   an MCP server on standard input and output, one JSON-RPC message a
   line. Its tools are `propose`, `show`, `log`, `query`, `rules`,
-  `search`, `import_adr` and `import_rules`: each takes its command's arguments under their
+  `outline`, `search`, `import_adr` and `import_rules`: each takes its command's arguments under their
   names and answers its command's `--json` object, a refusal or a
   command that cannot run marked an error. The server refuses a call
   naming an argument its command does not take. No tool accepts,

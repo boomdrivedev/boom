@@ -437,7 +437,7 @@ accepted term in a file, reading the store and writing nothing;
 and the task `root:terms` on the files that a change adds or modifies. A line
 that names an old word on purpose holds `boom: allow <old word>`.
 `boom mcp` serves an agent's program the commands it may run,
-`propose`, `show`, `log`, `query`, `rules`, `search` and the imports, as MCP
+`propose`, `show`, `log`, `query`, `rules`, `outline`, `search` and the imports, as MCP
 tools, and none a person must sign: no tool accepts, rejects or
 registers, and the server holds no key
 (`boom-mcp-serves-an-agent-the-commands-it-may-run-and-none-a-person-must-sign`).

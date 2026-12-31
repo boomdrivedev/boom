@@ -135,6 +135,7 @@ fn the_tools_listed() {
             "intents",
             "lineage",
             "log",
+            "outline",
             "propose",
             "query",
             "record_change",
@@ -312,6 +313,10 @@ fn a_tools_arguments_are_its_commands() {
         arguments(tool(&tools, "rules")),
         (names(&["repository"]), vec![])
     );
+    assert_eq!(
+        arguments(tool(&tools, "outline")),
+        (names(&["repository"]), vec![])
+    );
     let search = tool(&tools, "search");
     assert_eq!(
         arguments(search),
@@ -360,6 +365,7 @@ fn a_tools_arguments_are_its_commands() {
                 "lineage",
                 "query",
                 "rules",
+                "outline",
                 "search",
                 "intents",
                 "intent_show"
