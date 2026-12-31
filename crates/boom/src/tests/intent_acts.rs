@@ -177,7 +177,7 @@ fn run(place: &mut Place, key: &Untouched, asked: &Value) -> boom::cli::Outcome 
 fn judged(place: &Place, asked: &Value) -> Result<Value, Failure> {
     place
         .opened()
-        .read(|db| boom_judge::host::act(&asked.to_string(), db))
+        .read(|db| boom_judge::host::act(&asked.to_string(), db).map_err(Failure::from))
         .map(|given| serde_json::from_str(&given).unwrap())
 }
 

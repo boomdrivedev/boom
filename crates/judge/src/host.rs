@@ -33,6 +33,7 @@ use crate::batch::{self, Batch, Closed, Shape};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
 use crate::page::{self, Page};
+use crate::secret::{self, Found, Passes};
 use crate::sends::{self, Send, SentNote};
 use crate::view;
 use crate::Failure;
@@ -485,6 +486,52 @@ fn whole(value: &Value) -> Option<u64> {
     Some(number as u64)
 }
 
+/// Why [`act`] or [`note`] gives no signed part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// What was asked holds a secret's form, so no key signs it and no log
+    /// keeps it: a refusal of its own form, for a page to mark the place in
+    /// the field.
+    Secret {
+        /// What was asked, `act` or `note`.
+        what: &'static str,
+        /// Where it holds it.
+        found: Found,
+    },
+    /// Any other refusal, or a call that could not run.
+    Failure(Failure),
+}
+
+impl From<Failure> for Refusal {
+    fn from(failure: Failure) -> Refusal {
+        Refusal::Failure(failure)
+    }
+}
+
+impl From<Refusal> for Failure {
+    fn from(refusal: Refusal) -> Failure {
+        match refusal {
+            Refusal::Failure(failure) => failure,
+            Refusal::Secret { what, found } => Failure::Refused(format!(
+                "the {what} holds a secret in the field `{}`, on line {}: {}. Take it out, and replace the secret where it is in use",
+                found.field, found.line, found.form
+            )),
+        }
+    }
+}
+
+/// `found` as JSON text of `field`, `line`, `from`, `to` and `form`.
+pub fn secret_json(found: &Found) -> String {
+    json!({
+        "field": found.field,
+        "line": found.line,
+        "from": found.letters.start,
+        "to": found.letters.end,
+        "form": found.form.to_string(),
+    })
+    .to_string()
+}
+
 /// The ending that `word`, the words of a reject's `round`, names.
 fn ending_of(word: &str) -> Result<Ending, String> {
     match word {
@@ -605,17 +652,18 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `starts` with an act on an intent that is no accept,
 /// or repeats an act that the log holds from the person, and with the
 /// judge's words where the judge refuses the act ([`act::written`],
-/// [`act::written_of_intent`], [`act::written_of_new_intent`]).
-pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
+/// [`act::written_of_intent`], [`act::written_of_new_intent`]). Before any
+/// of these it is refused where it holds a secret ([`Refusal::Secret`]).
+pub fn act(text: &str, db: &dyn Db) -> Result<String, Refusal> {
     let fields = &fields_of(text, "act")?;
     if fields.get("act").and_then(Value::as_str) == Some("propose") {
-        return new_intent(fields, db);
+        return Ok(new_intent(fields, db)?);
     }
     let (signed, signed_data) = if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
         match act::written_of_intent(db, &asked)? {
             WrittenOfIntent::ToSign(written) => (written.signed, written.signed_data),
-            WrittenOfIntent::Repeats { seq, .. } => return Err(act::repeated(seq)),
+            WrittenOfIntent::Repeats { seq, .. } => return Err(act::repeated(seq).into()),
         }
     } else {
         let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
@@ -683,14 +731,16 @@ fn asked_of_new_intent(fields: &Map<String, Value>) -> Result<AskedOfNewIntent, 
 /// that is not a whole number from 0 to 2^53 - 1, holds a field of another
 /// form or one that it does not read, or asks for a note that the log holds,
 /// and with the judge's words where the judge refuses it ([`act::noted`]).
-pub fn note(text: &str, db: &dyn Db) -> Result<String, Failure> {
+/// Before any of these it is refused where it holds a secret
+/// ([`Refusal::Secret`]).
+pub fn note(text: &str, db: &dyn Db) -> Result<String, Refusal> {
     let fields = fields_of(text, "note")?;
     let asked = asked_of_note(&fields).map_err(Failure::Refused)?;
     let prepared = act::noted(db, &asked)?;
     if let Some(seq) = prepared.repeats {
-        return Err(Failure::refused(format!(
-            "the note repeats entry {seq}, and adds nothing"
-        )));
+        return Err(
+            Failure::refused(format!("the note repeats entry {seq}, and adds nothing")).into(),
+        );
     }
     Ok(json!({ "note": prepared.note, "signed": prepared.signed }).to_string())
 }
@@ -718,15 +768,24 @@ fn asked_of_note(fields: &Map<String, Value>) -> Result<AskedOfNote, String> {
 }
 
 /// The fields of `text`, the JSON object of `what`, an act or a note, less
-/// `stopped`. Refused where the text is no JSON object, and not run where
-/// `stopped` names the event that stopped the host's tables.
-fn fields_of(text: &str, what: &str) -> Result<Map<String, Value>, Failure> {
+/// `stopped`. Refused where the text is no JSON object or holds a secret,
+/// and not run where `stopped` names the event that stopped the host's
+/// tables. The look for a secret comes first, since a later refusal can
+/// repeat a value that it does not read.
+fn fields_of(text: &str, what: &'static str) -> Result<Map<String, Value>, Refusal> {
     let value: Value = serde_json::from_str(text)
         .map_err(|error| Failure::Refused(format!("the {what} is not JSON: {error}")))?;
+    // A correlation id names a batch and is in no signed part, so the
+    // machine holds it to nothing here either.
+    let passes = Passes {
+        runs: false,
+        field: Some("correlation"),
+    };
+    if let Some(found) = secret::first_in(&value, passes) {
+        return Err(Refusal::Secret { what, found });
+    }
     let Value::Object(mut fields) = value else {
-        return Err(Failure::Refused(format!(
-            "the {what} is not a JSON object: {value}"
-        )));
+        return Err(Failure::Refused(format!("the {what} is not a JSON object: {value}")).into());
     };
     if let Some(stopped) = fields.remove("stopped") {
         let stopped: Option<Stopped> = serde_json::from_value(stopped.clone()).map_err(|_| {
@@ -735,7 +794,7 @@ fn fields_of(text: &str, what: &str) -> Result<Map<String, Value>, Failure> {
             ))
         })?;
         if let Some(stopped) = stopped {
-            return Err(Failure::not_run(stopped.words()));
+            return Err(Failure::not_run(stopped.words()).into());
         }
     }
     Ok(fields)

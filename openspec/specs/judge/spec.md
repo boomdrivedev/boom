@@ -847,6 +847,34 @@ The module's `act` SHALL throw an `Error` that says why where its text is not JS
 - **WHEN** the WebAssembly test gives the module's `act`, after the example `intents`, each case of its table: an act with no `intent`, another act, `into` with an accept, a split with no `into`, a `reason`, a mark done of a proposed intent, a `starts` that is no digest, and a `starts` with a reject
 - **THEN** each call throws, and its message is the case's snapshot, which says why
 
+### Requirement: The module refuses an act or a note that holds a secret
+
+The module's `act` and `note` SHALL refuse, before any other look at what is asked, a text of it that holds a secret's form, but for a `correlation`. The look SHALL be the one that the machine's check of a new entry calls, by weir's forms alone. The module SHALL give no way past it: as at the machine, the writer shortens an example or takes the secret out.
+
+#### Scenario: A secret in each field of words
+
+- **WHEN** the WebAssembly test gives a token, a run of 40 mixed characters and a private key in the subject, the body and the name of a new intent, in a subject and a name of a split, in the reason of a send back and of a drop of two batches, and in the words and the selected words of a note
+- **THEN** each call throws, and gives nothing to sign
+
+#### Scenario: The machine and the module take the same words
+
+- **WHEN** boom's test gives a token, a mixed run, a path, a branch's name, a digest and a shortened token in the subject and in the body of a new intent, to the judge's `act` and to `boom intent propose --key`
+- **THEN** both refuse the first two for a secret, and both take each other one
+
+### Requirement: The refusal for a secret names its place
+
+The `Error` of an act or a note that holds a secret, and no other `Error` of the module, SHALL have `secret`: `field`, the JSON Pointer in what was asked, `line`, from 1, `from` and `to`, the letters of the field's text that hold it, as JavaScript's `slice` counts them, and `form`, the form's name. The letters SHALL take in each whole word that holds a part of the secret. No part of the value SHALL stand in the `Error`.
+
+#### Scenario: The letters of a secret
+
+- **WHEN** the WebAssembly test gives a secret of each form on the second line of a field, behind letters of two UTF-16 units
+- **THEN** `secret` names the field, line 2 and the form, `slice` of the field's text by `from` and `to` is the secret, and no eight letters of the secret stand in the `Error`
+
+#### Scenario: Another refusal
+
+- **WHEN** the WebAssembly test asks for an act on a batch that waits no more
+- **THEN** the `Error` has no `secret`
+
 ### Requirement: Each build gives each example's acts
 
 Each build of `boom-judge` SHALL give, for each act of an example's `acts`, asked as its `asked` gives it, the example's `signed` and `signed_data`, and, for the `signed` of an act on a batch, the example's `authors`.

@@ -41,6 +41,8 @@ weir-instance.workspace = true
 # The check of a security key's signature, in the namespace boom, and the
 # names that show a key to a person.
 weir-sign.workspace = true
+# The forms of a secret, which no new words hold.
+weir-words.workspace = true
 
 # The store's tables in SQLite in memory, for the tests that write rows and
 # read them back: boom's release of rusqlite. A test's dependency alone,

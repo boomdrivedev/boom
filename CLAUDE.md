@@ -197,7 +197,11 @@ line, and no part of the value. The signed part of an act on a
 key, `v1.Registered`, `v2.KeyAdded` and `v2.KeyRemoved`, may hold a
 key's long run, and no path. A body that a store holds already is held
 to nothing. The forms are weir's, in its crate `weir-words`, and boom has
-no pattern of its own. `crates/boom/src/ledger.rs` says what each field
+no pattern of its own. The look for a form is `crates/judge/src/secret.rs`,
+which `fit.rs` calls, and the module's `act` and `note` too, before any
+other look at what a page asks: the `Error` that they throw then has
+`secret`, the field, the line, the letters and the form's name.
+`crates/boom/src/ledger.rs` says what each field
 of each event holds, words that somebody wrote or an identifier, and a
 test fails an event of the set with no reading
 (`boom-keeps-written-words-whole-and-refuses-a-secret-before-a-key-signs`).
