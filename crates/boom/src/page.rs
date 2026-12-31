@@ -2146,15 +2146,14 @@ impl Server {
             Some("drop") => (crate::act::Ending::Drop, "drop"),
             _ => return Reply::words(400, "An act is accept, send-back or drop."),
         };
-        // An accept gives no reason.
-        let reason = match ending {
-            crate::act::Ending::Accept => String::new(),
-            crate::act::Ending::SendBack | crate::act::Ending::Drop => field("reason")
-                .unwrap_or_default()
-                .replace("\r\n", "\n")
-                .trim()
-                .to_owned(),
-        };
+        // The words of the form's reason, which its place gives again where
+        // the act is not written, whatever the act
+        // (no-page-loses-what-a-person-has-typed).
+        let typed = field("reason")
+            .unwrap_or_default()
+            .replace("\r\n", "\n")
+            .trim()
+            .to_owned();
         let back = back_of(&fields).unwrap_or(WAITING.path).to_owned();
         // The notes that the form gave the person, each by its name.
         let given: Vec<String> = fields
@@ -2176,7 +2175,7 @@ impl Server {
             fields: [
                 ("batch", wanted.as_str()),
                 ("act", field("act").unwrap_or_default()),
-                ("reason", reason.as_str()),
+                ("reason", typed.as_str()),
                 ("back", back.as_str()),
             ]
             .into_iter()
@@ -2190,6 +2189,11 @@ impl Server {
             .collect(),
             key: self.key_known(&key),
             kept: touch::kept(&fields),
+        };
+        // An accept gives no reason.
+        let reason = match ending {
+            crate::act::Ending::Accept => String::new(),
+            crate::act::Ending::SendBack | crate::act::Ending::Drop => typed,
         };
         let (path, env, keys) = (self.path.clone(), self.env.clone(), Arc::clone(&self.keys));
         let work = move |touch: &crate::sign::Touch| {
