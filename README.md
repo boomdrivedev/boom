@@ -456,7 +456,11 @@ claims that hold.
   an ask to end from them, naming why. A write from a boom older than
   the newest version that has run as `boom host` starts none, says why
   on its standard error, and commits with the store opened alone; the
-  next `boom host` of that version or newer sends its events. For a drive of the cloud, `boom host`
+  next `boom host` of that version or newer sends its events. A computer's
+  service manager can keep `boom host` running, by `boom host --managed`,
+  as [Keep boom host running](https://boom.boomdrive.dev/guides/keep-boom-host-running/)
+  says: it takes the place of one that a command started, does not end
+  for being idle, and leads each store that syncs from its start. For a drive of the cloud, `boom host`
   sends each file that a commit's events list before it commits them,
   for at most 15 seconds, and commits where it cannot send them. It
   sends the files of each event that waits to push, each minute until
@@ -465,7 +469,8 @@ claims that hold.
   bytes match its size and fingerprint. A fetch never holds a command,
   and after a fetch that leaves a file lacking, it fetches nothing for
   that drive for a minute. Where the cloud refuses its token, it sends
-  and fetches nothing for that drive for an hour. `boom host` ends once
+  and fetches nothing for that drive for an hour. A `boom host` that a
+  command started ends once
   no command has asked for ten minutes and no event waits to sync.
   `boom host` keeps the newest version that has run as it in
   `resident/newest` of the folder of boom's stores, raised at each start
