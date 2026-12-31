@@ -45,14 +45,14 @@ jsonschema.workspace = true
 weir-resident.workspace = true
 # The one form of a drive's id, which boom checks a drive's id by, as a
 # store's opening and host.toml do (a-rule-two-tools-apply-has-one-owner).
-weir-drive-id = { git = "https://github.com/boomdrivedev/weir", rev = "82dd09b8aa599602b35fc83044beff0c0415822b" }
+weir-drive-id = { git = "https://github.com/boomdrivedev/weir", rev = "70d0b89d4db2c2aec039d5c0e6114fc7338c1015" }
 # A host's attachment: the host.toml that names a drive, and the key that
 # signs its store's sync tokens, as boom host finds them.
-weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "82dd09b8aa599602b35fc83044beff0c0415822b" }
+weir-attach = { git = "https://github.com/boomdrivedev/weir", rev = "70d0b89d4db2c2aec039d5c0e6114fc7338c1015" }
 # The family's limit for a try of a call to a remote, and the halt that
 # ends one, which the put of a file to the cloud takes as weir-attach's
 # calls take them.
-weir-bounded = { git = "https://github.com/boomdrivedev/weir", rev = "82dd09b8aa599602b35fc83044beff0c0415822b" }
+weir-bounded = { git = "https://github.com/boomdrivedev/weir", rev = "70d0b89d4db2c2aec039d5c0e6114fc7338c1015" }
 # weir's one check of an event against its version, whose checkers an open
 # store holds and the check of a new entry reads by
 # (weir-instance-holds-the-one-check-of-a-value-against-its-version).
@@ -110,4 +110,4 @@ livestore-sync = { git = "https://github.com/afterthought/livestore-contrib", re
 livestore-schema = { workspace = true, features = ["testing"] }
 # The check that the events' committed Rust is what weir writes from the
 # pinned set.
-weir-schema = { git = "https://github.com/boomdrivedev/weir", rev = "82dd09b8aa599602b35fc83044beff0c0415822b" }
+weir-schema = { git = "https://github.com/boomdrivedev/weir", rev = "70d0b89d4db2c2aec039d5c0e6114fc7338c1015" }
