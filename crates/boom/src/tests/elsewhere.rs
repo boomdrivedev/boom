@@ -11,6 +11,7 @@ use boom::Failure;
 use serde_json::{json, Value};
 use weir_resident::kit::{self, Setup};
 
+use super::hooks_store::{many_contexts, sluice, started};
 use super::host::Serving;
 use super::page::{served, Response, Served};
 use super::support::{self, text, Place, DECISION};
@@ -510,4 +511,58 @@ fn a_drive_beside_it_writes() {
     let ada = place.key("ada", 1);
     let beside = ["init", "--person", "ada", "--key", &ada, "--drive", "d-2"];
     refused(&place.run(&beside), "init of d-2");
+}
+
+/// The text that a session's start in `folder` gives the agent.
+fn start_text(place: &Place, folder: &Path) -> String {
+    let store = place.store_arg();
+    let outcome = boom::cli::run_with_input(
+        ["hook", "session-start", "--store", &store],
+        &place.keys,
+        &place.env,
+        &mut started("s-1", folder, "startup").to_string().as_bytes(),
+    );
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let answer: Value = serde_json::from_str(&outcome.stdout).unwrap();
+    answer["hookSpecificOutput"]["additionalContext"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// A session's start says in one line where to propose, in place of how to
+/// propose here, and changes no other line.
+#[test]
+fn a_sessions_start_says_where_to_propose() {
+    let place = Place::new();
+    let (ada, folder) = sluice(&place);
+    let before = start_text(&place, &folder);
+    let line = before
+        .lines()
+        .find(|line| line.starts_with("- boom propose "))
+        .unwrap();
+    for (file, said) in [
+        (
+            PLACE,
+            "- This drive's rules are signed on the shop's own drive. Propose a claim there: boom refuses it here.",
+        ),
+        (
+            "",
+            "- boom takes no claim here: it cannot tell where this drive's rules are signed. The file that says it does not read, it names no place.",
+        ),
+    ] {
+        laid(&place, "local", file.as_bytes());
+        assert_eq!(start_text(&place, &folder), before.replace(line, said));
+    }
+
+    // The longest text: a name of many characters beside many contexts.
+    std::fs::remove_file(file_of(&place, "local")).unwrap();
+    many_contexts(&place, &ada, 200);
+    laid(&place, "local", "a".repeat(9_000).as_bytes());
+    let long = start_text(&place, &folder);
+    assert!(long.chars().count() < 5_000, "{long}");
+    assert!(long.contains("a. Propose a claim there"), "{long}");
+
+    std::fs::remove_file(file_of(&place, "local")).unwrap();
+    assert!(start_text(&place, &folder).contains(line));
 }

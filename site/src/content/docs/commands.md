@@ -60,6 +60,7 @@ the event fills the tables from the whole log and goes on.
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
 | [`boom outline`](#boom-outline) | Prints the headings of the design book for a repository, with the pages and the sections that each has, for an agent that writes a page. |
+| [`boom status`](#boom-status) | Says whether a drive takes entries on this computer, or where its rules are signed. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
 | [`boom render`](#boom-render) | Computes a view: the design book, the rules, the ADRs or the map. |
 | [`boom sync`](#boom-sync) | Writes each repository's slice, rules and ADRs, on one pull request. |
@@ -1408,6 +1409,43 @@ With `--json`, the answer is `boom-outline/1`:
   "stopped": null
 }
 ```
+
+## `boom status`
+
+```text
+boom status [--drive <id>]
+```
+
+Says whether the drive takes entries on this computer, and whether the
+computer holds a store of it. It opens no store and writes nothing, so a
+program can ask before it starts an agent.
+
+A computer can hold a copy of a drive's log that is only read, while its
+rules are signed in another place. A person then writes that place's name,
+in one line, into the file `signed-elsewhere/<drive>` of the folder of
+boom's stores. While the file stands, `boom` refuses each write to the drive
+with `This drive's rules are signed on <place>. Propose it there.` and exits
+2, and each read answers as before. Whoever lays the file down first proves
+that one `boom propose` for that drive is refused.
+
+With `--json`, the answer is `boom-status/1`:
+
+```json
+{
+  "format": "boom-status/1",
+  "drive": "shop",
+  "store_made": true,
+  "signed_elsewhere": {
+    "state": "stands",
+    "place": "the shop's own drive",
+    "reason": null,
+    "file": "/home/ada/.local/share/boom/signed-elsewhere/shop"
+  }
+}
+```
+
+`state` is `stands`, `absent` where there is no file, or `unreadable`, with
+why in `reason`. With an unreadable file, each write exits 3.
 
 ## `boom check`
 

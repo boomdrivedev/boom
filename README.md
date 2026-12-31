@@ -525,7 +525,8 @@ claims that hold.
   person takes the file away once the rules are signed here. `boom status
   --json` says in `signed_elsewhere.state` whether the file `stands`, is
   `absent` or is `unreadable`, so a program can ask before it starts an
-  agent. With an unreadable one, boom writes nothing and exits 3.
+  agent. With an unreadable one, boom writes nothing and exits 3. A
+  session's start tells the agent where to propose, in place of how to.
   A drive with no such file takes writes: whoever lays the file down first
   proves that one `boom propose` for that drive is refused.
 - **A computer that joins a drive gets its Boom by itself.** Where an
