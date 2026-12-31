@@ -28,7 +28,7 @@ use serde_json::{json, Map, Value};
 use crate::act::{
     self, Asked, AskedOfIntent, AskedOfNote, Ending, Head, IntentMove, Made, WrittenOfIntent,
 };
-use crate::batch::{self, Batch, Closed, Shape};
+use crate::batch::{self, Batch, Beside, Closed, RestsOnClosed, Shape};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
 use crate::page::{self, Page};
@@ -538,7 +538,7 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// An act on a batch gives `act`, `accept`, `send_back` or `drop`, `claim`
 /// and `version` of the batch's head, and `reason`, which may be left out.
 /// An act on an elaboration's batch may give `correlation`, its correlation
-/// id, in place of the two.
+/// id, in place of the two, also where one version of the id is left.
 /// An act on several batches gives, in place of `claim` and `version`,
 /// `batches`, a JSON array of the head of each batch that it answers, its
 /// `claim`, its `version` and its `shape`, which may be left out, or the
@@ -551,6 +551,16 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// takes each waiting version that it includes, a send back each waiting
 /// narrative that includes the version, and an accept that lacks a waiting
 /// source or cause of a version named alone is refused, naming it.
+/// An act on a batch gives too what its person reads before they sign
+/// (the-book-and-the-drawer-take-notes-and-send-them), each an array:
+/// `takes`, each version of the act in its order, its `claim`, `version` and
+/// `kind`, with `why` the act takes it where `text` does not name it, else
+/// null; `remains`, each narrative that goes on waiting though the act
+/// touches it, with `why`; and `rests_on_closed`, each source or cause of an
+/// accepted version that is rejected, withdrawn or a replaced draft, the
+/// accepted `claim` and `version`, `on`, that source with its `status`,
+/// `now`, the `version` and `status` of its claim that counts now or null,
+/// and the same in `words`.
 /// An act on an intent gives `intent`, its name, in place of `claim`:
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
@@ -574,20 +584,44 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// [`act::written_of_intent`]).
 pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
     let fields = &fields_of(text, "act")?;
-    let (signed, signed_data) = if fields.contains_key("intent") {
+    if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
-        match act::written_of_intent(db, &asked)? {
-            WrittenOfIntent::ToSign(written) => (written.signed, written.signed_data),
-            WrittenOfIntent::Repeats { seq, .. } => return Err(act::repeated(seq)),
-        }
-    } else {
-        let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
-        let written = act::written(db, &asked)?;
-        (written.signed, written.signed_data)
-    };
+        return match act::written_of_intent(db, &asked)? {
+            WrittenOfIntent::ToSign(written) => Ok(json!({
+                "signed": written.signed,
+                "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
+            })
+            .to_string()),
+            WrittenOfIntent::Repeats { seq, .. } => Err(act::repeated(seq)),
+        };
+    }
+    let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
+    let written = act::written(db, &asked)?;
+    let takes: Vec<Value> = written
+        .takes
+        .iter()
+        .map(|named| {
+            let with = written.goes_with.iter().find(|with| with.named == *named);
+            json!({
+                "claim": named.name,
+                "version": named.version,
+                "kind": named.kind.as_str(),
+                "why": with.map(|with| &with.why),
+            })
+        })
+        .collect();
+    let remains: Vec<Value> = written.remains.iter().map(Beside::json).collect();
+    let rests_on_closed: Vec<Value> = written
+        .rests_on_closed
+        .iter()
+        .map(RestsOnClosed::json)
+        .collect();
     Ok(json!({
-        "signed": signed,
-        "signed_data": URL_SAFE_NO_PAD.encode(&signed_data),
+        "signed": written.signed,
+        "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
+        "takes": takes,
+        "remains": remains,
+        "rests_on_closed": rests_on_closed,
     })
     .to_string())
 }
