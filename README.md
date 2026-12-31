@@ -514,6 +514,21 @@ claims that hold.
   version where it is recorded, starts none: it says why, naming the
   newer version and the file, and exits 3. A person removes the file to
   run an older one on purpose.
+- **A copy of a drive's log that is only read.** Where a drive's rules are
+  signed in another place, a person at the computer says so by hand in the
+  file `signed-elsewhere/<drive>` of the folder of boom's stores: one line,
+  the place's name. While it stands, boom refuses each write to the drive,
+  exit 2, before it writes anything or asks for a key: "This drive's rules
+  are signed on <place>. Propose it there." That holds for each command,
+  each tool of `boom mcp`, `boom page` and `boom host`, which reads the file
+  at each write. Each read answers as before, and the sync goes on. The
+  person takes the file away once the rules are signed here. `boom status
+  --json` says in `signed_elsewhere.state` whether the file `stands`, is
+  `absent` or is `unreadable`, so a program can ask before it starts an
+  agent. With an unreadable one, boom writes nothing and exits 3. A
+  session's start tells the agent where to propose, in place of how to.
+  A drive with no such file takes writes: whoever lays the file down first
+  proves that one `boom propose` for that drive is refused.
 - **A computer that joins a drive gets its Boom by itself.** Where an
   account's `host.toml` names the drive and the computer has no store of
   it, or one with no entry, the first command starts `boom host`, which
@@ -1157,7 +1172,7 @@ tag.
 
 | path | what |
 |---|---|
-| `crates/boom` | the engine, a library, with the commands of `boom`: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `terms check` and `mcp` |
+| `crates/boom` | the engine, a library, with the commands of `boom`: `init`, `register`, `key`, `propose`, `supersede`, `accept`, `reject`, `withdraw`, `approve`, `record change`, `append`, `show`, `log`, `lineage`, `verify`, `import`, `query`, `rules`, `search`, `repo`, `status`, `terms check` and `mcp` |
 | `crates/boom-program` | the program `boom`, a thin command line over the engine, which alone names the files it was built from, and the end-to-end tests that run it |
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, the signed part of a person's note, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |

@@ -24,6 +24,7 @@ use serde_json::{json, Value};
 use crate::claim::Kind;
 use crate::cli::Env;
 use crate::db::Stopped;
+use crate::elsewhere::Mark;
 use crate::judge::{Claim, State, Version};
 use crate::relationship::Relationship;
 use crate::rules::{Counts, OPENING};
@@ -44,6 +45,10 @@ pub const SESSION_LIMIT: usize = 5_000;
 /// The most characters of a cause that the text of session start gives,
 /// so that text is within [`SESSION_LIMIT`] too.
 const CAUSE_LIMIT: usize = 1_000;
+
+/// The line of session start that says how to propose a claim, in a drive
+/// that takes entries on this computer.
+const PROPOSE: &str = "boom propose <kind> <name> \"<statement>\": propose a claim for a person to accept. Load the skill boom:proposing-claims first.";
 
 /// The last line of session start after a compaction
 /// (a-session-that-compacts-gets-the-repositorys-rules-again).
@@ -127,6 +132,7 @@ fn by_name(claims: &[Given<'_>]) -> String {
 /// (session-start-tells-an-agent-how-to-read-the-rules-within-the-harnesss-limit).
 /// `claims` are those of `repository`, the repository of the session, and
 /// `counts` its rules at `entry`, the numbers that `boom rules` gives. It
+/// gives `propose` as the line that says how to propose ([`propose_line`]),
 /// says that the tables are stale where the event `stopped` stopped them,
 /// gives no claim's statement, and names the contexts alone, or gives
 /// their number where the names would take the text to [`SESSION_LIMIT`]. Nothing else of it grows with the store.
@@ -135,6 +141,7 @@ pub fn session_layer(
     repository: &str,
     counts: &Counts,
     claims: &[Given<'_>],
+    propose: &str,
     compacted: bool,
     stopped: Option<&Stopped>,
 ) -> String {
@@ -162,7 +169,7 @@ pub fn session_layer(
              More:\n\
              - boom search <words>: the claims whose words hold <words>.\n\
              - boom show <name>: a claim in full, with its version. A rule gives what breaks it and what does not.\n\
-             - boom propose <kind> <name> \"<statement>\": propose a claim for a person to accept. Load the skill boom:proposing-claims first.\n\
+             - {propose}\n\
              {contexts}{stale}{}",
             if compacted { COMPACTED } else { "" }
         )
@@ -186,6 +193,25 @@ pub fn session_layer(
         "This repository has {}, whose rules come at your first edit of a file in each. `boom rules` lists them.\n",
         count(contexts.len(), "context", "contexts")
     ))
+}
+
+/// The line of session start on proposing in the drive at `location`: how
+/// to, or, where boom takes no write to it, that its rules are signed in
+/// another place, and to propose there. Of a long name it gives the first
+/// characters, so the text is within [`SESSION_LIMIT`].
+fn propose_line(location: &store::Location) -> String {
+    let short = |text: &str| text.chars().take(CAUSE_LIMIT).collect::<String>();
+    match Mark::of(location) {
+        Mark::Absent => PROPOSE.to_owned(),
+        Mark::Stands(place) => format!(
+            "This drive's rules are signed on {}. Propose a claim there: boom refuses it here.",
+            short(&place)
+        ),
+        Mark::Unreadable(why) => format!(
+            "boom takes no claim here: it cannot tell where this drive's rules are signed. The file that says it does not read, {}.",
+            short(&why)
+        ),
+    }
 }
 
 /// The counts of what a context gives at the edit: its `relationships`,
@@ -482,6 +508,7 @@ pub fn session_start(
             &repository,
             &counts,
             &claims,
+            &propose_line(&path),
             compacted,
             read.stopped.as_ref(),
         );

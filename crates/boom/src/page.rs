@@ -2296,16 +2296,20 @@ impl Server {
         self.signed(place, work)
     }
 
-    /// The answer to an act made at `place` where the store's tables
-    /// stopped: 303 to the place, which says so once with the act's form
-    /// again, and no key asked. None where the act goes on, as where the
-    /// store cannot be read, which the act itself then says.
+    /// The answer to an act made at `place` where the store takes no write:
+    /// the drive's rules are signed in another place, or the store's tables
+    /// stopped. It is 303 to the place, which says so once with the act's
+    /// form again, and no key asked. None where the act goes on, as where
+    /// the store cannot be read, which the act itself then says.
     fn stopped(&self, place: &touch::Place) -> Option<Reply> {
-        let stopped = Store::open(&self.path)
-            .and_then(|store| store.stopped())
-            .ok()??;
-        self.signing
-            .refused(&self.context.base, place, &stopped.words());
+        let words = match crate::elsewhere::takes_a_write(&self.path) {
+            Err(Failure::Refused(why) | Failure::NotRun(why)) => why,
+            Ok(()) => Store::open(&self.path)
+                .and_then(|store| store.stopped())
+                .ok()??
+                .words(),
+        };
+        self.signing.refused(&self.context.base, place, &words);
         Some(self.back_to(place))
     }
 

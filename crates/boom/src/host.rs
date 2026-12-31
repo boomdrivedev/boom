@@ -116,6 +116,7 @@ use weir_resident::wake::{Held, Serves, Unwoken, Wake};
 use crate::arrival::{Arrival, Arrived, Lacks};
 use crate::beginning::{self, Beginning, Gated};
 use crate::db::{Db, Row, SqlValue, Stopped};
+use crate::elsewhere::Mark;
 use crate::files::Files;
 use crate::fit::{self, Bodies};
 use crate::host_log::{Heard, Say};
@@ -551,8 +552,9 @@ impl Host {
     }
 
     /// Says what changed in the sync of each store since the last look,
-    /// each store whose tables stopped since then, and each failure of a
-    /// drive's sends and fetches since then.
+    /// each store whose tables stopped since then, each change of the place
+    /// where a drive's rules are signed, and each failure of a drive's sends
+    /// and fetches since then.
     pub fn say_what_changed(&mut self) {
         let now = tokio::time::Instant::now();
         let mut lines = Vec::new();
@@ -562,6 +564,8 @@ impl Host {
             if let Ok(stopped) = Leading::of(open).and_then(|leading| leading.stopped()) {
                 lines.extend(self.heard.stop(drive, stopped));
             }
+            let mark = Mark::of(&crate::store::Location::new(&self.folder, drive));
+            lines.extend(self.heard.mark(drive, mark));
         }
         for (drive, cloud) in &self.clouds {
             let unsaid = std::mem::take(&mut cloud.kept().unsaid);
@@ -898,15 +902,25 @@ impl Host {
     }
 
     /// The store of `drive`, where it takes a commit at `base` now: its last
-    /// event, where that is no longer `base`. Not run where the store's
-    /// tables stopped, naming the event that stopped them.
+    /// event, where that is no longer `base`. Refused where the drive's
+    /// rules are signed in another place, whatever boom the command is of
+    /// ([`crate::elsewhere`]), and not run where the store's tables stopped,
+    /// naming the event that stopped them.
     async fn at_base(&mut self, drive: &str, base: u64) -> Result<Option<Committed>, Failure> {
+        self.takes_a_write(drive)?;
         let leading = self.leading(drive).await?;
         if let Some(stopped) = leading.stopped()? {
             return Err(Failure::not_run(stopped.words()));
         }
         let last = crate::store::head_entry(&leading)?.0;
         Ok((last != base).then_some(Committed::Moved(last)))
+    }
+
+    /// Refused where the rules of `drive` are signed in another place. It
+    /// reads the drive's file at each ask, so a file that is laid down,
+    /// changed or taken away while the host holds the store counts at once.
+    fn takes_a_write(&self, drive: &str) -> Result<(), Failure> {
+        crate::elsewhere::takes_a_write(&crate::store::Location::new(&self.folder, drive))
     }
 
     /// The first step of a commit ([`commit`]): `events` as LiveStore takes
@@ -967,10 +981,12 @@ impl Host {
 
     /// Whether `drive`'s store takes `events` at a commit, as the cloud
     /// speaks the store: refused, with the commit's words and what to do,
-    /// where it does not. It commits and sends nothing, and holds the
+    /// where it does not, or where the drive's rules are signed in another
+    /// place. It commits and sends nothing, and holds the
     /// events to no base, since the store may move while a person's key
     /// signs.
     pub async fn look(&mut self, drive: &str, events: &[(String, Value)]) -> Result<(), Failure> {
+        self.takes_a_write(drive)?;
         let speaks = self.speaks;
         crate::store::takes(self.store(drive).await?, &speaks.0, events)
     }

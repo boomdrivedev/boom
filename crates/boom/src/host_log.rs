@@ -26,6 +26,7 @@ use tokio::time::Instant;
 use weir_resident::health::{CloudSync, SyncHealth};
 
 use crate::db::Stopped;
+use crate::elsewhere::Mark;
 use crate::Failure;
 
 /// The log of `boom host` in the folder of boom's stores.
@@ -142,6 +143,7 @@ fn hosts_lines(log: &Path) -> impl Iterator<Item = String> {
 /// same words only after [`SAID_AGAIN_AFTER`].
 #[derive(Default)]
 pub struct Heard {
+    marks: HashMap<String, Mark>,
     syncs: HashMap<String, CloudSync>,
     failures: HashMap<(String, &'static str), (String, Instant)>,
     stops: HashMap<String, Stopped>,
@@ -162,6 +164,31 @@ impl Heard {
         let line = format!("the store of the drive {drive}: {}", stopped.words());
         self.stops.insert(drive.to_owned(), stopped);
         Some(line)
+    }
+
+    /// The line that says where the rules of `drive` are signed, where
+    /// `mark` is another than the last look's
+    /// ([`crate::elsewhere`]). A drive that never had a file has nothing to
+    /// say, and one whose file is gone does.
+    pub fn mark(&mut self, drive: &str, mark: Mark) -> Option<String> {
+        let before = self
+            .marks
+            .insert(drive.to_owned(), mark.clone())
+            .unwrap_or(Mark::Absent);
+        if before == mark {
+            return None;
+        }
+        Some(match mark {
+            Mark::Stands(place) => format!(
+                "the rules of the drive {drive} are signed on {place}: its store takes no entry from this computer"
+            ),
+            Mark::Unreadable(why) => format!(
+                "the file that says where the rules of the drive {drive} are signed does not read, {why}: its store takes no entry from this computer"
+            ),
+            Mark::Absent => format!(
+                "the file that said where the rules of the drive {drive} are signed is gone: its store takes entries from this computer"
+            ),
+        })
     }
 
     /// The lines that say what changed in the sync of `drive` since the
