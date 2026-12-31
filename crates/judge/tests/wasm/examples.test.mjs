@@ -212,6 +212,7 @@ function batchesBySql(db) {
         proposer: JSON.parse(row.proposer),
         repositories: JSON.parse(row.repositories),
         refused: row.refused,
+        correlation: row.correlation,
         versions: versions.filter(({ status }) => status === "proposed"),
         accepted: versions.filter(({ status }) => status === "accepted"),
         closed: versions.filter(({ status }) => !["proposed", "accepted"].includes(status)),
@@ -220,7 +221,7 @@ function batchesBySql(db) {
     });
   const closed = db
     .query(
-      "SELECT shape, claim, version, kind, title, act, number, person, at, reason FROM closed_batches ORDER BY number, position",
+      "SELECT shape, claim, version, kind, title, act, number, person, at, reason, correlation FROM closed_batches ORDER BY number, position",
     )
     .all();
   return { waiting, closed };
@@ -281,9 +282,9 @@ function levelsBySql(db) {
  * in the form of the module's page without the words of a paragraph.
  */
 function pageBySql(db, claim, version) {
-  const { kind, term } = db
+  const { kind, term, correlation } = db
     .query(
-      "SELECT claims.kind, claims.term FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
+      "SELECT claims.kind, claims.term, versions.correlation FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
     )
     .get(claim, version);
   const included = db
@@ -309,6 +310,7 @@ function pageBySql(db, claim, version) {
     claim,
     kind,
     version,
+    correlation,
     paragraphs: db
       .query(
         "SELECT number, kind, fingerprint, html FROM page_paragraphs WHERE claim = ? AND version = ? ORDER BY number",
@@ -867,7 +869,7 @@ describe("the WebAssembly judge", () => {
       {
         "a batch that waits no more": "Error: the batch of prices-are-final@f6f9d030f4ae waits no more",
         "a field of another form": "Error: the act is not as boom reads it: invalid type: integer \`3\`, expected a string",
-        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
+        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`correlation\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
         "a reason with an accept": "Error: an accept gives no reason",
         "a time that is not a whole number": "Error: at is a time in seconds, a whole number of 0 or more: 1.5 is not",
         "an entry that is not a whole number": "Error: fixed is the number of an entry, a whole number of 0 or more: -1 is not",
@@ -926,6 +928,54 @@ describe("the WebAssembly judge", () => {
     expect(back).toMatchObject({ act: "rejected", round: "send_back", versions, notes });
   });
 
+  test("gives the correlation id of a version on its page, and null for a version with none", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const db = loaded(example.events);
+    const pages = example.pages.map((page) => ({
+      page,
+      given: JSON.parse(judge.narrative(page.claim, page.version, address, reader(db))),
+    }));
+    const { claim, version } = example.tables.versions
+      .map(({ name, version, correlation }) => ({ claim: name, version, correlation }))
+      .find(({ correlation }) => correlation === null);
+    const none = JSON.parse(judge.narrative(claim, version, address, reader(db)));
+    db.close();
+    expect(pages.some(({ page }) => typeof page.correlation === "string")).toBe(true);
+    for (const { page, given } of pages) {
+      expect(given.correlation).toBe(page.correlation);
+    }
+    expect(none.correlation).toBe(null);
+  });
+
+  test("answers an elaboration's batch by its correlation id, alone and in a list, and refuses an id with no such batch", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const db = loaded(example.events);
+    const act = (named) =>
+      judge.act(
+        JSON.stringify({
+          act: "accept",
+          person: example.accepter,
+          at: JSON.parse(last.args.signed).at,
+          fixed: last.number,
+          ...named,
+        }),
+        reader(db),
+      );
+    const { correlation } = batch;
+    const alone = JSON.parse(act({ correlation }));
+    const listed = JSON.parse(act({ batches: [{ correlation }] }));
+    expect(() => act({ correlation: "run-z" })).toThrow("run-z");
+    db.close();
+    expect(listed).toEqual(alone);
+    expect(batch.versions.length).toBeGreaterThan(1);
+    expect(JSON.parse(alone.signed)).toMatchObject({
+      act: "accepted",
+      versions: batch.versions.map(({ claim, version }) => ({ name: claim, version })),
+    });
+  });
+
   test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {
     const example = examples.find((one) => one.name === "narratives");
     const last = example.events.at(-1);
@@ -967,8 +1017,9 @@ describe("the WebAssembly judge", () => {
       "one that Boom refuses": `${named(refused)}: Boom refuses this accept: ${named(closed).slice("the batch of ".length)} is rejected; its author proposes a new version that names the current one`,
       "one named twice": `${named(waits)} is named twice: an act names each batch one time`,
       "no batch": "an act names a batch: this one names none",
-      "another shape": "a batch's shape is narrative, revision or ruling: card is not",
-      "a batch with no version": "the act is not as boom reads it: missing field `version`",
+      "another shape": "a batch's shape is elaboration, narrative, revision or ruling: card is not",
+      "a batch with no version":
+        "a batch is named by its head's claim and version, or by its correlation alone",
       "a head beside the batches":
         "the act is not as boom reads it: unknown field `claim`, expected one of `act`, `batches`, `person`, `at`, `fixed`, `reason`",
       "a reason with an accept": "an accept gives no reason",
@@ -989,6 +1040,8 @@ describe("the WebAssembly judge", () => {
       "a split that makes no intent": { ...asked, act: "split" },
       "a reason, which no act on an intent takes": { ...asked, reason: "Not now." },
       "a state that does not allow the act": { ...asked, act: "done" },
+      "what an accept starts, in no digest": { ...asked, starts: "A faster checkout" },
+      "what a reject starts": { ...asked, act: "reject", starts: "9a".repeat(32) },
     };
     const db = loaded(example.events);
     const answers = Object.fromEntries(
@@ -1004,12 +1057,14 @@ describe("the WebAssembly judge", () => {
     db.close();
     expect(answers).toMatchInlineSnapshot(`
       {
-        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`",
+        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`, \`starts\`",
         "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
         "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
         "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
         "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
         "no intent": "Error: the act has no claim",
+        "what a reject starts": "Error: only an accept names what it starts: this act is reject",
+        "what an accept starts, in no digest": "Error: an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not",
       }
     `);
   });

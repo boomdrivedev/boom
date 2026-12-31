@@ -566,7 +566,8 @@
         "repositories": "[]",
         "contexts": "[\"checkout@2a722346c17f\"]",
         "imported": null,
-        "proposal": "{\"name\":\"a-person-pays-once\",\"kind\":\"assumption\",\"version\":\"387b6cb99ece\",\"base\":null,\"statement\":\"A person pays for an order one time.\",\"body\":null}"
+        "proposal": "{\"name\":\"a-person-pays-once\",\"kind\":\"assumption\",\"version\":\"387b6cb99ece\",\"base\":null,\"statement\":\"A person pays for an order one time.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "a-shop-has-one-currency",
@@ -585,7 +586,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"a-shop-has-one-currency\",\"kind\":\"assumption\",\"version\":\"d1e4ddb9321c\",\"base\":null,\"statement\":\"A shop has one currency.\",\"body\":null}"
+        "proposal": "{\"name\":\"a-shop-has-one-currency\",\"kind\":\"assumption\",\"version\":\"d1e4ddb9321c\",\"base\":null,\"statement\":\"A shop has one currency.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "catalog",
@@ -604,7 +606,8 @@
         "repositories": "[\"shop\",\"till\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"74ecbde1a7aa\",\"base\":null,\"statement\":\"What the shop sells, and at what price.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\",\"till:src/catalog/**\"]}"
+        "proposal": "{\"name\":\"catalog\",\"kind\":\"context\",\"version\":\"74ecbde1a7aa\",\"base\":null,\"statement\":\"What the shop sells, and at what price.\",\"body\":null,\"paths\":[\"shop:src/catalog/**\",\"till:src/catalog/**\"]}",
+        "correlation": null
       },
       {
         "name": "checkout",
@@ -623,7 +626,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"2a722346c17f\",\"base\":null,\"statement\":\"What a person buys, and how they pay.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]}"
+        "proposal": "{\"name\":\"checkout\",\"kind\":\"context\",\"version\":\"2a722346c17f\",\"base\":null,\"statement\":\"What a person buys, and how they pay.\",\"body\":null,\"paths\":[\"shop:src/checkout/**\"]}",
+        "correlation": null
       },
       {
         "name": "checkout-and-core-utils-share-money",
@@ -642,7 +646,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"checkout-and-core-utils-share-money\",\"kind\":\"relationship\",\"version\":\"3e7af7911512\",\"base\":null,\"statement\":\"Both count money in one way, and change it together.\",\"body\":null,\"relationship\":{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"]}}"
+        "proposal": "{\"name\":\"checkout-and-core-utils-share-money\",\"kind\":\"relationship\",\"version\":\"3e7af7911512\",\"base\":null,\"statement\":\"Both count money in one way, and change it together.\",\"body\":null,\"relationship\":{\"pattern\":\"shared_kernel\",\"contexts\":[\"checkout@2a722346c17f\",\"core-utils@e2fa1d1fad99\"]}}",
+        "correlation": null
       },
       {
         "name": "checkout-asks-for-each-price",
@@ -661,7 +666,8 @@
         "repositories": "[]",
         "contexts": "[\"checkout@2a722346c17f\"]",
         "imported": null,
-        "proposal": "{\"name\":\"checkout-asks-for-each-price\",\"kind\":\"decision\",\"version\":\"38714f02e3d9\",\"base\":null,\"statement\":\"Checkout asks the catalog for each price.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}"
+        "proposal": "{\"name\":\"checkout-asks-for-each-price\",\"kind\":\"decision\",\"version\":\"38714f02e3d9\",\"base\":null,\"statement\":\"Checkout asks the catalog for each price.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}",
+        "correlation": null
       },
       {
         "name": "checkout-is-a-customer-of-catalog",
@@ -680,7 +686,8 @@
         "repositories": "[\"shop\",\"till\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"checkout-is-a-customer-of-catalog\",\"kind\":\"relationship\",\"version\":\"30b5f68ea1e5\",\"base\":null,\"statement\":\"The catalog plans its prices with checkout, which needs each to sell.\",\"body\":null,\"source\":[\"orders-keep-their-price@c0bf92c2d420\",\"checkout-asks-for-each-price@38714f02e3d9\"],\"relationship\":{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"catalog@74ecbde1a7aa\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"customer\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@74ecbde1a7aa\"}]}}"
+        "proposal": "{\"name\":\"checkout-is-a-customer-of-catalog\",\"kind\":\"relationship\",\"version\":\"30b5f68ea1e5\",\"base\":null,\"statement\":\"The catalog plans its prices with checkout, which needs each to sell.\",\"body\":null,\"source\":[\"orders-keep-their-price@c0bf92c2d420\",\"checkout-asks-for-each-price@38714f02e3d9\"],\"relationship\":{\"pattern\":\"customer_supplier\",\"upstream\":{\"context\":\"catalog@74ecbde1a7aa\",\"roles\":[\"supplier\"]},\"downstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[\"customer\"]},\"terms\":[{\"term\":\"price@896812800563\",\"context\":\"catalog@74ecbde1a7aa\"}]}}",
+        "correlation": null
       },
       {
         "name": "core-utils",
@@ -699,7 +706,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"core-utils\",\"kind\":\"context\",\"version\":\"e2fa1d1fad99\",\"base\":null,\"statement\":\"What each part of the shop counts with.\",\"body\":null,\"paths\":[\"shop:src/core-utils/**\"]}"
+        "proposal": "{\"name\":\"core-utils\",\"kind\":\"context\",\"version\":\"e2fa1d1fad99\",\"base\":null,\"statement\":\"What each part of the shop counts with.\",\"body\":null,\"paths\":[\"shop:src/core-utils/**\"]}",
+        "correlation": null
       },
       {
         "name": "each-sale-has-a-receipt",
@@ -718,7 +726,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"each-sale-has-a-receipt\",\"kind\":\"invariant\",\"version\":\"931aa48a517a\",\"base\":null,\"statement\":\"Each sale has a receipt.\",\"body\":null}"
+        "proposal": "{\"name\":\"each-sale-has-a-receipt\",\"kind\":\"invariant\",\"version\":\"931aa48a517a\",\"base\":null,\"statement\":\"Each sale has a receipt.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "how-a-price-reaches-an-order",
@@ -737,7 +746,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"how-a-price-reaches-an-order\",\"kind\":\"narrative\",\"version\":\"1c0ad25b3ff7\",\"base\":null,\"statement\":\"How a price reaches an order\",\"body\":\"1a6de8734a2df3815e73fa885e48c8c82c76049aeb96fdf4b797ab8ec7140591\",\"includes\":[\"checkout-is-a-customer-of-catalog@30b5f68ea1e5\",\"orders-keep-their-price@c0bf92c2d420\"]}"
+        "proposal": "{\"name\":\"how-a-price-reaches-an-order\",\"kind\":\"narrative\",\"version\":\"1c0ad25b3ff7\",\"base\":null,\"statement\":\"How a price reaches an order\",\"body\":\"1a6de8734a2df3815e73fa885e48c8c82c76049aeb96fdf4b797ab8ec7140591\",\"includes\":[\"checkout-is-a-customer-of-catalog@30b5f68ea1e5\",\"orders-keep-their-price@c0bf92c2d420\"]}",
+        "correlation": null
       },
       {
         "name": "orders-keep-their-price",
@@ -756,7 +766,8 @@
         "repositories": "[]",
         "contexts": "[\"checkout@2a722346c17f\"]",
         "imported": null,
-        "proposal": "{\"name\":\"orders-keep-their-price\",\"kind\":\"invariant\",\"version\":\"c0bf92c2d420\",\"base\":null,\"statement\":\"An order keeps the price that it was placed at.\",\"body\":null}"
+        "proposal": "{\"name\":\"orders-keep-their-price\",\"kind\":\"invariant\",\"version\":\"c0bf92c2d420\",\"base\":null,\"statement\":\"An order keeps the price that it was placed at.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "price",
@@ -775,7 +786,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"price\",\"kind\":\"term\",\"version\":\"896812800563\",\"base\":null,\"statement\":\"What a thing costs.\",\"body\":null}"
+        "proposal": "{\"name\":\"price\",\"kind\":\"term\",\"version\":\"896812800563\",\"base\":null,\"statement\":\"What a thing costs.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "receipts-are-printed",
@@ -794,7 +806,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"receipts-are-printed\",\"kind\":\"decision\",\"version\":\"8bce399a6ef6\",\"base\":null,\"statement\":\"The till prints each receipt.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}"
+        "proposal": "{\"name\":\"receipts-are-printed\",\"kind\":\"decision\",\"version\":\"8bce399a6ef6\",\"base\":null,\"statement\":\"The till prints each receipt.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}",
+        "correlation": null
       },
       {
         "name": "shipping",
@@ -813,7 +826,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"shipping\",\"kind\":\"context\",\"version\":\"555a5026b6a1\",\"base\":null,\"statement\":\"How an order reaches the person.\",\"body\":null,\"paths\":[\"shop:src/shipping/**\"]}"
+        "proposal": "{\"name\":\"shipping\",\"kind\":\"context\",\"version\":\"555a5026b6a1\",\"base\":null,\"statement\":\"How an order reaches the person.\",\"body\":null,\"paths\":[\"shop:src/shipping/**\"]}",
+        "correlation": null
       },
       {
         "name": "shipping-conforms-to-checkout",
@@ -832,7 +846,8 @@
         "repositories": "[\"shop\"]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"shipping-conforms-to-checkout\",\"kind\":\"relationship\",\"version\":\"75bb013d6639\",\"base\":null,\"statement\":\"Shipping takes each order as checkout writes it.\",\"body\":null,\"relationship\":{\"pattern\":\"conformist\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"conformist\"]}}}"
+        "proposal": "{\"name\":\"shipping-conforms-to-checkout\",\"kind\":\"relationship\",\"version\":\"75bb013d6639\",\"base\":null,\"statement\":\"Shipping takes each order as checkout writes it.\",\"body\":null,\"relationship\":{\"pattern\":\"conformist\",\"upstream\":{\"context\":\"checkout@2a722346c17f\",\"roles\":[]},\"downstream\":{\"context\":\"shipping@555a5026b6a1\",\"roles\":[\"conformist\"]}}}",
+        "correlation": null
       },
       {
         "name": "what-the-shop-counts-with",
@@ -851,7 +866,8 @@
         "repositories": "[]",
         "contexts": "[\"core-utils@e2fa1d1fad99\"]",
         "imported": null,
-        "proposal": "{\"name\":\"what-the-shop-counts-with\",\"kind\":\"narrative\",\"version\":\"7a7c088d1a95\",\"base\":null,\"statement\":\"What the shop counts with\",\"body\":\"4018df4d70ecf4efdcbda3180bd17f63d1780a9d8ff83971f020dca214524067\"}"
+        "proposal": "{\"name\":\"what-the-shop-counts-with\",\"kind\":\"narrative\",\"version\":\"7a7c088d1a95\",\"base\":null,\"statement\":\"What the shop counts with\",\"body\":\"4018df4d70ecf4efdcbda3180bd17f63d1780a9d8ff83971f020dca214524067\"}",
+        "correlation": null
       }
     ],
     "repositories": [
@@ -1537,6 +1553,7 @@
         "chapter": "",
         "section": "",
         "place": null,
+        "heading": null,
         "version": "1c0ad25b3ff7",
         "title": "How a price reaches an order",
         "status": "accepted",
@@ -1549,6 +1566,7 @@
         "chapter": "shop",
         "section": "core-utils",
         "place": null,
+        "heading": null,
         "version": "7a7c088d1a95",
         "title": "What the shop counts with",
         "status": "accepted",
@@ -1556,6 +1574,7 @@
         "body": null
       }
     ],
+    "book_headings": [],
     "levels": [
       {
         "level": "shop",
@@ -2142,7 +2161,8 @@
         "counts": "1 relationship",
         "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
         "repositories": "[\"shop\"]",
-        "refused": "shipping-conforms-to-checkout@75bb013d6639: the context shipping has no accepted version: a relationship stands between two accepted contexts, accepted before it or in the same accept"
+        "refused": "shipping-conforms-to-checkout@75bb013d6639: the context shipping has no accepted version: a relationship stands between two accepted contexts, accepted before it or in the same accept",
+        "correlation": null
       },
       {
         "batch": "shipping@555a5026b6a1",
@@ -2155,7 +2175,8 @@
         "counts": "1 context",
         "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
         "repositories": "[\"shop\"]",
-        "refused": null
+        "refused": null,
+        "correlation": null
       }
     ],
     "waiting_batch_versions": [
@@ -2197,7 +2218,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 6,
@@ -2210,7 +2232,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 8,
@@ -2223,7 +2246,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 10,
@@ -2236,7 +2260,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 12,
@@ -2249,7 +2274,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 14,
@@ -2262,7 +2288,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 16,
@@ -2275,7 +2302,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 18,
@@ -2288,7 +2316,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 20,
@@ -2301,7 +2330,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 22,
@@ -2314,7 +2344,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 24,
@@ -2327,7 +2358,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 26,
@@ -2340,7 +2372,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 28,
@@ -2353,7 +2386,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 30,
@@ -2366,7 +2400,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [
@@ -2683,6 +2718,7 @@
       "claim": "shipping",
       "version": "555a5026b6a1",
       "kind": "context",
+      "correlation": null,
       "title": "How an order reaches the person.",
       "counts": "1 context",
       "proposer": {
@@ -2709,6 +2745,7 @@
       "claim": "shipping-conforms-to-checkout",
       "version": "75bb013d6639",
       "kind": "relationship",
+      "correlation": null,
       "title": "Shipping takes each order as checkout writes it.",
       "counts": "1 relationship",
       "proposer": {
@@ -2737,6 +2774,7 @@
       "claim": "catalog",
       "version": "74ecbde1a7aa",
       "kind": "context",
+      "correlation": null,
       "title": "What the shop sells, and at what price.",
       "act": "accepted",
       "number": 4,
@@ -2749,6 +2787,7 @@
       "claim": "checkout",
       "version": "2a722346c17f",
       "kind": "context",
+      "correlation": null,
       "title": "What a person buys, and how they pay.",
       "act": "accepted",
       "number": 6,
@@ -2761,6 +2800,7 @@
       "claim": "core-utils",
       "version": "e2fa1d1fad99",
       "kind": "context",
+      "correlation": null,
       "title": "What each part of the shop counts with.",
       "act": "accepted",
       "number": 8,
@@ -2773,6 +2813,7 @@
       "claim": "each-sale-has-a-receipt",
       "version": "931aa48a517a",
       "kind": "invariant",
+      "correlation": null,
       "title": "Each sale has a receipt.",
       "act": "accepted",
       "number": 10,
@@ -2785,6 +2826,7 @@
       "claim": "a-shop-has-one-currency",
       "version": "d1e4ddb9321c",
       "kind": "assumption",
+      "correlation": null,
       "title": "A shop has one currency.",
       "act": "accepted",
       "number": 12,
@@ -2797,6 +2839,7 @@
       "claim": "price",
       "version": "896812800563",
       "kind": "term",
+      "correlation": null,
       "title": "What a thing costs.",
       "act": "accepted",
       "number": 14,
@@ -2809,6 +2852,7 @@
       "claim": "orders-keep-their-price",
       "version": "c0bf92c2d420",
       "kind": "invariant",
+      "correlation": null,
       "title": "An order keeps the price that it was placed at.",
       "act": "accepted",
       "number": 16,
@@ -2821,6 +2865,7 @@
       "claim": "a-person-pays-once",
       "version": "387b6cb99ece",
       "kind": "assumption",
+      "correlation": null,
       "title": "A person pays for an order one time.",
       "act": "accepted",
       "number": 18,
@@ -2833,6 +2878,7 @@
       "claim": "receipts-are-printed",
       "version": "8bce399a6ef6",
       "kind": "decision",
+      "correlation": null,
       "title": "The till prints each receipt.",
       "act": "accepted",
       "number": 20,
@@ -2845,6 +2891,7 @@
       "claim": "checkout-asks-for-each-price",
       "version": "38714f02e3d9",
       "kind": "decision",
+      "correlation": null,
       "title": "Checkout asks the catalog for each price.",
       "act": "accepted",
       "number": 22,
@@ -2857,6 +2904,7 @@
       "claim": "checkout-is-a-customer-of-catalog",
       "version": "30b5f68ea1e5",
       "kind": "relationship",
+      "correlation": null,
       "title": "The catalog plans its prices with checkout, which needs each to sell.",
       "act": "accepted",
       "number": 24,
@@ -2869,6 +2917,7 @@
       "claim": "checkout-and-core-utils-share-money",
       "version": "3e7af7911512",
       "kind": "relationship",
+      "correlation": null,
       "title": "Both count money in one way, and change it together.",
       "act": "accepted",
       "number": 26,
@@ -2881,6 +2930,7 @@
       "claim": "how-a-price-reaches-an-order",
       "version": "1c0ad25b3ff7",
       "kind": "narrative",
+      "correlation": null,
       "title": "How a price reaches an order",
       "act": "accepted",
       "number": 28,
@@ -2893,6 +2943,7 @@
       "claim": "what-the-shop-counts-with",
       "version": "7a7c088d1a95",
       "kind": "narrative",
+      "correlation": null,
       "title": "What the shop counts with",
       "act": "accepted",
       "number": 30,
@@ -2906,6 +2957,7 @@
       "claim": "how-a-price-reaches-an-order",
       "kind": "narrative",
       "version": "1c0ad25b3ff7",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -2948,6 +3000,7 @@
       "claim": "what-the-shop-counts-with",
       "kind": "narrative",
       "version": "7a7c088d1a95",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -3168,8 +3221,8 @@
         "fixed": 32,
         "reason": ""
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECln9ocvb1E81VlFbNVuW-241kVC87DsUIzi-wH2bGUCIZQ1eL0q4GdnDX3f9z2t60SWAVXNdFpgxrd1xJIB-Wn",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECXNjAmMTXwKaeTtipG5wUcMSEmlpaggypCd0r81LhdxNJeuuU-K4VGcmHr24WoaAoqcQspkWog7boV_z6LGLU0",
       "authors": {
         "person": "ada",
         "versions": [
@@ -3196,8 +3249,8 @@
         "fixed": 32,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB1RMTC6dAXI4V6-nzGt2CJJlBvY5CtyyXeAV4v1AuQTUnLaGHO1nETwQfxTYYenkE8NNk590JzhvL_eHspZCOQ",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED0FzOieCVNuV_KlKurC-4dclERu9po5wDOd23MXjyL1WDtLuzm0-I8rEs1_I-98SRbKrbuPnNz7qfsfwuL_rVb",
       "authors": {
         "person": "ada",
         "versions": [
@@ -3224,8 +3277,8 @@
         "fixed": 32,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEB8AX0VkFBxN3GpmtguDHuPnFu3A9mKxPO1_AA9NCVDuYu3MPrMilBIrId3jDzaKzbBPreXclHIiuq-B5ZVmDAY",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping\",\"version\":\"555a5026b6a1\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAdJ8RYzodk_TINecB4KU6Auerc0pBUcNq7CgFYs_6IuIpqtmyYr0_Y2YQXJwDxTiihS0SmJ7id3_NKjXV2VHAd",
       "authors": {
         "person": "ada",
         "versions": [
@@ -3252,8 +3305,8 @@
         "fixed": 32,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping-conforms-to-checkout\",\"version\":\"75bb013d6639\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECP8Yh3ID5FiHAPfTPqfGYn5nQNsyRm6M0tQLWzGklxgxZ3TMuRDQm4qVvf0cbDN1zkQ50xL_YyuTU4gybw7GNJ",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping-conforms-to-checkout\",\"version\":\"75bb013d6639\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAECMLJ_tnxO_AtWUDfZRKXJqaJu4gvcifGvtCjGg1V6uoUU8vgTEnhxGuLVdQQmUZ4wzBIsmzkdNIgzfmcuqPJnp",
       "authors": {
         "person": "ada",
         "versions": [
@@ -3280,8 +3333,8 @@
         "fixed": 32,
         "reason": "Not now."
       },
-      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":13,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping-conforms-to-checkout\",\"version\":\"75bb013d6639\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
-      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAgSUzB8zVcfUM51-byjvOWLbsbzCVIruhQIlwvuJ06fCqcdVam0OJ_sh7pDL2GaChxLyN7CvP1cHlmyHRYjhCd",
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":15,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":32,\"head\":\"ada16af0422c4397f6a27cfe1ef549cfeb9dfa187f4e5d058e002c1b4dfa2b58\"},\"signers_last_act\":\"441ae491df3633645c5a2597d2356f3342cc91960192b7d5de5d04dfe4b4da4f\",\"name\":\"shipping-conforms-to-checkout\",\"version\":\"75bb013d6639\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDqyFfex5J_PsMpfgG5j6_uUBzKHgKxfcEiYWQ-SkQDiAs2b0jOoKF_92JUJQNWEqdhv6XM08zpxcYhagYp4Ubk",
       "authors": {
         "person": "ada",
         "versions": [

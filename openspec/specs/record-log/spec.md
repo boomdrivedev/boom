@@ -153,12 +153,12 @@ Each entry that boom writes SHALL name its rule set, `rules`, in its signed part
 #### Scenario: A new entry names its rule set
 
 - **WHEN** a store is made and an agent proposes a claim
-- **THEN** `boom log --json` gives `rules` 13 for each entry, and each signed part holds `"rules":13` before `actor`
+- **THEN** `boom log --json` gives `rules` 15 for each entry, and each signed part holds `"rules":15` before `actor`
 
 #### Scenario: A rule set that this boom does not hold
 
-- **WHEN** the sync brings an entry of rule set 14 to a store of one entry
-- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 14}`, and its standard error says that a newer boom judges entry 2
+- **WHEN** the sync brings an entry of rule set 16 to a store of one entry
+- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 16}`, and its standard error says that a newer boom judges entry 2
 
 ### Requirement: An entry is judged by the rules it was written under
 
@@ -301,7 +301,7 @@ Rule set 11 SHALL bring one rule: a person's note carries the person's name and 
 #### Scenario: A note that boom writes
 
 - **WHEN** ada writes a note with `boom note`
-- **THEN** `boom log --json` gives the entry `rules` 13 and `signature` null, and its signed part holds neither `read_up_to` nor `signers_last_act`
+- **THEN** `boom log --json` gives the entry `rules` 15 and `signature` null, and its signed part holds neither `read_up_to` nor `signers_last_act`
 
 ### Requirement: Rule set 12 brings the relationship between two contexts
 
@@ -325,3 +325,31 @@ Boom SHALL count a `proposed` entry of a term that binds a context only from rul
 
 - **WHEN** a log holds a counted relationship of rule set 12, and this boom builds its tables again
 - **THEN** the relationship is as it was
+
+### Requirement: Rule set 14 brings the correlation id of a version
+
+Boom SHALL count a `proposed` entry that names a `correlation` only from rule set 14. Such an entry of an earlier rule set SHALL count for nothing, and boom SHALL say that a correlation id comes with rule set 14. Boom SHALL judge each other entry of an earlier rule set by the rules that it was written under.
+
+#### Scenario: A correlation id of rule set 13
+
+- **WHEN** another program commits a `v8.Proposed` event of an invariant of rule set 13 that names a `correlation`
+- **THEN** the entry counts for nothing, and `boom log --json` says that a correlation id comes with rule set 14
+
+#### Scenario: A log written before the rule
+
+- **WHEN** a log holds counted entries of rule sets 1 to 13, and this boom builds its tables again
+- **THEN** each entry counts or not as it did, and each version is as it was
+
+### Requirement: Rule set 15 brings the layout of an outline
+
+Boom SHALL hold the body of an outline to the form of a layout only from rule set 15, and SHALL let an outline with a body hold no narrative only from it. Boom SHALL judge an outline of an earlier rule set by the rules that it was written under, whatever its body.
+
+#### Scenario: An outline of rule set 13
+
+- **WHEN** a log holds an outline of rule set 13 whose body is no TOML, and this boom builds its tables again
+- **THEN** the outline counts as it did, and its book gives its narratives in its order, with no heading
+
+#### Scenario: An outline of rule set 14 with no narrative
+
+- **WHEN** another program commits an outline of rule set 14 with a body and no narrative
+- **THEN** the entry counts for nothing, and `boom log --json` says that an outline holds one narrative at least

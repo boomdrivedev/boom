@@ -398,8 +398,8 @@ fn a_send_back_with_two_notes() {
     assert_eq!(
         act["notes"],
         json!([
-            {"note": first, "claim": NAME, "version": story, "paragraph": 2, "selected": null, "words": "Name the claim."},
-            {"note": second, "claim": NAME, "version": story, "paragraph": 3, "selected": null, "words": DRIVE},
+            {"note": first, "claim": NAME, "version": story, "correlation": null, "paragraph": 2, "selected": null, "words": "Name the claim."},
+            {"note": second, "claim": NAME, "version": story, "correlation": null, "paragraph": 3, "selected": null, "words": DRIVE},
         ])
     );
     let entry = act["entry"].as_u64().unwrap();
@@ -449,6 +449,7 @@ fn a_send_back_of_an_invariant_with_a_note_on_selected_words() {
             "note": note,
             "claim": STATUS,
             "version": status,
+            "correlation": null,
             "paragraph": 0,
             "selected": {"words": "status", "before": "A record never holds its ", "after": "."},
             "words": "Which status?",
@@ -521,12 +522,12 @@ fn each_refusal_of_boom_waits_input() {
         (
             "a target and --origin together",
             &["money-has-currency@000000000000", "--origin", ORIGIN],
-            "boom: refused: boom wait waits on a version or on --origin, not both\n",
+            "boom: refused: boom wait waits on a version, on --origin or on --correlation: one, and not two of them\n",
         ),
         (
             "neither",
             &[],
-            "boom: refused: boom wait names a version, <name>@<version>, or --origin <origin>\n",
+            "boom: refused: boom wait names a version, <name>@<version>, --origin <origin> or --correlation <id>\n",
         ),
     ];
     let before = place.log();

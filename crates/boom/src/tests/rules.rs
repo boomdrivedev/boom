@@ -41,6 +41,7 @@ fn two_level_narrative(name: &str, rules: u32) -> (Entry, String) {
                 repositories: vec!["boom".to_owned(), "sluice".to_owned()],
                 contexts: Vec::new(),
             }),
+            correlation: None,
         },
     };
     (entry, version)
@@ -292,6 +293,7 @@ fn committed_by_hand(
             claim: Box::new(proposal),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let files: Vec<boom::entry::File> = images

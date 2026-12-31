@@ -218,6 +218,7 @@ fn the_judge_reads_the_notes_not_yet_sent_and_the_sends() {
             "words": WHICH,
             "person": "chuck",
             "elaboration": null,
+            "correlation": null,
         })
     );
     assert!(boom::sends::unsent(&db, "ada").unwrap().is_empty());

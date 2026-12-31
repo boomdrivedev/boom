@@ -49,6 +49,7 @@ pub mod host;
 pub mod html;
 pub mod intent;
 pub mod judge;
+pub mod layout;
 pub mod ledger;
 mod map_rows;
 #[cfg(test)]

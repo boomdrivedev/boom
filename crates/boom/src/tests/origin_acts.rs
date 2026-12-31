@@ -102,6 +102,7 @@ fn one_version_of_three_sent_back() {
         json!({
             "format": "boom-acts/1",
             "origin": ORIGIN,
+            "correlation": null,
             "after": 0,
             "head": head,
             "stopped": null,
@@ -109,6 +110,7 @@ fn one_version_of_three_sent_back() {
                 "act": "sent_back", "entry": head, "person": "ada", "at": at,
                 "reason": null, "versions": [story],
                 "notes": [{"note": note, "claim": NAME, "version": version_of(&story),
+                           "correlation": null,
                            "paragraph": 2, "selected": null, "words": DRIVE}],
             }],
             "waits": [second, third],

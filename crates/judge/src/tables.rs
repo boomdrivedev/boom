@@ -180,6 +180,7 @@ impl Scope {
                     claim,
                     imported,
                     attach,
+                    ..
                 } => {
                     scope.names.insert(claim.name.clone());
                     scope.imported.extend(imported.as_deref().map(record_of));
@@ -442,6 +443,8 @@ pub fn materialize_entry(
         );
     }
     let mut state = load_judged(db, &entry, &read.signed)?;
+    let carried: Vec<&[u8]> = read.blobs.iter().map(|blob| &blob.bytes[..]).collect();
+    read_layout(db, &mut state, &entry, &carried);
     let signer = judge::signed_by(&state, &entry, &read.signed, signature);
     let before = before(&state);
     let mut judgment = judge::step(&mut state, seq, &read.signed, signature);
@@ -1039,6 +1042,41 @@ pub fn read_body_of(
     Some(Written { body, paragraphs })
 }
 
+/// Where `entry` proposes an outline with a body, reads the body's layout
+/// into `state`, for the judge to check: from `carried`, the bodies given
+/// with the entry, or else from the store.
+pub fn read_layout(db: &dyn Db, state: &mut State, entry: &Entry, carried: &[&[u8]]) {
+    state.read_layout(entry, carried);
+    if let Some(body) = judge::body_of_outline(entry) {
+        load_layout(db, state, body);
+    }
+}
+
+/// Reads the layout of the body `fingerprint` into `state`, where the store
+/// holds the body.
+fn load_layout(db: &dyn Db, state: &mut State, fingerprint: &str) {
+    if state.layouts.contains_key(fingerprint) {
+        return;
+    }
+    if let Ok(bytes) = blob(db, fingerprint) {
+        state.keep_layout(fingerprint, &bytes);
+    }
+}
+
+/// Reads into `state` the layout of the shown version of each outline that
+/// it holds.
+pub(crate) fn load_layouts(db: &dyn Db, state: &mut State) {
+    let bodies: Vec<String> = state
+        .claims
+        .values()
+        .filter(|claim| claim.kind == Kind::Outline)
+        .filter_map(|claim| crate::view::shown(claim)?.proposal.body.clone())
+        .collect();
+    for body in bodies {
+        load_layout(db, state, &body);
+    }
+}
+
 /// Reads the paragraphs of the body `fingerprint` into `state`, where the
 /// store holds it as text; a body it does not hold has none, and a note on
 /// it is refused.
@@ -1200,8 +1238,8 @@ fn write_version(writes: &mut Writes, claim: &Claim, term: &str, version: &Versi
     writes.exec(
         "INSERT INTO versions (name, term, version, base, statement, scenarios, body, \
          proposer, proposed_in, status, decided_by, decided_in, reason, repositories, \
-         contexts, imported, proposal) \
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+         contexts, imported, proposal, correlation) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         binds![
             &claim.name,
             term,
@@ -1220,6 +1258,7 @@ fn write_version(writes: &mut Writes, claim: &Claim, term: &str, version: &Versi
             to_json(&version.contexts),
             version.imported.as_ref().map(to_json),
             to_json(&version.proposal),
+            &version.correlation,
         ],
     );
     write_edges(writes, &claim.name, term, &version.proposal);
@@ -1672,6 +1711,7 @@ pub fn load_state(db: &dyn Db) -> Result<State, Failure> {
         load_change(db, &mut state, &repository, &name)?;
     }
     read_all_paragraphs(db, &mut state);
+    load_layouts(db, &mut state);
     Ok(state)
 }
 
@@ -1695,14 +1735,15 @@ pub fn load_state_for(db: &dyn Db, scope: &Scope) -> Result<State, Failure> {
 /// What the materializer reads to judge `entry`, whose signed part as
 /// stored is `signed`: the part of the state that it names, and no more.
 /// The judge reads the persons and their keys for an act of a person alone,
-/// and the repositories for a repository that an owner sets; the number
-/// that the entry takes is its event's.
+/// and the repositories for a repository that an owner sets and for an
+/// outline with a body, whose text names repositories; the number that the
+/// entry takes is its event's.
 fn load_judged(db: &dyn Db, entry: &Entry, signed: &str) -> Result<State, Failure> {
     let mut state = State::default();
     if let Actor::Person(_) = &entry.actor {
         load_persons(db, &mut state)?;
     }
-    if let Act::Repository { .. } = &entry.act {
+    if matches!(entry.act, Act::Repository { .. }) || judge::body_of_outline(entry).is_some() {
         load_repositories(db, &mut state)?;
     }
     load_scope(db, &mut state, &Scope::of([(entry, signed)]))?;
@@ -2039,7 +2080,8 @@ pub fn notes_scope(db: &dyn Db) -> Result<Scope, Failure> {
 }
 
 /// What the views of a store read: each narrative, each context and each
-/// outline with their versions, and every note; no other claim.
+/// outline with their versions, the layout of each outline's shown version,
+/// and every note; no other claim.
 pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
     let mut state = State::default();
     load_claims(
@@ -2048,6 +2090,7 @@ pub fn view_state(db: &dyn Db) -> Result<State, Failure> {
         "WHERE kind IN ('narrative', 'context', 'outline')",
         &[],
     )?;
+    load_layouts(db, &mut state);
     load_notes(db, &mut state, "", &[])?;
     Ok(state)
 }
@@ -2132,8 +2175,8 @@ const WHOLE: &str = "claims.name AS name, claims.term AS term, claims.kind AS ki
      versions.status AS status, versions.decided_by AS decided_by, \
      versions.decided_in AS decided_in, versions.reason AS reason, \
      versions.repositories AS repositories, versions.contexts AS contexts, \
-     versions.imported AS imported, versions.proposer AS proposer, \
-     versions.proposal AS proposal";
+     versions.imported AS imported, versions.correlation AS correlation, \
+     versions.proposer AS proposer, versions.proposal AS proposal";
 
 /// The same columns of a claim and of one of its versions, read short: each
 /// column of `versions` but `proposer` and `proposal`, the last five in
@@ -2143,7 +2186,8 @@ const SHORT: &str = "claims.name AS name, claims.term AS term, claims.kind AS ki
      versions.status AS status, versions.decided_by AS decided_by, \
      versions.decided_in AS decided_in, versions.reason AS reason, \
      versions.repositories AS repositories, versions.contexts AS contexts, \
-     versions.imported AS imported, versions.version AS version, versions.base AS base, \
+     versions.imported AS imported, versions.correlation AS correlation, \
+     versions.version AS version, versions.base AS base, \
      versions.statement AS statement, versions.scenarios AS scenarios, versions.body AS body";
 
 /// Reads into `state` the claims `filter` selects from `claims`, whole, each
@@ -2180,8 +2224,8 @@ pub fn load_claims(
         }
         let claim = read.entry(key).or_insert(claim);
         if row.get::<Option<u64>>(4)?.is_some() {
-            let proposal: String = row.get(13)?;
-            let proposer: String = row.get(12)?;
+            let proposal: String = row.get(14)?;
+            let proposer: String = row.get(13)?;
             let version = version_of(&row, from_json(&proposal)?, from_json(&proposer)?)?;
             claim.versions.push(version);
             versions += 1;
@@ -2232,7 +2276,7 @@ pub(crate) fn load_cited(db: &dyn Db, state: &mut State, cited: &Cited) -> Resul
         for row in rows {
             let (key, claim) = claim_of(&row, false)?;
             let claim = state.claims.entry(key).or_insert(claim);
-            let Some(version) = row.get::<Option<String>>(12)? else {
+            let Some(version) = row.get::<Option<String>>(13)? else {
                 continue;
             };
             versions += 1;
@@ -2293,21 +2337,22 @@ fn version_of(row: &Row, proposal: Proposal, proposer: Actor) -> Result<Version,
         decided_in: row.get(7)?,
         reason: row.get(8)?,
         imported: imported.as_deref().map(from_json).transpose()?,
+        correlation: row.get(12)?,
     })
 }
 
 /// The proposal of `version` of `claim` that the last columns of [`SHORT`]
 /// in `row` give.
 fn short_proposal(row: &Row, claim: &Claim, version: String) -> Result<Proposal, Failure> {
-    let scenarios: String = row.get(15)?;
+    let scenarios: String = row.get(16)?;
     Ok(Proposal {
         name: claim.name.clone(),
         kind: claim.kind,
         version,
-        base: row.get(13)?,
-        statement: row.get(14)?,
+        base: row.get(14)?,
+        statement: row.get(15)?,
         scenarios: from_json(&scenarios)?,
-        body: row.get(16)?,
+        body: row.get(17)?,
         images: Vec::new(),
         replaces: Vec::new(),
         paths: Vec::new(),
@@ -2657,6 +2702,71 @@ mod tests {
         let mut one = State::default();
         load_intents(&db, &mut one, "WHERE name = ?", &binds!["a-done-one"]).unwrap();
         assert_eq!(one.intents.keys().collect::<Vec<_>>(), ["a-done-one"]);
+    }
+
+    /// A version with a correlation id and one with none, each written by
+    /// the materializer, keep it whether the judge reads the claim whole or
+    /// short.
+    #[test]
+    fn a_version_keeps_its_correlation_id() {
+        let db = Memory::new();
+        let mut cited = Cited::new();
+        let written = [
+            ("money-has-currency", Some("Refunds, round 2")),
+            ("prices-in-cents", None),
+        ];
+        for (number, (name, correlation)) in (1..).zip(written) {
+            let claim = Proposal::new(
+                Kind::Invariant,
+                name,
+                "An amount names its currency.",
+                Vec::new(),
+                None,
+                None,
+                None,
+            );
+            cited.insert((name.to_owned(), claim.version.clone()));
+            let entry = Entry {
+                at: 1_763_424_600,
+                rules: crate::judge::RULES,
+                actor: agent(),
+                read: None,
+                act: Act::Proposed {
+                    claim: Box::new(claim),
+                    imported: None,
+                    attach: None,
+                    correlation: correlation.map(str::to_owned),
+                },
+            };
+            let made = Event::of(&entry.signed_part(), None, &[]);
+            let event = Logged {
+                number,
+                parent: number - 1,
+                name: made.name.clone(),
+                client: "a-client".to_owned(),
+                session: "a-session".to_owned(),
+                args: made.args(),
+            };
+            db.run(&crate::ledger::materialize(&event, &db).unwrap());
+        }
+        let mut whole = State::default();
+        load_claims(&db, &mut whole, "", &[]).unwrap();
+        let mut short = State::default();
+        load_cited(&db, &mut short, &cited).unwrap();
+        for state in [&whole, &short] {
+            for (name, correlation) in written {
+                let claims = state.named(name);
+                assert_eq!(claims.len(), 1, "{name}");
+                assert_eq!(claims[0].versions.len(), 1, "{name}");
+                assert_eq!(
+                    claims[0].versions[0].correlation.as_deref(),
+                    correlation,
+                    "{name}"
+                );
+            }
+        }
+        assert!(whole.named("prices-in-cents")[0].whole);
+        assert!(!short.named("prices-in-cents")[0].whole);
     }
 
     /// Two events with one signed part of another tool, which holds a field

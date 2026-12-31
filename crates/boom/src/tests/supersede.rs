@@ -70,6 +70,7 @@ fn a_version_no_longer_accepted_from_another_program() {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.append_by_hand(&entry, None);

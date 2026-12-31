@@ -132,6 +132,7 @@ fn a_version_that_names_its_intents_of_rule_set_9() {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let event = Event::of(&entry.signed_part(), None, &[]);
@@ -970,6 +971,7 @@ fn an_answer_with_no_signature() {
             name: CHECKOUT.to_owned(),
             version: v.clone(),
             answer: boom::entry::IntentAnswer::Accept,
+            starts: None,
             into: Vec::new(),
         },
     };

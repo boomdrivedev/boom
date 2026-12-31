@@ -1186,6 +1186,7 @@ mod by_hand {
                     repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
                     contexts: Vec::new(),
                 }),
+                correlation: None,
             },
         };
         let mut event = Event::of(&entry.signed_part(), None, &[]);

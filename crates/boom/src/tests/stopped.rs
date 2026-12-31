@@ -598,6 +598,11 @@ fn a_tool_that_reads_a_stopped_store() {
             json!({"repository": "shop"}),
             &["rules", "--repository", "shop"][..],
         ),
+        (
+            "outline",
+            json!({"repository": "shop"}),
+            &["outline", "--repository", "shop"],
+        ),
         ("show", json!({"target": MONEY}), &["show", MONEY]),
         ("intents", json!({}), &["intents"]),
         (

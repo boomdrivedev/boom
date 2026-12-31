@@ -135,6 +135,7 @@ fn the_tools_listed() {
             "intents",
             "lineage",
             "log",
+            "outline",
             "propose",
             "query",
             "record_change",
@@ -278,7 +279,14 @@ fn a_tools_arguments_are_its_commands() {
     assert_eq!(
         arguments(query),
         (
-            names(&["repository", "if_declared", "paths", "elaboration"]),
+            names(&[
+                "repository",
+                "if_declared",
+                "paths",
+                "elaboration",
+                "correlation",
+                "after"
+            ]),
             vec![]
         )
     );
@@ -286,6 +294,12 @@ fn a_tools_arguments_are_its_commands() {
         query["inputSchema"]["properties"]["elaboration"]["type"],
         "string"
     );
+    for argument in ["correlation", "after"] {
+        assert_eq!(
+            query["inputSchema"]["properties"][argument]["type"], "string",
+            "{argument}"
+        );
+    }
     assert_eq!(query["inputSchema"]["properties"]["paths"]["type"], "array");
     assert_eq!(
         query["inputSchema"]["properties"]["paths"]["items"]["type"],
@@ -297,6 +311,10 @@ fn a_tools_arguments_are_its_commands() {
     );
     assert_eq!(
         arguments(tool(&tools, "rules")),
+        (names(&["repository"]), vec![])
+    );
+    assert_eq!(
+        arguments(tool(&tools, "outline")),
         (names(&["repository"]), vec![])
     );
     let search = tool(&tools, "search");
@@ -347,6 +365,7 @@ fn a_tools_arguments_are_its_commands() {
                 "lineage",
                 "query",
                 "rules",
+                "outline",
                 "search",
                 "intents",
                 "intent_show"

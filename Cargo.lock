@@ -264,6 +264,7 @@ dependencies = [
  "serde_json_canonicalizer",
  "sha2 0.11.1",
  "ssh-key",
+ "toml",
  "wasm-bindgen",
  "weir-instance",
  "weir-sign",

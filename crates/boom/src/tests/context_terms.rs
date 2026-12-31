@@ -124,6 +124,7 @@ fn another_programs(
                 repositories: Vec::new(),
                 contexts: contexts.iter().map(|name| at(place, name)).collect(),
             }),
+            correlation: None,
         },
     }
 }
@@ -801,6 +802,7 @@ mod kept {
                             repositories: vec![name.to_owned()],
                             contexts: Vec::new(),
                         }),
+                        correlation: None,
                     },
                 },
                 None,
