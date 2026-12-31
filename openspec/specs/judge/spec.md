@@ -444,7 +444,7 @@ A page SHALL give `others`: each note on another version of its claim, in the or
 
 ### Requirement: A waiting batch gives its open notes
 
-Each batch that waits SHALL give `notes`: each note on its claims that no version answers once each version that the batch takes counts as rejected, in the order written, each in the judge's form of a note. These SHALL be the notes that a send back of the batch names. The WebAssembly module SHALL give them with each batch, in the form of an example's `waiting`.
+Each batch that waits SHALL give `notes`: each note on its claims that no version answers once each version that the batch takes counts as rejected, in the order written, each in the judge's form of a note. A send back of the batch SHALL name these, and those of each narrative of another batch that it takes. The WebAssembly module SHALL give them with each batch, in the form of an example's `waiting`.
 
 #### Scenario: A narrative batch with two open notes
 
@@ -468,7 +468,7 @@ Each batch that waits SHALL give `notes`: each note on its claims that no versio
 
 ### Requirement: The judge writes the signed part of a person's act on a batch
 
-`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, send back or drop of the batch that waits headed by a given version, at a given time, under the newest rule set. An accept SHALL name each proposed version that the batch takes. A send back SHALL reject them naming each note that the batch gives, and a drop SHALL reject them with the reason given.
+`boom-judge` SHALL write, from the store's tables alone, the signed part of a person's accept, send back or drop of the batch that waits headed by a given version, at a given time, under the newest rule set. An accept SHALL name each proposed version that the batch takes. A send back SHALL reject them naming each note that its reject leaves open, and a drop SHALL reject them with the reason given.
 
 #### Scenario: The accept of a ruling
 
@@ -530,7 +530,7 @@ The judge SHALL judge an accept of several batches whole. Where one of the batch
 
 ### Requirement: An act answers one version of a batch alone
 
-`boom-judge` SHALL write a person's act on one waiting version, or on several, each named alone by its claim and version, whatever batch it waits in, beside whole batches or not. An accept of a narrative SHALL take each proposed version that it includes, and a send back SHALL take each waiting narrative that includes the version. A drop, and a send back of a narrative, SHALL take the version alone. The other versions of the batch SHALL go on waiting.
+`boom-judge` SHALL write a person's act on one waiting version, or on several, each named alone by its claim and version, whatever batch it waits in, beside whole batches or not. An accept of a narrative SHALL take each proposed version that it includes. A drop, and a send back of a narrative, SHALL take the version alone. The other versions of the batch SHALL go on waiting.
 
 #### Scenario: One, some and all of five
 
@@ -552,6 +552,58 @@ The judge SHALL judge an accept of several batches whole. Where one of the batch
 - **WHEN** ada accepted one of the five, and boom's test asks for the drop of that version alone
 - **THEN** the judge refuses it, saying that its batch waits no more, as it is accepted
 
+#### Scenario: Two narratives that share a rule
+
+- **WHEN** two waiting narratives include one rule, and boom's test asks for the send back of the rule alone
+- **THEN** the send back names the rule and then both narratives
+
+#### Scenario: A version alone and by its batch
+
+- **WHEN** boom's test asks for one act on a version alone and on the whole batch that holds it
+- **THEN** the signed part names each version one time
+
+#### Scenario: A narrative that the person had not read
+
+- **WHEN** a narrative that includes the rule was proposed after the entry `fixed`, and boom's test asks for the send back of the rule alone
+- **THEN** the judge refuses it, naming the narrative
+
+### Requirement: A send back takes each waiting narrative of what it rejects
+
+A send back SHALL take, after the versions of each batch and each version alone that it answers, each other waiting narrative that includes one of them, in the order proposed, whatever batch the narrative waits in, and SHALL name its open notes. Its signed part SHALL have the same bytes as that of `boom reject --send-back` of the same versions, read up to the same entry.
+
+#### Scenario: A whole batch and a narrative of another
+
+- **WHEN** a narrative of `run-b`, with a note, includes a version of the batch of `run-a`, and boom's test asks the module's `act` for ada's send back of `run-a`, and then runs `boom reject` with `--send-back` on the versions of `run-a`
+- **THEN** both signed parts are the same bytes, which name the versions of `run-a`, the narrative and its note
+
+#### Scenario: A narrative newer than its reader
+
+- **WHEN** a narrative that includes a version of `run-a` was proposed after the entry `fixed`, and boom's test asks for the send back of a ruling and of `run-a`
+- **THEN** the judge refuses it, naming the batch of `run-a` and the narrative
+
+### Requirement: A correlation id names what is left of an elaboration
+
+Where one version alone of a correlation id waits, an act that names the id SHALL take that version, with what goes with it as if it were named alone. Where none waits, the judge SHALL refuse the act, saying that no proposed version carries the id.
+
+#### Scenario: One version left
+
+- **WHEN** ada accepted four of the five versions of `run-a`, and boom's test asks for the accept, the send back and the drop of `run-a`
+- **THEN** each names the one version left
+
+### Requirement: An accept of an elaboration leaves out a narrative with a closed rule
+
+Where a narrative of an elaboration's batch includes a rejected, withdrawn, superseded or deprecated version, the accept of the batch SHALL leave waiting the narrative and each version of another origin that only such narratives include, and take the others. The batch SHALL give each and why in `remains`, and `refused` null. A send back and a drop of the batch SHALL take them too. Where each version of the id is such a narrative, Boom SHALL refuse the accept, naming the closed versions.
+
+#### Scenario: The accept of the rest after a drop
+
+- **WHEN** ada dropped one of five versions, which the batch's narrative includes, and boom's test asks for the accept of the batch
+- **THEN** the signed part names the three other versions, and `remains` names the narrative and says that the dropped version is rejected
+
+#### Scenario: A rule that only the narrative brought
+
+- **WHEN** the narrative left waiting also includes two waiting versions of `run-b`, one of which another narrative of the batch includes, and boom's test asks for the accept of the batch
+- **THEN** the signed part names that one, and `remains` names the other and says that the narrative includes it
+
 ### Requirement: An accept of a version alone names what it rests on
 
 Where an accept takes a version named alone whose source or cause still waits, and does not take that one, the judge SHALL refuse it before it gives anything to sign. The refusal SHALL name each such version, with those that they rest on in turn, and SHALL say to accept them with it. A batch named whole SHALL be judged as before.
@@ -565,6 +617,29 @@ Where an accept takes a version named alone whose source or cause still waits, a
 
 - **WHEN** a third version names `prices-in-cents@<p>` as its cause, and boom's test asks for its accept alone
 - **THEN** one refusal names both versions to take with it
+
+### Requirement: A refusal offers no version that Boom refuses too
+
+Where Boom refuses the accept of a waiting source or cause too, the refusal of the version that rests on it SHALL NOT say to accept the two together. It SHALL say why Boom refuses that one, and that the accept goes through once it is accepted, sent back or dropped.
+
+#### Scenario: The person's own proposal
+
+- **WHEN** ada proposed `money-has-currency@<m>` with her key, a waiting version names it as its source, and boom's test asks for ada's accept of that version alone
+- **THEN** the refusal says that no one accepts their own proposal, and what the accept waits for
+
+#### Scenario: A source on an old base
+
+- **WHEN** the source amends a version that is no longer the accepted one
+- **THEN** the refusal names the accepted version, and once ada drops the source the accept goes through
+
+### Requirement: An accept says which closed version it rests on
+
+For each source and cause of a version that an accept takes, at a version that is rejected or withdrawn, or at a draft that a newer one replaced, the judge SHALL give, beside the signed part, both versions, the status, and the version of that claim that waits, else the accepted one. The accept SHALL go through. An accepted version that a later one took the place of SHALL NOT be named.
+
+#### Scenario: A source sent back while its next version waits
+
+- **WHEN** ada sent `money-has-currency@<m>` back, `<n>` amends it and waits, and boom's test asks for the accept of `prices-in-cents@<p>`, whose source is `<m>`
+- **THEN** the judge says `prices-in-cents@<p> rests on money-has-currency@<m>, which is rejected; money-has-currency@<n> waits`
 
 ### Requirement: The judge writes the signed part of a person's act on an intent
 
@@ -809,6 +884,15 @@ Two versions of an elaboration's batch in one act, each alone:
 
 - **WHEN** the same test gives `alone` true with the elaboration's `correlation`
 - **THEN** the call throws, saying how a version alone is named
+
+### Requirement: The module says what an act takes and what goes on waiting
+
+For an act on batches, the module's `act` SHALL give, beside `signed` and `signed_data`: `takes`, each version of `signed` in its order, with `claim`, `version`, `kind`, `why` the act takes it, null where the person named it, and `notes`, those that a send back names on it; `remains`, each version that goes on waiting though the act touches it, with `why`; and `rests_on_closed`, each closed source or cause of an accepted version, with its `words`. An act on an intent SHALL give neither.
+
+#### Scenario: A rule's narrative from the module
+
+- **WHEN** the WebAssembly test asks the module, after the example `correlation-ids`, for the accept of the narrative and for the send back and the drop of its rule, each alone
+- **THEN** `takes` says that the narrative includes the rule, that the narrative goes back with it, with the narrative's open note, and `remains` of the drop names the narrative
 
 ### Requirement: The module takes a person's act on an intent
 
@@ -1226,6 +1310,11 @@ The materializer SHALL judge each waiting batch as the accept of no person, and 
 
 - **WHEN** a waiting narrative includes a version that a person then rejects
 - **THEN** the narrative's row stands, and its `refused` gives the words that name the rejected version
+
+#### Scenario: A narrative that its batch's accept leaves waiting
+
+- **WHEN** a waiting elaboration's narrative includes a version that a person dropped, and another version of the elaboration waits
+- **THEN** the batch's `refused` is null, and the narrative's row of `waiting_batch_versions` gives in `refused` that the dropped version is rejected
 
 #### Scenario: A version whose superseded claim moved on
 

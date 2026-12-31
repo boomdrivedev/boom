@@ -159,6 +159,38 @@ fn the_log_says_a_stop_once() {
     assert!(heard.stop("d-1", stop(9)).unwrap().contains("entry 9"));
 }
 
+/// Wakes that a service manager refuses write their lines to `host.log`, and
+/// however many come, the log of the last boom host stays as `host.log.1`.
+#[test]
+fn refused_wakes_push_no_boom_hosts_log_out() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path();
+    let log = path.join(host_log::LOG);
+    std::fs::write(&log, "the last host's lines\n").unwrap();
+    let mut wakes = String::new();
+    for _ in 0..3 {
+        drop(host_log::take(path).unwrap());
+        assert_eq!(std::fs::read_to_string(&log).unwrap(), wakes);
+        wakes.push_str(concat!(
+            "2026-12-30T05:53:31Z boom host: woken by boom, given HOME, PATH\n",
+            "2026-12-30T05:53:31Z boom host: started no resident: it is refused\n",
+        ));
+        std::fs::write(&log, &wakes).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(path.join(host_log::PREVIOUS_LOG)).unwrap(),
+        "the last host's lines\n"
+    );
+    // The log of a boom host that ran after a wake is kept as any other.
+    wakes.push_str("2026-12-30T05:53:32Z boom host: boom host 0.45.0\n");
+    std::fs::write(&log, &wakes).unwrap();
+    drop(host_log::take(path).unwrap());
+    assert_eq!(
+        std::fs::read_to_string(path.join(host_log::PREVIOUS_LOG)).unwrap(),
+        wakes
+    );
+}
+
 /// The log that a command gives the boom host it starts: `host.log`, the
 /// one before it kept as `host.log.1`. A log that a boom host still holds
 /// is never moved.

@@ -1,0 +1,24 @@
+These are the accepted rules that bind work in this repository. You hold them all from here on.
+A line is a rule's name and what it says. Before you rely on a rule or cite it, read it whole with `boom show <name>`: it gives the version, what breaks the rule and what does not.
+A rule that you break or leave out is named, with why.
+
+The rules of the whole system: none.
+
+The rules of shop, 2, beside the 0 of the whole system above and the 1 of its contexts below, at entry 22 of the log:
+each-sale-has-a-receipt: Each sale has a receipt.
+price: What a thing costs.
+
+The context catalog has no rule of its own.
+
+The rules of the context checkout:
+orders-keep-their-price: An order keeps the price that it was placed at.
+
+The context core-utils has no rule of its own.
+
+The decisions, by name:
+checkout-asks-for-each-price
+receipts-are-printed
+
+The assumptions, by name:
+a-person-pays-once
+a-shop-has-one-currency

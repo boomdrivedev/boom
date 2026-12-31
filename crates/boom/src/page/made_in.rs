@@ -118,7 +118,7 @@ pub fn page(conn: &dyn Db, id: &str, context: &Context) -> Result<String, Failur
         .find(|batch| batch.elaboration() == Some(id));
     if let Some(batch) = found {
         main.push_str("<h2>Waiting on you</h2>\n");
-        main.push_str(&waiting::batch_html(conn, batch, context, None)?);
+        main.push_str(&waiting::batch_html(conn, batch, &waiting, context, None)?);
         if matches!(context.signing, Signing::Settings { .. }) {
             main.push_str(&context.asking_template());
         }

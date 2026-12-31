@@ -55,6 +55,7 @@ export default defineConfig({
             { label: "Importing your ADRs", link: "/guides/importing-adrs/" },
           ],
         },
+        { label: "Keep boom host running", link: "/guides/keep-boom-host-running/" },
         { label: "Integrations", link: "/integrations/" },
         { label: "Roadmap and open questions", link: "/roadmap/" },
       ],

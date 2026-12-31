@@ -31,6 +31,9 @@ in
     # Drawn marks and the README's diagram, which site:test holds to what
     # the site draws; no formatter keeps an SVG stable.
     "*.svg"
+    # Each answer of boom's as boom prints it, byte for byte, which a test
+    # holds to what boom answers.
+    "answers/**"
     # Vale's own configuration and word list, for the writers' `prose`,
     # which no formatter reads.
     ".vale.ini"
@@ -113,7 +116,7 @@ in
   # plugin's JSON and the JavaScript of its tests, and the marketplace's
   # JSON, boom's example ledgers, the drawing's settings, the crate's page
   # script, its browser test and that test's key, and the judge's test of its WebAssembly
-  # module, by the settings biome.json holds, the ones site:format,
+  # module with the calls that it holds to answers/, by the settings biome.json holds, the ones site:format,
   # claude-code:format, boom:format, judge:format and their lint tasks
   # check by, so the two never differ. Biome is the package devenv.nix
   # puts in the shell.
@@ -144,6 +147,7 @@ in
       "crates/boom/*.cjs"
       "crates/boom/*.mjs"
       "crates/judge/*.mjs"
+      "crates/judge/*.json"
     ];
   };
 

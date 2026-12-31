@@ -258,6 +258,18 @@ $ boom accept prices-in-cents@404333dfae74
 boom: refused: boom refuses the accept: prices-in-cents@404333dfae74 rests on money-has-currency@c9eb54c4520d, which still waits: accept money-has-currency@c9eb54c4520d with it
 ```
 
+Where boom refuses to accept that version too, such as your own proposal,
+it says why, and that the accept goes through once that version is
+accepted, sent back or dropped. Where a source was sent back, dropped,
+withdrawn or replaced by a newer draft, the accept goes through, and boom
+says so before the key signs.
+
+Once a rule of a narrative was sent back or dropped, `--correlation` and
+`--waiting` leave that narrative waiting and take the other versions of
+its elaboration. A version of another elaboration that only that narrative
+includes goes on waiting with it. Boom names each before the key signs, and
+in `remains` of the JSON answer. Send the narrative back, or drop it.
+
 `--waiting` lists what waits on a person, as the page "Waiting on you"
 gives it: each elaboration, two proposed versions or more of one
 correlation id, each narrative with the claims that it includes, each
@@ -322,9 +334,9 @@ answers once the reject counts, and Boom lists each note before the key
 signs. A note whose answer it rejects is open again, and the next
 version answers it. A drop names no note. A send back that names a note,
 and a drop, need no `--reason`; a send back that names no note gives
-one. A send back of some of an elaboration's versions takes too each
-waiting narrative that includes one of them, and Boom names it before the
-key signs. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
+one. A send back takes too each waiting narrative that includes one of
+the versions, and a drop leaves it waiting; Boom names it before the key
+signs. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
 of `boom page` gives the same acts under each batch, as Accept, Send back
 and Drop, and signs each with the key of Boom's settings.
 

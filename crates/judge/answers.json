@@ -1,0 +1,347 @@
+[
+  {
+    "file": "act/an-accept.json",
+    "example": "several-batches",
+    "call": "act",
+    "with": [
+      {
+        "act": "accept",
+        "claim": "change-records",
+        "version": "e5b911368498",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 14,
+        "reason": ""
+      }
+    ]
+  },
+  {
+    "file": "act/a-send-back.json",
+    "example": "several-batches",
+    "call": "act",
+    "with": [
+      {
+        "act": "send_back",
+        "claim": "change-records",
+        "version": "e5b911368498",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 14,
+        "reason": ""
+      }
+    ]
+  },
+  {
+    "file": "act/a-send-back-that-takes-a-narrative.json",
+    "example": "correlation-ids",
+    "call": "act",
+    "with": [
+      {
+        "act": "send_back",
+        "claim": "status-read-from-events",
+        "version": "febbd1c3e80e",
+        "alone": true,
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 16,
+        "reason": ""
+      }
+    ]
+  },
+  {
+    "file": "act/a-drop.json",
+    "example": "several-batches",
+    "call": "act",
+    "with": [
+      {
+        "act": "drop",
+        "claim": "change-records",
+        "version": "e5b911368498",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 14,
+        "reason": "Not now."
+      }
+    ]
+  },
+  {
+    "file": "act/an-accept-of-several-batches.json",
+    "example": "several-batches",
+    "call": "act",
+    "with": [
+      {
+        "act": "accept",
+        "batches": [
+          {
+            "claim": "change-records",
+            "version": "e5b911368498",
+            "shape": "narrative"
+          },
+          {
+            "claim": "refund-within-payment",
+            "version": "71695a937b7f",
+            "shape": "ruling"
+          }
+        ],
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 14,
+        "reason": ""
+      }
+    ]
+  },
+  {
+    "file": "act/an-accept-of-an-intent.json",
+    "example": "intents",
+    "call": "act",
+    "with": [
+      {
+        "act": "accept",
+        "intent": "returns-within-a-month",
+        "version": "1106102d1dbb",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ]
+  },
+  {
+    "file": "act/a-new-intent.json",
+    "example": "intents",
+    "call": "act",
+    "with": [
+      {
+        "act": "propose",
+        "subject": "Each refund reaches its buyer within a day.",
+        "body": "A buyer waits a day.\n",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ]
+  },
+  {
+    "file": "act/a-new-intent-that-stands.json",
+    "example": "intents",
+    "call": "act",
+    "with": [
+      {
+        "act": "propose",
+        "subject": "a buyer returns  an order within a month.",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ]
+  },
+  {
+    "file": "act/refused.thrown.txt",
+    "example": "narratives",
+    "call": "act",
+    "with": [
+      {
+        "act": "accept",
+        "claim": "pricing",
+        "version": "a72542e9a0f2",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ]
+  },
+  {
+    "file": "act/a-secret.thrown.txt",
+    "example": "intents",
+    "call": "act",
+    "with": [
+      {
+        "act": "propose",
+        "subject": "The till reads its token at each start.",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 15
+      }
+    ],
+    "joined": {
+      "body": [
+        "Today it is typed in:\n",
+        "ghp_",
+        "0a1B2c3D4e5F6g7H8i9J",
+        "0k1L2m3N4o5P6q7R",
+        " for each till."
+      ]
+    }
+  },
+  {
+    "file": "act/stopped.thrown.txt",
+    "example": "stopped",
+    "call": "act",
+    "with": [
+      {
+        "act": "accept",
+        "claim": "money-has-currency",
+        "version": "c9eb54c4520d",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 2,
+        "stopped": {
+          "number": 3,
+          "event": "v6.IntentAnswered",
+          "rules": null,
+          "words": "the tables hold the entries before 3"
+        }
+      }
+    ]
+  },
+  {
+    "file": "book/no-outline.json",
+    "example": "claims",
+    "call": "book",
+    "with": [""]
+  },
+  {
+    "file": "book/with-headings.json",
+    "example": "layouts",
+    "call": "book",
+    "with": [""]
+  },
+  {
+    "file": "closed/accepted-sent-back-and-dropped.json",
+    "example": "rounds",
+    "call": "closed"
+  },
+  {
+    "file": "closed/none.json",
+    "example": "pages",
+    "call": "closed"
+  },
+  {
+    "file": "levels/repositories-and-contexts.json",
+    "example": "claims-by-level",
+    "call": "levels"
+  },
+  {
+    "file": "materialize/a-proposal.json",
+    "example": "claims",
+    "call": "materialize",
+    "event": 4
+  },
+  {
+    "file": "narrative/a-relationship-with-a-note.json",
+    "example": "relationships",
+    "call": "narrative",
+    "with": ["shipping-is-a-customer-of-checkout", "f98332efd704", "blob:sha256-"]
+  },
+  {
+    "file": "narrative/each-kind-of-paragraph.json",
+    "example": "pages",
+    "call": "narrative",
+    "with": ["booms-pages", "9e8d3d9da001", "blob:sha256-"]
+  },
+  {
+    "file": "narrative/no-such-version.json",
+    "example": "pages",
+    "call": "narrative",
+    "with": ["booms-pages", "000000000000", "blob:sha256-"]
+  },
+  {
+    "file": "narrative/with-an-answered-note.json",
+    "example": "narratives",
+    "call": "narrative",
+    "with": ["boom-end-to-end", "a198e95ddc0c", "blob:sha256-"]
+  },
+  {
+    "file": "note/a-note.json",
+    "example": "several-batches",
+    "call": "note",
+    "with": [
+      {
+        "claim": "change-records",
+        "version": "e5b911368498",
+        "paragraph": 1,
+        "words": "Say who keeps it.",
+        "person": "ada",
+        "at": 1763424600
+      }
+    ]
+  },
+  {
+    "file": "note/a-secret.thrown.txt",
+    "example": "several-batches",
+    "call": "note",
+    "with": [
+      {
+        "claim": "change-records",
+        "version": "e5b911368498",
+        "paragraph": 1,
+        "person": "ada",
+        "at": 1763424600
+      }
+    ],
+    "joined": {
+      "words": ["Name the key ", "aB3dE5fG7hJ9kL2mN4pQ", "6rS8tU1vW3xY5zA7bC9d", " here."]
+    }
+  },
+  {
+    "file": "note/refused.thrown.txt",
+    "example": "several-batches",
+    "call": "note",
+    "with": [
+      {
+        "claim": "change-records",
+        "version": "e5b911368498",
+        "paragraph": 99,
+        "words": "Say who keeps it.",
+        "person": "ada",
+        "at": 1763424600
+      }
+    ]
+  },
+  {
+    "file": "rows/versions.json",
+    "example": "accepts-and-rejects",
+    "call": "rows",
+    "with": ["versions"]
+  },
+  {
+    "file": "stopped/by-a-rule-set.json",
+    "example": "stopped-by-rule-set",
+    "call": "stopped",
+    "event": 3
+  },
+  {
+    "file": "stopped/by-an-event.json",
+    "example": "stopped",
+    "call": "stopped",
+    "event": 3
+  },
+  {
+    "file": "tables/all.json",
+    "example": "claims",
+    "call": "tables"
+  },
+  {
+    "file": "waiting/a-refused-batch.json",
+    "example": "narratives",
+    "call": "waiting",
+    "with": ["ada"]
+  },
+  {
+    "file": "waiting/a-ruling-and-a-revision.json",
+    "example": "claims",
+    "call": "waiting",
+    "with": ["ada"]
+  },
+  {
+    "file": "waiting/an-elaboration-with-a-note.json",
+    "example": "correlation-ids",
+    "call": "waiting",
+    "with": ["ada"]
+  },
+  {
+    "file": "waiting/none.json",
+    "example": "lineage",
+    "call": "waiting",
+    "with": ["ada"]
+  }
+]

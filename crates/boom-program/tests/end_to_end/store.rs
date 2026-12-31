@@ -185,7 +185,7 @@ fn boom_host_started_as_its_own_process() {
     // A package of a version, so a command of that version's ask to end
     // passes (an-older-client-never-ends-a-newer-resident).
     let program = packaged(&place, "0.45.0");
-    boom::host::start_process_of(&program, &place.store).unwrap();
+    boom::host::start_process_of(&program, &place.store, None).unwrap();
     let ours = command_of("0.45.0");
     let mut client = boom::host::Client::connect(&boom::host::socket(&place.store), &ours)
         .expect("boom host answers");
@@ -203,9 +203,10 @@ fn boom_host_started_as_its_own_process() {
     // It said its start and its end in its log in the folder.
     let log = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
     let lines: Vec<&str> = log.lines().collect();
-    assert_eq!(lines.len(), 2, "{log}");
+    assert_eq!(lines.len(), 3, "{log}");
+    assert!(lines[0].contains(" boom host: woken by "), "{log}");
     assert!(
-        lines[0].ends_with(&format!(
+        lines[1].ends_with(&format!(
             " boom host: boom host 0.45.0, tree {}, leads the stores of {}",
             env!("BOOM_TREE"),
             place.store.display()
@@ -215,14 +216,14 @@ fn boom_host_started_as_its_own_process() {
     // Its last line names why it ends, in weir-resident's words
     // (a-resident-writes-why-it-ends).
     assert!(
-        lines[1].ends_with(&format!(
+        lines[2].ends_with(&format!(
             " boom host: ends: asked to end by 0.45.0, pid {}",
             std::process::id()
         )),
         "{log}"
     );
     // A second boom host keeps the first one's log as host.log.1.
-    boom::host::start_process_of(&program, &place.store).unwrap();
+    boom::host::start_process_of(&program, &place.store, None).unwrap();
     let mut client = boom::host::Client::connect(&boom::host::socket(&place.store), &ours)
         .expect("boom host answers");
     client.end(&place.store, &ours).unwrap();
@@ -230,6 +231,164 @@ fn boom_host_started_as_its_own_process() {
         std::fs::read_to_string(place.store.join(boom::host_log::PREVIOUS_LOG)).unwrap(),
         log
     );
+}
+
+/// The service manager's job of the `boom host` of a test's own folder, by
+/// the label of that folder alone, which goes when the test lets it go.
+struct Job(String);
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        let (program, args): (&str, Vec<Vec<String>>) = if cfg!(target_os = "macos") {
+            let user = std::process::Command::new("id").arg("-u").output().unwrap();
+            let user = String::from_utf8_lossy(&user.stdout).trim().to_owned();
+            let domains = ["gui", "user"];
+            let out = domains
+                .map(|domain| vec!["bootout".to_owned(), format!("{domain}/{user}/{}", self.0)]);
+            ("/bin/launchctl", out.to_vec())
+        } else {
+            let stop = ["--user", "stop"].map(str::to_owned);
+            let mut stop = stop.to_vec();
+            stop.push(format!("{}.service", self.0));
+            ("systemctl", vec![stop])
+        };
+        for args in args {
+            // A job that has gone already is what it wants.
+            let _ = std::process::Command::new(program).args(args).output();
+        }
+    }
+}
+
+/// A `boom host` that serves the computer is started by its service manager:
+/// it is no child of its waker, and is given none of its variables but those
+/// that any resident needs. In a sandbox, whose service manager refuses, none
+/// starts, and the answer says so and what to do
+/// (a-resident-that-the-service-manager-runs-belongs-to-the-host).
+#[test]
+fn a_boom_host_that_serves_the_computer() {
+    use boom::host::Woken;
+    use weir_resident::wake::Serves;
+
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let program = packaged(&place, "0.45.0");
+    let _job = Job(weir_resident::wake::label_of(boom::host::NAME, &place.store).unwrap());
+    // Cargo gives each test this variable, so the waker has it.
+    assert!(std::env::var_os("CARGO_MANIFEST_DIR").is_some());
+    let said = || std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
+    let accounts = place.dir.path().join("accounts of the waker");
+    match boom::host::wake(&program, &place.store, Some(&accounts), Serves::Computer).unwrap() {
+        Woken::StartsNone(words) => {
+            assert!(words.starts_with("boom starts no boom host: "), "{words}");
+            assert!(words.contains("`boom host`"), "{words}");
+            assert!(!boom::host::socket(&place.store).exists());
+            boom::host::lock(&place.store).expect("no boom host holds the folder");
+        }
+        Woken::Answers(words) => {
+            let log = said();
+            let woken = log.lines().next().unwrap();
+            assert!(woken.contains(" boom host: woken by "), "{log}");
+            assert!(woken.contains("HOME"), "{log}");
+            assert!(!woken.contains("CARGO"), "{log}");
+            let given = std::env::var_os("XDG_CONFIG_HOME").is_some();
+            assert_eq!(woken.contains("XDG_CONFIG_HOME"), given, "{log}");
+            if words.is_none() {
+                let mark = std::fs::read_to_string(place.store.join("resident/run")).unwrap();
+                let pid = mark
+                    .lines()
+                    .find_map(|line| line.strip_prefix("pid: "))
+                    .unwrap();
+                let parent = std::process::Command::new("ps")
+                    .args(["-o", "ppid=", "-p", pid])
+                    .output()
+                    .unwrap();
+                let parent = String::from_utf8_lossy(&parent.stdout).trim().to_owned();
+                assert!(!parent.is_empty(), "the boom host {pid} is gone");
+                assert_ne!(parent, std::process::id().to_string());
+                // It reads the accounts that its waker reads, by name.
+                let run = std::process::Command::new("ps")
+                    .args(["-ww", "-o", "args=", "-p", pid])
+                    .output()
+                    .unwrap();
+                let run = String::from_utf8_lossy(&run.stdout).trim().to_owned();
+                let named = format!("--accounts {}", accounts.display());
+                assert!(run.ends_with(&named), "{run}");
+            }
+            ended_by(&place, "0.45.0");
+        }
+    }
+}
+
+/// The `boom host` that a command wakes, and one that a service starts with
+/// `--managed`, read the accounts folder that they are given and none of their
+/// own configuration, so a command and its `boom host` never read two.
+#[test]
+fn a_boom_host_reads_the_accounts_that_it_is_given() {
+    let _slot = super::slot();
+    let attached = |place: &Place| {
+        let accounts = place.dir.path().join("elsewhere/flume/accounts");
+        let account = accounts.join("acc-1");
+        std::fs::create_dir_all(&account).unwrap();
+        std::fs::write(
+            account.join("host.toml"),
+            r#"format = "weir-attachment/1"
+host_id = "hst-21fe31dfa154a261626bf854046fd227"
+account_id = "acc-1"
+cloud_origin = "http://127.0.0.1:9"
+
+[[drives]]
+id = "d-1"
+stores = ["boom"]
+"#,
+        )
+        .unwrap();
+        accounts
+    };
+    let opened = |place: &Place, said: &dyn Fn() -> String| {
+        let identity = command_of("0.45.0");
+        let socket = boom::host::socket(&place.store);
+        let mut client = match boom::host::Client::greet(&socket, &identity) {
+            boom::host::Greeted::Answers(client) | boom::host::Greeted::Another(client, _) => {
+                client
+            }
+            boom::host::Greeted::Silent => panic!("no boom host answers"),
+        };
+        // No cloud answers, so the store opens and gives no rows.
+        let _ = client.read("d-1", "SELECT 1", &[]);
+        let said = said();
+        assert!(
+            said.contains("the store of the drive d-1 opened, synced with the cloud"),
+            "{said}"
+        );
+        drop(client);
+        ended_by(place, "0.45.0");
+    };
+
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let program = packaged(&place, "0.45.0");
+    let log = place.store.join(boom::host_log::LOG);
+    let accounts = attached(&place);
+    boom::host::start_process_of(&program, &place.store, Some(&accounts)).unwrap();
+    opened(&place, &|| std::fs::read_to_string(&log).unwrap());
+
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let accounts = attached(&place);
+    let log = place.store.join("managed.log");
+    let _managed = in_place(&place, &program)
+        .args(["host", "--managed", "--store"])
+        .arg(&place.store)
+        .arg("--accounts")
+        .arg(&accounts)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::fs::File::create(&log).unwrap())
+        .spawn()
+        .map(HostProcess)
+        .unwrap();
+    boom::host::answers(&place.store).unwrap();
+    opened(&place, &|| std::fs::read_to_string(&log).unwrap());
 }
 
 /// A copy of the built binary in a package of `version`, with
@@ -438,6 +597,50 @@ fn boom_host_writes_why_it_ends_at_a_signal() {
     );
 }
 
+/// `boom host --managed` takes the place of the `boom host` that a command
+/// started. Its exit code says whether its service is to start it again: 75
+/// after an ask to end and after a signal, and 0 where a newer one has run
+/// (the-service-manager-starts-each-resident).
+#[test]
+fn a_managed_boom_host_tells_its_service_by_its_exit_code() {
+    let _slot = super::slot();
+    let place = Place::new();
+    std::fs::create_dir_all(&place.store).unwrap();
+    let program = packaged(&place, "0.45.0");
+    let managed = |program: &std::path::Path| {
+        in_place(&place, program)
+            .args(["host", "--managed", "--store"])
+            .arg(&place.store)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map(HostProcess)
+            .unwrap()
+    };
+    let mut woken = HostProcess::of(&place, &program);
+    let mut first = managed(&program);
+    assert!(woken.ended(), "the boom host of a command runs on");
+    assert_eq!(woken.0.wait().unwrap().code(), Some(0));
+    boom::host::answers(&place.store).unwrap();
+    ended_by(&place, "0.45.0");
+    assert!(first.ended());
+    assert_eq!(first.0.wait().unwrap().code(), Some(75));
+
+    let mut second = managed(&program);
+    boom::host::answers(&place.store).unwrap();
+    let sent = std::process::Command::new("kill")
+        .args(["-TERM", &second.0.id().to_string()])
+        .status()
+        .unwrap();
+    assert!(sent.success());
+    assert!(second.ended());
+    assert_eq!(second.0.wait().unwrap().code(), Some(75));
+
+    let mut older = managed(&packaged(&place, "0.44.0"));
+    assert!(older.ended());
+    assert_eq!(older.0.wait().unwrap().code(), Some(0));
+}
+
 /// A `boom host` of 0.45.0 is killed with `SIGKILL`, and a command starts
 /// another in the same folder: the second's log says that the last run, of
 /// 0.45.0, with the first one's process id and its start, ended with no
@@ -454,7 +657,7 @@ fn a_boom_host_after_a_run_that_left_no_line() {
     first.0.wait().unwrap();
     drop(first);
 
-    boom::host::start_process_of(&program, &place.store).unwrap();
+    boom::host::start_process_of(&program, &place.store, None).unwrap();
     let said = std::fs::read_to_string(place.store.join(boom::host_log::LOG)).unwrap();
     let line = said
         .lines()

@@ -101,6 +101,12 @@ that accepts two intents and names what it starts,
 `relationships` a relationship of each form, `context-map` each part
 of the context map, and `correlation-ids` versions of two correlation ids
 and the batch of an elaboration.
+`answers/` holds one bare file for each answer of a command, or of the
+WebAssembly module, that another tool or the cloud's page reads, refusals
+too, as Boom printed it. `sluice exec <branch> -- moon run boom:answers`
+makes them from the examples, `boom:test` and `judge:test` fail where a
+file is not what Boom answers, and `answers/README.md` says who reads each:
+a commit that changes one names its readers.
 Boom's judge, its reading of entries, its signature check, the store's
 tables and the materializer are the crate `boom-judge` in
 `crates/judge`, with no SQLite, runtime or network, which also computes
@@ -138,8 +144,8 @@ narrative, after each paragraph the included claims that it names
 first, each with its version, its kind, its statement and its status.
 Each paragraph gives each note on that version at it, and the page
 gives each note on another version of the claim with the words of its
-paragraph there. Each batch that waits gives the notes that its send
-back names, and each note has one form wherever boom shows it. The
+paragraph there. Each batch that waits gives the notes on its claims
+that its send back names, and each note has one form wherever boom shows it. The
 judge gives the design book: the book that the table `book` keeps, or
 the book of another outline, computed from the tables, which `boom
 show <outline>` and `boom page` show. It gives each level of the store,
@@ -153,10 +159,18 @@ passkey signs as its challenge, and `boom page` writes its acts through
 it. One act answers one batch or several, all of them in one signed part,
 or none, with a refusal that names the batch. An act may name a version of a
 batch alone, `Head::Alone`, `alone` in the module's JSON, and the others go on
-waiting: an accept of a narrative takes its rules that wait, a send back of a
-rule takes its waiting narrative, and an accept that lacks a waiting source or
-cause of the version is refused, naming it. It writes the signed part of a person's accept, reject, split, mark
-done, reopen or cancel of an intent the same way, and `boom intent`
+waiting: an accept of a narrative takes its rules that wait, and an accept that lacks a waiting source or
+cause of the version is refused, naming it. A send back, of a version alone or
+of a whole batch, takes each waiting narrative that includes a version sent
+back, with its open notes, as `boom reject --send-back` does. The accept of an elaboration's
+batch leaves waiting a narrative that includes a closed version, which the
+batch gives in `remains`, and each version of another origin that only such
+a narrative includes, and takes the others. Beside an act's signed part the
+judge gives what its person reads before they sign: each version that it takes
+with why and the notes that a send back names on it, `takes`, what goes on waiting, `remains`, and each closed source or
+cause, `rests_on_closed`
+(`the-book-and-the-drawer-take-notes-and-send-them`). It writes the signed
+part of a person's accept, reject, split, mark done, reopen or cancel of an intent the same way, and `boom intent`
 writes its acts through it. It writes a person's own new intent too, for the
 page: the bytes that `boom intent propose --key` gives their key, a name made
 from the subject where none is given, and the intent that stands in place of
@@ -227,8 +241,8 @@ hash of the person's last signed act (rule set 2). `boom host`, boom's
 resident, leads the store of each drive that a command asks of it and
 syncs each store whose drive an account's `host.toml` names; a command
 asks it first on `host.sock`, else opens the store alone, and only a
-write to a drive that an account's `host.toml` names starts it, or a
-command that waits for such a drive's Boom. Where the store of such a
+write to a drive that an account's `host.toml` names starts it, a read of
+such a drive that had an older one end, or a command that waits for its Boom. Where the store of such a
 drive is not made or holds no entry, boom host makes it and pulls the
 log, marks it with the file `arriving` until it is whole, and runs no
 read, commit or look on it meanwhile. A command waits up to 10 seconds,
@@ -253,7 +267,25 @@ version where it is there, starts none, says why and exits 3
 (`an-older-client-never-ends-a-newer-resident`). A command of a newer
 version than the `boom host` that answers has it take over, and an older
 command, and one of no version, uses it as it is and never ends it;
-boom host refuses an ask to end from them, and a write from a boom older
+boom host refuses an ask to end from them. A read that had an older one end
+starts the new one where the drive syncs. `boom host --managed`
+(`crates/boom/src/managed.rs`), which the computer's service manager starts
+and starts again, asks the `boom host` that a command started to end, waits for
+it, named by its process id after 30 seconds, and takes its place. It never
+ends for being idle, leads each store that syncs from its start, and exits 0
+only where a newer version has run, 75 after each run that ended. A command
+whose `boom host` ends goes on through the next one and writes no commit twice
+(`the-service-manager-starts-each-resident`). A command wakes boom host by
+weir-resident's wake alone (`host::wake`): the user's service manager starts
+it, it is given the accounts folder that the command reads as `--accounts`, the
+variables that weir gives each resident and `XDG_CONFIG_HOME`
+(`host::NEEDS`), and it goes on when what ran the command ends. Only one
+whose folder lies in the command's temporary folder, a test's, belongs to
+the run. Where the service manager refuses or fails, or the command may not
+open `host.sock`, as in a sandbox, boom starts none, says why in one line and
+commits with the store opened alone. boom host names itself in
+`resident/ending` before it takes no more asks, and a wake then waits for its
+end (`a-resident-that-the-service-manager-runs-belongs-to-the-host`). A write from a boom older
 than the newest starts no boom host, says why and commits with the store
 opened alone. A command that holds the store
 alone answers the reads of each other command of its version on
@@ -580,9 +612,10 @@ a send back that names a note, and a drop, need no `--reason`. Rule set
 Send back and Drop under each batch of "Waiting on you", and on the page
 of a proposed narrative that heads one, signed with the key of Boom's
 settings, or the command of each where the settings name no key. Each
-batch's form gives each note that its send back names, and a send back
-that would name a note that the form did not give asks for no key,
-writes nothing and gives the form again with the notes as they stand.
+batch's form gives each note that its send back names, and each narrative of
+another batch that it takes too, and a send back that would name a note or
+take a narrative that the form did not give asks for no key,
+writes nothing and gives the form again with both as they stand.
 A person sends every note not yet sent on versions that no round waits
 on in one act, with Send in the bar of `boom page`, which counts those
 notes, or with `boom send`: an entry with the person's name and no key,
@@ -773,13 +806,18 @@ runs in GitHub's jobs. No slow tier is in any gate (the user,
 | `check-fast` | the engine's and the program's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), `root:schemas`, toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
 | `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
 
-`.config/headwater.toml` alone names the branch of `boomdrivedev/schemas`
-that updates of the pin come from. No build reads it. `root:pins` runs
-`headwater check`, which asks GitHub whether that branch ever held the
-commit that `devenv.lock` pins. It has no layer's tag and is in no gate
-until an outside account holds data
-(`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`):
-its line in main's `require` and `network = true`, both in
+`.config/headwater.toml` alone names where each pin of another repository of
+ours comes from: a branch for `boomdrive`, `plugin-openspec`, `weir`,
+`schemas` and the fork `livestore-contrib`, a channel of Timber for `flume`,
+`headwater` and `sluice`. No build reads it. A new pin of such a repository
+gets its entry there in the same commit. `root:pins` runs `headwater check`, which asks GitHub whether
+the branch ever held the pinned commit, and the host's Timber whether the
+channel ever held the pinned version. A change of any lock or manifest that
+holds a pin runs it. It has no layer's tag and is in no gate until an outside
+account holds data
+(`until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format`)
+and each of those channels has held a version. Then main alone requires it,
+and never a bolt. Until then its line in main's `require` and `network = true`, both in
 `.config/sluice.toml`, are commented out, so the gate reaches `localhost`
 alone. sluice sets the network for the whole gate, so with both on again
 the gate of every branch reaches the network.
