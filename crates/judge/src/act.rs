@@ -53,8 +53,11 @@ impl Ending {
     }
 }
 
-/// A batch that a person's act names: by its head, or an elaboration's by
-/// its correlation id, since its head can change while it waits.
+/// What a person's act names: a batch by its head, or an elaboration's by
+/// its correlation id, since its head can change while it waits; or one
+/// version that waits, alone, whatever batch it waits in, since a batch
+/// groups the answers and never binds them together
+/// (the-book-and-the-drawer-take-notes-and-send-them).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Head {
     /// The batch that a version heads.
@@ -70,6 +73,14 @@ pub enum Head {
     },
     /// The elaboration's batch of a correlation id.
     Correlation(String),
+    /// One version that waits, with what goes with it alone
+    /// ([`Waiting::alone`]); the others of its batch go on waiting.
+    Alone {
+        /// The version's claim.
+        claim: String,
+        /// The version.
+        version: String,
+    },
 }
 
 impl Head {
@@ -82,7 +93,16 @@ impl Head {
         }
     }
 
-    /// Whether it names `batch`.
+    /// The version `claim@version` alone.
+    pub fn alone(claim: impl Into<String>, version: impl Into<String>) -> Head {
+        Head::Alone {
+            claim: claim.into(),
+            version: version.into(),
+        }
+    }
+
+    /// Whether it names `batch`, one of those that wait; a version alone
+    /// names none.
     fn names(&self, batch: &Batch) -> bool {
         match self {
             Head::Version {
@@ -95,13 +115,16 @@ impl Head {
                     && shape.is_none_or(|shape| batch.shape == shape)
             }
             Head::Correlation(id) => batch.elaboration() == Some(id),
+            Head::Alone { .. } => false,
         }
     }
 
     /// The batch in the words of a refusal.
     fn words(&self) -> String {
         match self {
-            Head::Version { claim, version, .. } => format!("{claim}@{version}"),
+            Head::Version { claim, version, .. } | Head::Alone { claim, version } => {
+                format!("{claim}@{version}")
+            }
             Head::Correlation(id) => id.clone(),
         }
     }
@@ -112,8 +135,9 @@ impl Head {
 pub struct Asked {
     /// How it ends the round.
     pub ending: Ending,
-    /// Each batch that it answers, in the order that its entry names their
-    /// versions: all of them in one entry, or none.
+    /// Each batch, and each version alone, that it answers, in the order
+    /// that its entry names their versions: all of them in one entry, or
+    /// none.
     pub batches: Vec<Head>,
     /// The person who acts.
     pub person: String,
@@ -154,7 +178,8 @@ pub struct Written {
 /// twice, no batch that waits is headed by a version or is the
 /// elaboration's of a correlation id that it names, Boom
 /// refuses the accept of the batches, the store's tree holds no head at
-/// `fixed`, the judge refuses the entry, or the person had not read a
+/// `fixed`, the judge refuses the entry, an accept takes a version alone
+/// and not one that it rests on and that waits ([`Waiting::rests_on`]), or the person had not read a
 /// version that it takes ([`had_read`]). An act on several batches writes
 /// nothing where one of them is refused, and the refusal starts with that
 /// batch, `the batch of <claim>@<version>`, or of an elaboration's
@@ -165,7 +190,15 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     let person = asked.person.as_str();
     registered(db, person)?;
     let waiting = batch::waiting(db, Some(person))?;
-    let picked = picked(db, &waiting, &asked.batches)?;
+    let alone: Vec<Option<Batch>> = asked
+        .batches
+        .iter()
+        .map(|head| match head {
+            Head::Alone { claim, version } => waiting.alone(claim, version, asked.ending),
+            Head::Version { .. } | Head::Correlation(_) => None,
+        })
+        .collect();
+    let picked = picked(db, &waiting, &asked.batches, &alone)?;
     if asked.ending == Ending::Accept {
         accepted_whole(&waiting, &picked)?;
     }
@@ -187,6 +220,9 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
             version: named.version.clone(),
         })
         .collect();
+    if asked.ending == Ending::Accept {
+        with_what_it_rests_on(&waiting, &alone, &versions)?;
+    }
     let mut notes: Vec<Note> = Vec::new();
     let act = match asked.ending {
         Ending::Accept => Act::Accepted { versions },
@@ -228,7 +264,8 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     })
 }
 
-/// The batches of `waiting` that `heads` name, in their order. Refused
+/// The batches that `heads` name, in their order: one of `waiting`, or, for
+/// a version alone, the one of `alone` at its place. Refused
 /// where `heads` is empty, names a batch twice, or names one that waits no
 /// more; where it names several, that refusal says what became of the
 /// version.
@@ -236,6 +273,7 @@ fn picked<'a>(
     db: &dyn Db,
     waiting: &'a Waiting,
     heads: &[Head],
+    alone: &'a [Option<Batch>],
 ) -> Result<Vec<&'a Batch>, Failure> {
     if heads.is_empty() {
         return Err(Failure::refused(
@@ -243,8 +281,11 @@ fn picked<'a>(
         ));
     }
     let mut picked: Vec<&Batch> = Vec::with_capacity(heads.len());
-    for head in heads {
-        let Some(batch) = waiting.batches.iter().find(|batch| head.names(batch)) else {
+    for (at, head) in heads.iter().enumerate() {
+        let found = alone[at]
+            .as_ref()
+            .or_else(|| waiting.batches.iter().find(|batch| head.names(batch)));
+        let Some(batch) = found else {
             return Err(Failure::refused(match head {
                 Head::Version { claim, version, .. } => {
                     let became = if heads.len() > 1 {
@@ -254,12 +295,16 @@ fn picked<'a>(
                     };
                     format!("the batch of {claim}@{version} waits no more{became}")
                 }
+                Head::Alone { claim, version } => format!(
+                    "the batch of {claim}@{version} waits no more{}",
+                    became(db, claim, version)?
+                ),
                 Head::Correlation(id) => format!(
                     "the batch of {id} does not wait: no two proposed versions carry that correlation id"
                 ),
             }));
         };
-        if picked.iter().any(|before| std::ptr::eq(*before, batch)) {
+        if heads[..at].contains(head) || picked.iter().any(|before| std::ptr::eq(*before, batch)) {
             return Err(Failure::refused(format!(
                 "the batch of {} is named twice: an act names each batch one time",
                 head.words()
@@ -299,6 +344,30 @@ fn accepted_whole(waiting: &Waiting, picked: &[&Batch]) -> Result<(), Failure> {
             None => Ok(()),
         },
     }
+}
+
+/// Refuses the accept of `taken` where one of `alone`, the versions that it
+/// takes alone, rests on a version that waits and that it lacks: the
+/// refusal names each to take with it, and no accept takes one in silence.
+/// Where the act answers several, it starts with the first that lacks one.
+fn with_what_it_rests_on(
+    waiting: &Waiting,
+    alone: &[Option<Batch>],
+    taken: &[entry::Named],
+) -> Result<(), Failure> {
+    let resting: Vec<entry::Named> = alone.iter().flatten().flat_map(Batch::proposed).collect();
+    let Some(why) = waiting.rests_on(&resting, taken) else {
+        return Ok(());
+    };
+    let why = format!("Boom refuses this accept: {why}");
+    let first = alone
+        .iter()
+        .flatten()
+        .find(|batch| waiting.rests_on(&batch.proposed(), taken).is_some());
+    Err(match first {
+        Some(batch) if alone.len() > 1 => of_batch(batch, &why),
+        _ => Failure::refused(why),
+    })
 }
 
 /// The refusal `why` of an act on several batches, for its batch `batch`.

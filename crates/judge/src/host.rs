@@ -309,6 +309,8 @@ struct ActFields {
     #[serde(default)]
     version: Option<String>,
     #[serde(default)]
+    alone: bool,
+    #[serde(default)]
     correlation: Option<String>,
     person: String,
     #[serde(rename = "at")]
@@ -340,7 +342,8 @@ struct SeveralFields {
 }
 
 /// A batch of an act: by its head, whose `shape` may be left out, or an
-/// elaboration's by its correlation id alone.
+/// elaboration's by its correlation id alone; or, with `alone` true, the
+/// one version that `claim` and `version` name, whatever batch it waits in.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HeadFields {
@@ -348,6 +351,8 @@ struct HeadFields {
     claim: Option<String>,
     #[serde(default)]
     version: Option<String>,
+    #[serde(default)]
+    alone: bool,
     #[serde(default)]
     shape: Option<String>,
     #[serde(default)]
@@ -358,6 +363,15 @@ impl HeadFields {
     /// The batch that it names, refused where its shape is none of a
     /// batch's, or where it names a batch in both ways or in neither.
     fn head(self) -> Result<Head, String> {
+        if self.alone {
+            return match (self.claim, self.version, self.shape, self.correlation) {
+                (Some(claim), Some(version), None, None) => Ok(Head::alone(claim, version)),
+                _ => Err(
+                    "a version alone is named by its claim and version, with no shape and no correlation"
+                        .to_owned(),
+                ),
+            };
+        }
         let (claim, version) =
             match (self.claim, self.version, self.correlation) {
                 (Some(claim), Some(version), None) => (claim, version),
@@ -532,6 +546,11 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// signed part takes all of them, or the act is refused and names the batch
 /// that refuses it, in words that start `the batch of <claim>@<version>`,
 /// or `the batch of <correlation>`.
+/// Beside a `claim` and a `version`, in either form, `alone` true names
+/// that one version, whatever batch it waits in: an accept of a narrative
+/// takes each waiting version that it includes, a send back each waiting
+/// narrative that includes the version, and an accept that lacks a waiting
+/// source or cause of a version named alone is refused, naming it.
 /// An act on an intent gives `intent`, its name, in place of `claim`:
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
@@ -687,6 +706,7 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
         let head = HeadFields {
             claim: read.claim,
             version: read.version,
+            alone: read.alone,
             shape: None,
             correlation: read.correlation,
         }
