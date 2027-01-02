@@ -1,8 +1,7 @@
-# nix:test: main's gate builds boom's program for each system, on a machine of
-# GitHub's of that system, and timber's policy takes the archives from there. A
-# bolt's gate requires none, and names the same system for each. While GitHub's
-# jobs can't start, main requires none of the four archives, the site's among
-# them, and never some of them
+# nix:test: GitHub's machines build boom's program for each Linux system after
+# a merge into main, and timber's policy takes the archives from there. No
+# gate requires one, or main's requires each of them, and never some of them,
+# and each branch names the same system for each
 # (every-family-tool-has-a-command-line-for-each-system-and-a-site;
 # each-file-is-built-once-and-taken-everywhere-by-its-digest). One function,
 # `findings`, gives a line for each break of .config/sluice.toml, of
@@ -30,13 +29,14 @@ let
       on = "linux-arm64";
       runner = "ubuntu-24.04-arm";
     };
-    aarch64-darwin = {
-      on = "pool-macos-arm64";
-      runner = "macos-15";
-    };
+    # Off: no Mac builds at GitHub, and packages go to registry.timber.dev.
+    # aarch64-darwin = {
+    #   on = "pool-macos-arm64";
+    #   runner = "macos-15";
+    # };
   };
 
-  # The four archives, which main's gate requires all together or not at all.
+  # The archives, which main's gate requires all together or not at all.
   archives = [ "site:archive" ] ++ map (system: "program:dist-${system}") (lib.attrNames systems);
 
   # What the tasks' one list of inputs holds: the paths of the component boom,
@@ -110,32 +110,32 @@ let
 
   # A copy of sluice's policy with `changed` laid over the gate of bolts.
   bolts = changed: lib.recursiveUpdate sluice { branches."bolt/*" = changed; };
-  darwin = "program:dist-aarch64-darwin";
+  linux = "program:dist-aarch64-linux";
 in
 {
   "Main's gate builds each archive on GitHub's machine of its system" =
     findings sluice timber moon
       inputs;
 
-  "Main's gate without one of the archives" = t.named [ "[branches.main]" "require" darwin ] (findings
+  "Main's gate without one of the archives" = t.named [ "[branches.main]" "require" linux ] (findings
     (lib.recursiveUpdate sluice {
-      branches.main.require = lib.remove darwin archives;
+      branches.main.require = lib.remove linux archives;
     })
     timber
     moon
     inputs
-  ) "where main's gate requires each archive but ${darwin}";
+  ) "where main's gate requires each archive but ${linux}";
 
-  "An archive built on deneb" = t.named [ "[branches" darwin "macos-arm64" ] (findings (bolts {
-    systems_for.${darwin} = [ "macos-arm64" ];
-  }) timber moon inputs) "where a bolt builds ${darwin} on macos-arm64";
+  "An archive built on deneb" = t.named [ "[branches" linux "macos-arm64" ] (findings (bolts {
+    systems_for.${linux} = [ "macos-arm64" ];
+  }) timber moon inputs) "where a bolt builds ${linux} on macos-arm64";
 
-  "An archive placed on hosts" = t.named [ "[place]" darwin "hosts" ] (findings (lib.recursiveUpdate
+  "An archive placed on hosts" = t.named [ "[place]" linux "hosts" ] (findings (lib.recursiveUpdate
     sluice
-    { place.${darwin} = [ "hosts" ]; }
-  ) timber moon inputs) "where hosts take ${darwin}";
+    { place.${linux} = [ "hosts" ]; }
+  ) timber moon inputs) "where hosts take ${linux}";
 
-  "An acceptance without the archives" = t.named [ "[acceptance]" darwin ] (findings sluice (
+  "An acceptance without the archives" = t.named [ "[acceptance]" linux ] (findings sluice (
     timber // { acceptance.require = [ (builtins.head timber.acceptance.require) ]; }
   ) moon inputs) "where the acceptance asks no verdict of the archives";
 

@@ -142,8 +142,10 @@ struct Member {
     /// narrative that its batch's accept leaves waiting, the closed versions
     /// that it includes.
     refused: Option<String>,
-    /// The claim that the version supersedes, while it waits.
-    supersedes: Option<String>,
+    /// The claims that the version supersedes, in its order, while it
+    /// waits. Its column holds them with one space between two names, and
+    /// is null where there is none.
+    supersedes: Vec<String>,
 }
 
 /// The columns of a row of `waiting_batch_versions` that [`Member::read`]
@@ -162,8 +164,18 @@ impl Member {
             status: tables::status_of(&status)?,
             proposed_in: row.get(5)?,
             refused: row.get(6)?,
-            supersedes: row.get(7)?,
+            supersedes: row
+                .get::<Option<String>>(7)?
+                .iter()
+                .flat_map(|names| names.split(' '))
+                .map(str::to_owned)
+                .collect(),
         })
+    }
+
+    /// Its column `supersedes`.
+    fn supersedes_column(&self) -> Option<String> {
+        (!self.supersedes.is_empty()).then(|| self.supersedes.join(" "))
     }
 
     fn waits(&self) -> bool {
@@ -253,6 +265,8 @@ struct Sums {
     /// those that supersede a claim.
     refused: usize,
     superseding: usize,
+    /// The narratives among the proposed versions.
+    narratives: usize,
     /// The proposed versions that the accept takes otherwise with the rest
     /// of the batch than alone ([`Member::joined`]).
     relating: usize,
@@ -271,7 +285,8 @@ impl Sums {
                 Status::Proposed => {
                     self.proposed += 1;
                     self.refused += usize::from(member.refused.is_some());
-                    self.superseding += usize::from(member.supersedes.is_some());
+                    self.superseding += usize::from(!member.supersedes.is_empty());
+                    self.narratives += usize::from(member.kind == Kind::Narrative);
                     self.relating += usize::from(member.joined());
                     self.since = Some(
                         self.since
@@ -319,7 +334,8 @@ pub(crate) fn write_waiting(
         Act::Proposed { claim, .. } => [claim.name.clone()].into(),
         Act::Accepted { versions }
         | Act::Rejected { versions, .. }
-        | Act::Withdrawn { versions, .. } => {
+        | Act::Withdrawn { versions, .. }
+        | Act::Deprecated { versions, .. } => {
             versions.iter().map(|named| named.name.clone()).collect()
         }
         Act::Noted { name, .. } => [name.clone()].into(),
@@ -330,7 +346,7 @@ pub(crate) fn write_waiting(
         changed.extend(
             versions
                 .iter()
-                .filter_map(|named| judge::superseded_by(state, &named.name, &named.version))
+                .flat_map(|named| judge::superseded_by(state, &named.name, &named.version))
                 .map(|claim| claim.name.clone()),
         );
     }
@@ -394,7 +410,11 @@ impl Rows<'_> {
         for names in superseded.chunks(tables::NAMES) {
             for row in self.db.rows(
                 &format!(
-                    "SELECT DISTINCT claim FROM waiting_batch_versions WHERE supersedes IN ({})",
+                    "SELECT DISTINCT held.claim FROM edges \
+                     CROSS JOIN waiting_batch_versions AS held ON held.claim = edges.name \
+                     AND held.version = edges.version \
+                     WHERE edges.target_name IN ({}) AND edges.edge = 'supersedes' \
+                     AND held.status = 'proposed'",
                     marks(names.len())
                 ),
                 &texts(names),
@@ -511,11 +531,11 @@ impl Rows<'_> {
 
     /// Why no person's accept of `name@version` alone would count.
     fn refused(&mut self, name: &str, version: &Version) -> Result<Option<String>, Failure> {
-        if let Some((target, meant)) = superseded(version) {
-            if self.state.holding(target, meant).is_none() {
-                tables::load_whole(self.db, self.state, &[target])?;
-            }
-        }
+        let lacking: Vec<&str> = superseded(version)
+            .filter(|(target, meant)| self.state.holding(target, meant).is_none())
+            .map(|(target, _)| target)
+            .collect();
+        tables::load_whole(self.db, self.state, &lacking)?;
         if stands_on_others(version.proposal.kind) {
             tables::load_related(self.db, self.state, &[name])?;
         }
@@ -550,9 +570,7 @@ impl Rows<'_> {
             } else {
                 None
             },
-            supersedes: superseded(&found)
-                .filter(|_| waits)
-                .map(|(name, _)| name.to_owned()),
+            supersedes: names_superseded(&found),
         }))
     }
 
@@ -684,7 +702,7 @@ impl Rows<'_> {
                 status: found.status,
                 proposed_in: found.proposed_in,
                 refused: None,
-                supersedes: None,
+                supersedes: Vec::new(),
             });
         }
         for member in self.taken(members)? {
@@ -714,7 +732,7 @@ impl Rows<'_> {
                 status: found.status,
                 proposed_in: found.proposed_in,
                 refused: None,
-                supersedes: None,
+                supersedes: Vec::new(),
             });
         }
         let mut naming = Vec::new();
@@ -739,7 +757,7 @@ impl Rows<'_> {
                     status: tables::status_of(&status)?,
                     proposed_in,
                     refused: None,
-                    supersedes: None,
+                    supersedes: Vec::new(),
                 });
             }
         }
@@ -759,7 +777,7 @@ impl Rows<'_> {
                             status: version.status,
                             proposed_in: version.proposed_in,
                             refused: None,
-                            supersedes: None,
+                            supersedes: Vec::new(),
                         }),
                 );
             }
@@ -774,7 +792,7 @@ impl Rows<'_> {
     }
 
     /// `members` as a batch that starts takes them: each with why no accept
-    /// of it alone would count and the claim that it supersedes, where it
+    /// of it alone would count and the claims that it supersedes, where it
     /// waits. A version of a claim that the entry did not change waits in
     /// another batch, whose row says both, and which ends where it is a
     /// ruling: one read gives the rows of all of them.
@@ -889,7 +907,9 @@ impl Rows<'_> {
                  MAX(CASE WHEN position = 0 THEN proposed_in END) AS head_proposed_in, \
                  COUNT(CASE WHEN status = 'proposed' AND (kind = 'relationship' \
                  OR kind = 'term' AND refused IS NOT NULL) THEN 1 END) \
-                 AS relating \
+                 AS relating, \
+                 COUNT(CASE WHEN status = 'proposed' AND kind = 'narrative' THEN 1 END) \
+                 AS narratives \
                  FROM waiting_batch_versions WHERE batch = ? AND shape = ? \
                  AND claim NOT IN ({})",
                 marks(self.changed.len())
@@ -907,6 +927,7 @@ impl Rows<'_> {
         sums.refused = count(4)?;
         sums.superseding = count(5)?;
         sums.relating = count(10)?;
+        sums.narratives = count(11)?;
         sums.since = row.get(6)?;
         if let (Some(kind), Some(status), Some(proposed_in)) = (
             row.get::<Option<String>>(7)?,
@@ -1134,7 +1155,7 @@ impl Rows<'_> {
                         binds![
                             member.status.as_str(),
                             &member.refused,
-                            &member.supersedes,
+                            member.supersedes_column(),
                             &key.batch,
                             key.shape.as_str(),
                             &member.claim,
@@ -1291,7 +1312,9 @@ impl Rows<'_> {
     /// alone can be accepted with its contexts, and two that are not can be
     /// refused together, and a term's move that is refused alone can be
     /// accepted with its context, so the judge reads each version of a batch
-    /// that holds one.
+    /// that holds one. So it does where a narrative of the batch includes a
+    /// claim that another version of it can take out of force
+    /// ([`Rows::an_include_can_leave`]).
     fn refusal(
         &mut self,
         key: &Key,
@@ -1320,7 +1343,9 @@ impl Rows<'_> {
             ))));
         }
         let waiting = batch.now.iter().filter(|member| member.waits()).cloned();
-        if sums.relating > 0 && key.shape != Shape::Ruling {
+        if key.shape != Shape::Ruling
+            && (sums.relating > 0 || self.an_include_can_leave(key, batch, sums, goes_on)?)
+        {
             let mut all: Vec<Member> = waiting.collect();
             if goes_on {
                 all.extend(self.beside(key, "status = 'proposed'", Vec::new())?);
@@ -1340,7 +1365,7 @@ impl Rows<'_> {
         }
         let mut all: Vec<Member> = waiting.collect();
         if goes_on {
-            let superseded: Vec<String> = all.iter().filter_map(|m| m.supersedes.clone()).collect();
+            let superseded: Vec<String> = all.iter().flat_map(|m| m.supersedes.clone()).collect();
             // Another version of the same claim, looked for only where the
             // sums say that there is one.
             let twice = if sums.claims == sums.proposed {
@@ -1354,8 +1379,10 @@ impl Rows<'_> {
             };
             let filter = format!(
                 "status = 'proposed' AND (refused IS NOT NULL OR supersedes IS NOT NULL {twice}\
-                 OR claim IN (SELECT supersedes FROM waiting_batch_versions WHERE batch = ? \
-                 AND shape = ? AND status = 'proposed' AND supersedes IS NOT NULL) \
+                 OR claim IN (SELECT edges.target_name FROM waiting_batch_versions AS held \
+                 CROSS JOIN edges ON edges.name = held.claim AND edges.version = held.version \
+                 WHERE held.batch = ? AND held.shape = ? AND held.status = 'proposed' \
+                 AND held.supersedes IS NOT NULL AND edges.edge = 'supersedes') \
                  OR claim IN ({}))",
                 marks(superseded.len()),
             );
@@ -1367,7 +1394,7 @@ impl Rows<'_> {
         let mut targets: BTreeMap<String, usize> = BTreeMap::new();
         for member in &all {
             *claims.entry(member.claim.clone()).or_default() += 1;
-            if let Some(target) = &member.supersedes {
+            for target in &member.supersedes {
                 *targets.entry(target.clone()).or_default() += 1;
             }
         }
@@ -1379,8 +1406,8 @@ impl Rows<'_> {
                 || targets.contains_key(&member.claim)
                 || member
                     .supersedes
-                    .as_ref()
-                    .is_some_and(|target| targets[target] > 1 || claims.contains_key(target))
+                    .iter()
+                    .any(|target| targets[target] > 1 || claims.contains_key(target))
         };
         if !all.iter().any(against) {
             return Ok(first_refused(all));
@@ -1389,12 +1416,105 @@ impl Rows<'_> {
         self.judged(all)
     }
 
+    /// Whether a waiting narrative of the batch includes a claim of which the
+    /// batch takes another version that waits, or that one of its waiting
+    /// versions supersedes: the judge then reads whether one accept takes an
+    /// accepted version that the narrative includes out of force. The
+    /// versions of changed claims are those of `batch`, and SQLite finds the
+    /// others in one walk of the batch and of their edges, and gives one row
+    /// at most.
+    fn an_include_can_leave(
+        &self,
+        key: &Key,
+        batch: &Touched,
+        sums: &Sums,
+        goes_on: bool,
+    ) -> Result<bool, Failure> {
+        if sums.narratives == 0 || sums.proposed < 2 {
+            return Ok(false);
+        }
+        // Each waiting narrative whose edges the tables hold, each version
+        // that a narrative of a changed claim includes, and each claim that
+        // a waiting version of `batch` can take out of force, with that
+        // version where it is one of the claim's own.
+        let mut narratives: Vec<[&str; 2]> = Vec::new();
+        let mut included: Vec<[&str; 2]> = Vec::new();
+        let mut taking: Vec<[&str; 2]> = Vec::new();
+        for member in batch.now.iter().filter(|member| member.waits()) {
+            taking.push([&member.claim, &member.version]);
+            taking.extend(member.supersedes.iter().map(|target| [target.as_str(), ""]));
+            if member.kind != Kind::Narrative {
+                continue;
+            }
+            if !self.changed.contains(&member.claim) {
+                narratives.push([&member.claim, &member.version]);
+            } else if let Some((_, found)) = self.found(&member.claim, &member.version) {
+                included.extend(
+                    found
+                        .proposal
+                        .includes
+                        .iter()
+                        .filter_map(|stored| stored.split_once('@'))
+                        .map(|(name, version)| [name, version]),
+                );
+            }
+        }
+        // A batch that starts has no row yet: each version of it is in
+        // `batch`.
+        let (beside, beside_binds) = if goes_on {
+            let mut binds = binds![&key.batch, key.shape.as_str()].to_vec();
+            binds.extend(self.changed.iter().map(Bind::bind));
+            (
+                format!(
+                    "SELECT claim, version, kind, supersedes FROM waiting_batch_versions \
+                     WHERE batch = ? AND shape = ? AND status = 'proposed' \
+                     AND claim NOT IN ({})",
+                    marks(self.changed.len())
+                ),
+                binds,
+            )
+        } else {
+            (
+                "SELECT NULL, NULL, NULL, NULL WHERE 0".to_owned(),
+                Vec::new(),
+            )
+        };
+        let mut binds = beside_binds;
+        for given in [&narratives, &included, &taking] {
+            binds.push(tables::to_json(given).bind());
+        }
+        let given =
+            "SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]') FROM json_each(?)";
+        Ok(self
+            .db
+            .row(
+                &format!(
+                    "WITH beside(claim, version, kind, supersedes) AS ({beside}), \
+                     narratives(claim, version) AS ({given} UNION ALL \
+                     SELECT claim, version FROM beside WHERE kind = 'narrative'), \
+                     included(claim, version) AS ({given} UNION ALL \
+                     SELECT edges.target_name, edges.target_version FROM narratives \
+                     CROSS JOIN edges ON edges.name = narratives.claim \
+                     AND edges.version = narratives.version AND edges.edge = 'includes'), \
+                     taking(claim, version) AS ({given} UNION ALL \
+                     SELECT claim, version FROM beside UNION ALL \
+                     SELECT edges.target_name, '' FROM beside \
+                     CROSS JOIN edges ON edges.name = beside.claim \
+                     AND edges.version = beside.version AND edges.edge = 'supersedes' \
+                     WHERE beside.supersedes IS NOT NULL) \
+                     SELECT 1 FROM included CROSS JOIN taking ON taking.claim = included.claim \
+                     AND taking.version <> included.version LIMIT 1"
+                ),
+                &binds,
+            )?
+            .is_some())
+    }
+
     /// The judge's own words on one accept of `all`, waiting versions of a
     /// batch, in the batch's order; none where it counts.
     fn judged(&mut self, mut all: Vec<Member>) -> Result<Option<String>, Failure> {
         all.sort_by_key(|member| member.position);
-        let superseded: BTreeSet<String> =
-            all.iter().filter_map(|m| m.supersedes.clone()).collect();
+        let superseded: BTreeSet<String> = all.iter().flat_map(|m| m.supersedes.clone()).collect();
         let read: BTreeSet<&String> = all
             .iter()
             .map(|member| &member.claim)
@@ -1654,7 +1774,7 @@ impl Rows<'_> {
         let superseded: BTreeSet<String> = waiting
             .iter()
             .filter_map(|(name, version)| self.found(name, version))
-            .filter_map(|(_, found)| superseded(found))
+            .flat_map(|(_, found)| superseded(found))
             .map(|(target, _)| target.to_owned())
             .collect();
         let superseded: Vec<String> = superseded.into_iter().collect();
@@ -1892,9 +2012,7 @@ impl Rows<'_> {
                     None if waits => judge::check_accepted(self.state, "", &[named.entry()]).err(),
                     None => None,
                 },
-                supersedes: superseded(found)
-                    .filter(|_| waits)
-                    .map(|(name, _)| name.to_owned()),
+                supersedes: names_superseded(found),
             });
         }
         let own = Own {
@@ -2154,13 +2272,21 @@ fn taken_by_a_cause(status: Status) -> bool {
     matches!(status, Status::Proposed | Status::Accepted)
 }
 
-/// The claim and the version that `version` supersedes.
-fn superseded(version: &Version) -> Option<(&str, &str)> {
+/// Each claim that `version` supersedes, with the version that it names.
+fn superseded(version: &Version) -> impl Iterator<Item = (&str, &str)> {
     version
         .proposal
-        .supersedes
-        .as_ref()
-        .and_then(|supersession| supersession.claim.split_once('@'))
+        .supersessions()
+        .iter()
+        .filter_map(|supersession| supersession.claim.split_once('@'))
+}
+
+/// The name of each claim that `version` supersedes, while it waits.
+fn names_superseded(version: &Version) -> Vec<String> {
+    superseded(version)
+        .filter(|_| version.status == Status::Proposed)
+        .map(|(name, _)| name.to_owned())
+        .collect()
 }
 
 /// Writes the row of `member` in the batch `key`.
@@ -2178,7 +2304,7 @@ fn insert(writes: &mut Writes, key: &Key, member: &Member) {
             member.status.as_str(),
             member.proposed_in,
             &member.refused,
-            &member.supersedes
+            member.supersedes_column()
         ],
     );
 }

@@ -32,9 +32,9 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 # workflows, which `sluice init actions --force` writes from it. sluice
 # refuses a comment there that it did not write, so the version stands here.
 [pools.forge]
-github = { workflow = ".github/workflows/sluice.yml", action = "b82aaa5baf80ff032b1fff0ff209e8b90b35089d" } # sluice-03e7f72
+github = { workflow = ".github/workflows/sluice.yml", action = "4e71149c7988746430c95e2d45870e3775527e7b" } # sluice-f06eab7
 signer = "forge"
-runners = { pool-macos-arm64 = "macos-15", linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
+runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
 setup = "proto"
 
 # A key names a check as a branch requires it, a tag or a task.
@@ -48,7 +48,7 @@ setup = "proto"
 "site:archive" = ["forge"]
 "program:dist-x86_64-linux" = ["forge"]
 "program:dist-aarch64-linux" = ["forge"]
-"program:dist-aarch64-darwin" = ["forge"]
+# "program:dist-aarch64-darwin" = ["forge"]
 
 [branches."bolt/*"]
 require = [
@@ -79,22 +79,21 @@ remote = "origin"
 "site:archive" = ["linux-x64"]
 "program:dist-x86_64-linux" = ["linux-x64"]
 "program:dist-aarch64-linux" = ["linux-arm64"]
-"program:dist-aarch64-darwin" = ["pool-macos-arm64"]
+# "program:dist-aarch64-darwin" = ["pool-macos-arm64"]
 
 [branches.main]
 require = [
   "#check-static",
   "#check-fast",
   "#check-openspec",
-  # Off since 30 December 2026, until GitHub's jobs run the Sluice that deneb
-  # runs. Then they come back here, all together.
   # "site:archive",
-  # "program:dist-x86_64-linux",
-  # "program:dist-aarch64-linux",
   # "program:dist-aarch64-darwin",
   # For main alone and never for a bolt, this waits until an outside account holds data (until-an-outside-account-holds-data-each-tool-reads-only-the-newest-format) and each Timber channel that .config/headwater.toml names has held a version.
   # "root:pins",
 ]
+# After each merge GitHub builds the Linux archives, and no merge waits for
+# them. The Mac's archive is built on no machine of GitHub's.
+after_merge = ["program:dist-x86_64-linux", "program:dist-aarch64-linux"]
 systems = ["macos-arm64"]
 trust = ["sessions", "forge"]
 parallel = 2
@@ -110,4 +109,4 @@ reviews = 0
 "site:archive" = ["linux-x64"]
 "program:dist-x86_64-linux" = ["linux-x64"]
 "program:dist-aarch64-linux" = ["linux-arm64"]
-"program:dist-aarch64-darwin" = ["pool-macos-arm64"]
+# "program:dist-aarch64-darwin" = ["pool-macos-arm64"]

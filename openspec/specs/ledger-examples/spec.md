@@ -53,7 +53,7 @@ Together, Boom's examples SHALL hold each event that boom reads, an entry of eac
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 15, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 16, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -450,3 +450,40 @@ Boom's examples SHALL hold an example, `correlation-ids`, with two versions of o
 
 - **WHEN** the check of what the examples hold reads every example with each `correlation` of a counted entry taken out
 - **THEN** it fails, naming a version with a correlation id
+
+### Requirement: The examples hold a context's tiers
+
+Together, Boom's examples SHALL hold an accepted context that gives both tiers, a context that gives one, a context that gives neither, a version of a context that waits and gives a path a lighter tier, with its page, and a proposal that gives a tier and counts for nothing.
+
+#### Scenario: Tiers among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find an accepted context with both tiers, a context with one, a context with neither, a page whose `lighter` is not empty, and an uncounted `v8.Proposed` whose claim gives a tier
+
+#### Scenario: A lighter tier that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each page's `lighter` emptied
+- **THEN** it fails, naming a page that gives a lighter tier
+
+### Requirement: The examples hold an accept that retires several claims
+
+Together, Boom's examples SHALL hold a version that supersedes claims of two kinds or more and waits, an accept that counts and takes several claims out of force, an accept that counts for nothing since one of the claims that its version supersedes moved on, and a version that supersedes one claim in the form of an older rule set.
+
+#### Scenario: Supersessions among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find a batch that waits whose `leaves_force` names an invariant and a decision, a counted accept after which three claims of one version's list are `superseded`, an uncounted accept whose judgment names the claim that moved on, and a counted `v1.Proposed` whose `supersedes` is one object
+
+#### Scenario: A list that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each `leaves_force` emptied
+- **THEN** it fails, naming a batch that takes claims out of force
+
+### Requirement: The examples hold a deprecation
+
+Together, Boom's examples SHALL hold a deprecation that counts and takes two claims out of force, one of which a narrative includes, and a deprecation that counts for nothing.
+
+#### Scenario: Deprecations among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find a counted `v8.Deprecated` whose two versions are `deprecated` and keep their accept, and an uncounted one whose versions are not

@@ -299,8 +299,9 @@ fn names(db: &dyn Db, sql: &str, binds: &[SqlValue]) -> Result<Vec<String>, Fail
 /// Writes the rows of each narrative whose crossings the entry changed: a
 /// changed narrative, and an accepted one that includes a claim through
 /// which it now crosses another context or relationship, or that binds a
-/// context accepted for the first time. Then says of each claim behind a
-/// relationship whether a narrative includes it, where that changed.
+/// context accepted for the first time or taken out of force. Then says of
+/// each claim behind a relationship whether a narrative includes it, where
+/// that changed.
 fn write_narratives(
     db: &dyn Db,
     writes: &mut Writes,
@@ -323,8 +324,9 @@ fn write_narratives(
             }
             // A context accepted for the first time: each accepted claim
             // that binds it, a narrative among them, was accepted before
-            // it had a row to cross.
-            Kind::Context if change.was.is_none() => {
+            // it had a row to cross. One that a person took out of force
+            // has a row no longer, and the same claims stand.
+            Kind::Context if change.was.is_none() || change.is.is_none() => {
                 included.insert(name.clone());
                 for row in db.rows(
                     "SELECT claims.name AS name, claims.kind AS kind FROM bindings \

@@ -194,9 +194,9 @@ a person accepts it with: boom accept how-an-order-is-paid@<version> --key <key>
 
 A narrative holds no open question. For each question:
 
-1. Propose a decision. Its statement gives the answer that you
-   recommend. Its body gives the context, the options and why you
-   recommend one.
+1. Propose a decision, as the skill `writing-decisions` says. Its
+   statement gives the answer that you recommend, and its body the
+   options and why you recommend one.
 2. Include the decision in the narrative, and name it in the paragraph
    where the question comes up.
 

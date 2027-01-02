@@ -42,20 +42,20 @@ intent's version, which boom writes in place of version 6's answer,
 id and is no relationship, and `v7.RepositorySet`, which boom does not read
 yet.
 Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
-writes a relationship between two contexts and nothing else, with its
-correlation id where it has one, and
-`v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
-judge reads a `v8.Proposed` of each kind but `example`, and refuses by name
-a context's testing tier or planning tier, and a list of superseded
-claims. Boom opens each
+writes a relationship between two contexts, a version of a context that
+gives a tier and a version that supersedes, and nothing else, with its
+correlation id where it has one, `v8.Deprecated`, a person's act that takes
+accepted claims out of force, and `v8.RepositorySet`, which boom does not
+read yet. The
+judge reads a `v8.Proposed` of each kind but `example`. Boom opens each
 store offering each event of the pinned set, by the list that weir
 generates, so `boom key add` and `boom key remove` commit. boom host and a command
 that holds the store alone commit only an event that the judge reads and
 whose permission is `boomdrive.host.report`. The judge gives each event's
 name a reading: `read`, `skip`, where the set marks an event that it does
-not read skippable, or `stop`, for any other. Five events of the set
-stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet`. No tool may
-write one of the five before each host of its drive runs a boom that
+not read skippable, or `stop`, for any other. Four events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet` and `v8.RepositorySet`. No tool may
+write one of the four before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
 log and the sync go on. An entry of a rule set later than `judge::RULES`,
@@ -129,9 +129,11 @@ draws the map or reads these rows
 (`a-stores-materializers-write-what-a-view-reads`). For the same reader it
 writes each level of the store as rows of `levels` and `level_claims`, and
 the page of each version of every claim as rows of `page_paragraphs`,
-`page_claims`, `page_notes` and, for how the contexts of a relationship
-relate, `page_relationships`: a paragraph's row has its HTML and not its
-words, and no command and no page of `boom page` reads the six. An event
+`page_claims`, `page_notes`, for how the contexts of a relationship
+relate, `page_relationships`, and, for the tiers of a context's version and
+the globs whose paths its accept can give a lighter one, `page_tiers`: a
+paragraph's row has its HTML and not its
+words, and no command and no page of `boom page` reads the seven. An event
 writes only the rows of `book` that it changes: `book` has a row for each
 narrative by its name, and `view::BOOK_ORDER` gives the book's order by
 SQL. What the judge reads and writes for an entry does not grow with the
@@ -398,9 +400,30 @@ rejects several versions in one signed entry, and `boom search
 `boom supersede <name> <new-name>` proposes a version that supersedes
 the accepted version of an invariant, a decision or an assumption, with
 a reason: a first version of a new claim, or a version of an accepted
-claim of the same kind that copies its words. The claim stays accepted
-until a person accepts the version; that accept takes the claim out of
-force, superseded and with no accepted version.
+claim of the same kind that copies its words. `boom propose` takes
+`--supersedes <name>@<version>=<reason>`, any number of times, so one
+version supersedes several claims, each with its reason. Each claim
+stays accepted until a person accepts the version; that one accept takes
+them all out of force or none, each superseded and with no accepted
+version, and `boom accept`, `boom accept --waiting`, `boom show` and the
+page name each with its reason before the key signs, from the batch's
+`leaves_force`. From rule set 16 a version names the claims that it
+supersedes in a list, and is a `v8.Proposed`, which names no elaboration as
+its origin; an accept takes no claim out of force that a narrative of it
+includes; and no version amends a claim that left force, whose name comes
+back as a first version with no `--amends`. Boom marks each link to a claim
+that left force out of date, and names the version that superseded it
+(`boom-supersede-retires-an-accepted-claim`).
+`boom deprecate <name>@<version>... --reason <text>` takes one accepted
+claim or more, of any kind, out of force with nothing in their place, in one
+act that a person's key signs, all of them or none, from rule set 16. Each
+version is `deprecated` and keeps its accept, and `boom show` and the page
+say who took it out, when and why, from the act. The person reads first each
+claim, the reason and each version that still names it, for which Boom
+refuses nothing. A context goes only with each accepted relationship and
+each accepted term that names it. No agent deprecates, and none proposes it
+in the log: no event holds such a proposal
+(`boom-supersede-retires-an-accepted-claim`).
 Each entry names the rule set that boom wrote it under, and boom judges
 it by those rules alone, so a rule that a later release adds never
 voids an entry or a signature that came before it.
@@ -430,6 +453,18 @@ the claims for a file, those of the whole system, of its repository and
 of each context whose accepted globs match it, and `boom show` marks a
 binding out of date. Until someone draws a context, each repository is
 one context.
+From rule set 16 a version of a context can give the testing tier of its
+paths, `--testing-tier` with `low`, `standard` or `critical`, and their
+planning tier, `--planning-tier` with `none`, `auto` or `manual`, each
+from the lightest to the strictest: either, both or neither, and neither
+gives the other. A tier that it does not give is the policy file's, which
+boom does not read. Both are in the version's fingerprint, and only a
+person's accept changes them. `boom show` and `boom query` give both tiers
+of a context, and the judge's page of a version that waits gives, as
+`lighter`, each glob whose paths can get a lighter tier by its accept,
+which `boom page` names before the acts
+(`a-context-can-hold-its-own-planning-level`,
+`a-paths-risk-tier-is-the-higher-of-its-files-and-its-contexts`).
 The Claude Code plugin gives an agent's session its claims in layers.
 `boom hook session-start` gives no rule: it says how an agent knows
 whether it holds the rules, how many bind the repository of the session,
@@ -444,12 +479,21 @@ cannot read the store, it names `boom rules` and exits 0 with one
 line, `Boom: no claims given: <cause>`. `boom hook pre-tool-use` stops the first edit of a
 file in a context in a session, gives the relationships of that context
 and its rules with their bodies, and the agent makes the edit again. Each hook shows the
-person one line. Its skills `using-boom`, `proposing-claims` and
-`writing-narratives` teach an agent to read, propose and explain
-claims. `proposing-claims` holds a guide to contexts and context maps,
+person one line. Its skills `using-boom`, `proposing-claims`,
+`writing-decisions` and `writing-narratives` teach an agent to read,
+propose and explain claims. `proposing-claims` holds a guide to contexts and context maps,
 `context-maps.md`, which an agent reads before it proposes a context or a
 relationship. `boom propose` warns of each plan word, such as `wave` or
 `happy path`, in a statement or a body, and never refuses for one.
+`boom propose` refuses a decision that lacks its context, two options, its
+outcome or its consequences, each found by its heading and by something
+under it, whose outcome names its option and says nothing else, or that
+lists what breaks it, with every fault at once:
+`crates/boom/src/decision.rs` reads the new words alone, before a key
+signs, and the judge holds no entry to it, so a decision that a log holds
+stays. An outcome with no `because` gets a line of `advice`, and boom takes
+the version. Boom refuses no invariant for its length or for what its body
+holds: the plugin's skills say what a rule is.
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
 and the store.

@@ -181,7 +181,7 @@ An `origin` edge SHALL name a file that boom keeps, a file in a commit, or an el
 
 ### Requirement: An origin names the elaboration that a version came from
 
-`--origin elaboration:<repository>/<name>` SHALL name the elaboration that a version came from, as sounding names it. The repository SHALL be in kebab case. The name SHALL be lowercase letters, digits and hyphens, beginning and ending with a letter or a digit. A version SHALL name one elaboration at most. Boom SHALL NOT read the elaboration. `boom show` SHALL give its repository, its name and its reference.
+`--origin elaboration:<repository>/<name>` SHALL name the elaboration that a version came from. The repository SHALL be in kebab case. The name SHALL be lowercase letters, digits and hyphens, beginning and ending with a letter or a digit. A version SHALL name one elaboration at most. Boom SHALL NOT read the elaboration. `boom show` SHALL give its repository, its name and its reference.
 
 #### Scenario: A narrative from an elaboration
 
@@ -234,7 +234,7 @@ An `origin` edge SHALL name a file that boom keeps, a file in a commit, or an el
 
 #### Scenario: A supersession from an intent
 
-- **WHEN** an agent runs `boom supersede` of an accepted decision with `--intent orders-ship-in-a-day`
+- **WHEN** an agent runs `boom supersede` of an accepted decision with `--reason` and `--intent orders-ship-in-a-day`
 - **THEN** boom exits 0, and the entry of the new version holds `intents` with the intent's words
 
 ### Requirement: A next version serves the intents of the version before it
@@ -307,3 +307,42 @@ The intents that a version names SHALL be part of its content, so that its finge
 
 - **WHEN** an invariant names `orders-ship-in-a-day@<v1>`, ada then marks the intent done, and `boom show <invariant>@<version> --json` runs
 - **THEN** `intents` gives `orders-ship-in-a-day@<v1>` with its subject and the state `done`
+
+### Requirement: A link to a claim that left force is out of date
+
+Boom SHALL mark a link to a claim out of date where the claim has no accepted version and a version of it stood, and SHALL name the version that superseded the claim, or say that the claim is deprecated. This SHALL hold wherever boom marks a link to a claim: each edge and each included claim of `boom show`, a covered claim of a change record, and a claim of `boom lineage`. With `--json`, the link SHALL give `out_of_date` true, `accepted` null and `superseded_by`.
+
+#### Scenario: A source that left force
+
+- **WHEN** a decision names `no-refund-over-the-total@<n1>` as a source, a person accepts `refund-within-payment@<r1>`, which supersedes it, and `boom show <decision>@<version>` runs, and then with `--json`
+- **THEN** boom marks the edge out of date and says that `refund-within-payment@<r1>` superseded the claim, and the edge of the JSON gives `out_of_date` true, `accepted` null and `superseded_by` `refund-within-payment@<r1>`
+
+#### Scenario: An include and a cause that left force
+
+- **WHEN** an accepted narrative includes `no-refund-over-the-total@<n1>`, a version of another claim names it as its cause, and it then leaves force
+- **THEN** `boom show` marks the include of the narrative and the cause of the version out of date, each naming `refund-within-payment@<r1>`
+
+#### Scenario: A covered claim that left force
+
+- **WHEN** an approval and a change record cover `no-refund-over-the-total@<n1>`, and it then leaves force
+- **THEN** `boom lineage <the approval>` and `boom show <repository>:<change>` each mark the claim out of date, naming `refund-within-payment@<r1>`
+
+#### Scenario: A link behind a claim that moved on and then left force
+
+- **WHEN** a decision names `no-refund-over-the-total@<n1>` as a source, a person accepts `<n2>` that amends `<n1>`, and `refund-within-payment@<r1>` then supersedes `<n2>`
+- **THEN** `boom show` marks the source out of date, naming `refund-within-payment@<r1>`
+
+#### Scenario: A link to a claim that a person deprecated
+
+- **WHEN** an accepted narrative includes `no-refund-over-the-total@<n1>`, a person deprecates it, and `boom show` gives the narrative, and then with `--json`
+- **THEN** boom marks the include out of date and says that `no-refund-over-the-total` is deprecated, and the edge of the JSON gives `out_of_date` true, `accepted` null and `superseded_by` null
+
+#### Scenario: A link to a claim that came back
+
+- **WHEN** a decision names `no-refund-over-the-total@<n1>` as a source, the claim leaves force, and a person accepts a first version `<m1>` of it
+- **THEN** `boom show` marks the source out of date, with `<m1>` as the accepted version
+
+#### Scenario: A link to a draft
+
+- **WHEN** a decision names `<d1>`, a draft of a claim with no accepted version, as a source, and `<d2>` amends `<d1>`
+- **THEN** `boom show` does not mark the source out of date

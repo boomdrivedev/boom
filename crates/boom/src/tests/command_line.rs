@@ -284,7 +284,7 @@ fn a_show_answered_as_json() {
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(outcome.stdout.lines().count(), 1, "{outcome:?}");
     let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
-    assert_eq!(answer["format"], "boom-show/3");
+    assert_eq!(answer["format"], "boom-show/4");
 }
 
 #[test]
@@ -292,9 +292,28 @@ fn the_commands() {
     let place = Place::new();
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
-        "init", "register", "key", "propose", "accept", "reject", "show", "log", "verify",
-        "import", "repo", "rules", "terms", "note", "send", "sends", "acts", "page", "host",
-        "hook", "mcp",
+        "init",
+        "register",
+        "key",
+        "propose",
+        "accept",
+        "reject",
+        "deprecate",
+        "show",
+        "log",
+        "verify",
+        "import",
+        "repo",
+        "rules",
+        "terms",
+        "note",
+        "send",
+        "sends",
+        "acts",
+        "page",
+        "host",
+        "hook",
+        "mcp",
     ] {
         assert!(
             help.lines()

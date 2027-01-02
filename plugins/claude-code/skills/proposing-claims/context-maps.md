@@ -142,7 +142,8 @@ A map changes with the design
 | Finds a need that no context is responsible for | A new context, or a wider responsibility for one that exists |
 
 - An amendment holds only what its command gives. Name again the body,
-  each glob, each side, each role, each term and each source that stays.
+  each glob, each tier, each side, each role, each term and each source
+  that stays.
   `boom show <name>@<version>` gives them.
 - Give the new versions of one change `--cause <claim>`, the claim that
   forced them, or include them in the narrative of the design. A person

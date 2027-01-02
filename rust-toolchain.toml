@@ -11,7 +11,9 @@
 # the building Mac's own, which rustup installs with the toolchain.
 [toolchain]
 channel = "1.99.1"
-components = ["clippy", "rustfmt"]
+# proto sets up this list alone, without the profile's own components, so they
+# are listed too: a fresh machine has no cargo otherwise.
+components = ["cargo", "clippy", "rust-std", "rustc", "rustfmt"]
 targets = [
   "wasm32-unknown-unknown",
   "x86_64-unknown-linux-musl",

@@ -48,10 +48,11 @@ claims that hold.
   writes in place of version 6's answer, `v7.Proposed`, the version of a
   claim that carries a correlation id, and `v7.RepositorySet`, which boom
   does not read yet. Version 8 holds `v8.Proposed`, as which
-  boom writes a relationship, with its correlation id where it has one,
-  and `v8.Deprecated` and `v8.RepositorySet`, which boom does not read
-  yet. Five events of the set stop boom's tables: `v3.Recorded`,
-  `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and
+  boom writes a relationship, a version of a context that gives a
+  tier and a version that supersedes, each with its correlation id where it has one, `v8.Deprecated`, a person's act that
+  takes accepted claims out of force, and `v8.RepositorySet`, which boom does not read
+  yet. Four events of the set stop boom's tables: `v3.Recorded`,
+  `v6.IntentAnswered`, `v7.RepositorySet` and
   `v8.RepositorySet`. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
@@ -86,11 +87,13 @@ claims that hold.
   `page_claims` gives the claims that a narrative includes, and
   `page_notes` each note, with whether it is open.
   `page_relationships` gives how the contexts of each version of a
-  relationship relate, with its one line. An event writes only
+  relationship relate, with its one line. `page_tiers` gives the tiers of
+  each version of a context, and the globs whose paths can get a lighter
+  one by the accept of a version that waits. An event writes only
   the rows of these tables, and of `book`, that it changes. `book` has a
   row for each narrative by its name, and an `ORDER BY`, the judge's
   `view::BOOK_ORDER`, gives the book's order. No command
-  and no page of `boom page` reads the six tables: each computes its
+  and no page of `boom page` reads the seven tables: each computes its
   answer from the others.
 - **Example ledgers for each reader.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is
@@ -235,6 +238,20 @@ claims that hold.
   its language, and in JSON as `body_text` and `language`. The page of a
   context gives the three under "What it is responsible for", "What it
   offers and leaves" and "Its language".
+- **A context can give its tiers.** A version of a context can give the
+  testing tier of its paths, `--testing-tier` with `low`, `standard` or
+  `critical`, and their planning tier, `--planning-tier` with `none`,
+  `auto` or `manual`, each from the lightest to the strictest. It gives
+  either, both or neither, and neither gives the other. A tier that it
+  does not give is the policy file's. The tiers are part of the
+  version's fingerprint, and only a person's accept changes them, so an
+  amendment names each tier that it keeps. Before a person accepts a
+  version of a context, its page and "Waiting on you" name each glob
+  whose paths can get a lighter tier by the accept, with the tier from
+  and to, or say that no path gets one. A path keeps a stricter tier
+  that another context or a pattern of the policy file gives it. `boom
+  show` and `boom query` give both tiers of a context. From rule set 16
+  a version can give a tier, and it is a `v8.Proposed`.
 - **A relationship says how two contexts relate.** `boom propose
   relationship <name> <statement> --pattern <pattern>` proposes one, and
   its statement says why they relate so. A partnership and a shared
@@ -254,8 +271,9 @@ claims that hold.
   gets the relationships of a context at its first edit there.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
-  and consequences. An invariant's body is optional and says what it
-  rules out. An assumption's body is optional and says what would
+  and consequences. `boom propose` refuses a decision that lacks one of
+  them, as the text below says. An invariant's body is optional and gives
+  examples: what breaks it, then what does not. An assumption's body is optional and says what would
   challenge it. A new version has no scenarios. An old version keeps
   the scenarios it was written with.
 - **An agent proposes; a person accepts.** An agent's proposal names
@@ -321,11 +339,30 @@ claims that hold.
   `--kind` says otherwise, and it binds what `<name>` binds. With an
   accepted claim of the same kind, such as the claim to keep of two
   that say the same thing, the version amends it and copies its
-  statement, its body and its sources. Only an invariant, a decision or
-  an assumption supersedes or is superseded. `<name>` stays accepted
-  until a person accepts the version. That accept takes `<name>` out of
-  force: it is superseded and has no accepted version, so the query, the
-  search and the hooks no longer give it, and the log keeps each entry.
+  statement, its body and its sources. `boom propose --supersedes
+  <name>@<version>=<reason>` names the claims that a version supersedes,
+  any number of them, each with its reason. Only an invariant, a
+  decision or an assumption supersedes or is superseded. Each claim
+  stays accepted until a person accepts the version, and the person
+  reads each claim with its reason before the key signs. That one accept
+  takes them all out of force or none: each is superseded and has no
+  accepted version, so the query, the search and the hooks no longer
+  give it, and the log keeps each entry. boom refuses an accept that
+  takes a claim out of force that a narrative of the same accept
+  includes.
+- **A person takes a claim out of force with nothing in its place.**
+  `boom deprecate <name>@<version>... --reason <text>` takes accepted
+  claims of any kind out of force with one act that the person's key signs,
+  all of them or none. The person reads first each claim, its statement,
+  the reason and each version that still names it. Each is `deprecated`
+  and binds nothing, and `boom show` gives who took it out, when and why.
+  A context goes only with each relationship and each term that names it.
+  No agent deprecates a claim: it tells the person which one, and why.
+- **A link to a claim that left force is out of date.** boom marks each
+  edge, each included claim and each covered claim that names it, and
+  names the version that superseded it, or says that it is deprecated. The name comes back as a first
+  version, with no `--amends` and with other content, which a person
+  accepts as any other.
 - **The acts of the lineage that boom owns.** Each entry has an act
   hash, the SHA-256 of its signed part, and a link names an entry that
   the log holds by its act hash. `boom approve <plan>` records a
@@ -919,6 +956,23 @@ claims that hold.
   and its line on standard error, and `--json` and the MCP tool
   `propose` give each one in `plan_words`. Boom never refuses for a
   plan word, and appends the version as before.
+- **A decision is refused without its parts.** A rule says what must
+  always be true, and a decision what was chosen, over what, and why.
+  `boom propose` refuses a decision that has no context, fewer than two
+  options, no outcome or no consequences, each found by its heading and by
+  something under it, and one whose outcome names its option and says
+  nothing else. It refuses one that lists what breaks it, since that
+  list belongs to a rule. The refusal names every fault at once with an
+  example of each, and writes nothing. A decision that a log holds already stays as it is, and
+  only its next words are read. Where an outcome does not say `because`,
+  Boom says so in one line, which `--json` gives in `advice`, and takes the
+  version.
+- **A rule is its writer's to judge.** Boom refuses no invariant for its
+  length or for what its body holds. The plugin's skills give the question
+  that tells a rule from a decision or a part of a spec: would this still
+  have to hold if the thing were built another way? Nothing but
+  `boom propose`, the MCP tool `propose` and new words of `boom supersede`
+  asks a decision for its parts.
 
 ```sh
 boom init --person ada --key ~/.ssh/id_ed25519_sk
@@ -930,7 +984,8 @@ boom propose decision amounts-in-cents "Amounts are kept in cents." --body cents
 boom import adr docs/adr --repository shop --drafts drafts.json --provenance run-1
 boom show money-has-currency --json
 boom propose context shop-billing "The billing of the shop." \
-  --path 'shop:src/billing/**' --provenance run-3
+  --path 'shop:src/billing/**' --testing-tier critical \
+  --planning-tier manual --provenance run-3
 boom propose relationship shop-orders-serve-billing "Billing takes each order as it is." \
   --pattern conformist --upstream shop-orders --downstream shop-billing \
   --term order=shop-orders --provenance run-3
@@ -1012,14 +1067,16 @@ standard input and answers with the JSON of Claude Code, or nothing.
   its rules, each with its body: what breaks the rule, what does not,
   and its source. The agent then makes the edit
   again, and the hook is silent for that context in that session.
-- Three skills teach an agent to use Boom, in any repository that boom
+- Four skills teach an agent to use Boom, in any repository that boom
   serves and with no other tool. `using-boom` reads and cites claims,
   and names the acts that are a person's. `proposing-claims` proposes
   each kind: one sentence in the place of many rules, its fields,
   Plain, no plan word, the level where the sentence holds, the links,
   drafts and batches. It holds a guide to contexts and context maps,
   `context-maps.md`, which an agent reads before it proposes a context or
-  a relationship. `writing-narratives` explains a design in a
+  a relationship. `writing-decisions` says when something is a rule, a
+  decision or a part of a spec, what stands in a rule, and how to write each
+  part of a decision, with a whole example of both. `writing-narratives` explains a design in a
   narrative with its claims, answers a note and orders the book. A
   stage of a flume kind names the skills that its agent loads, as
   `boom:<skill>`.
@@ -1177,7 +1234,7 @@ tag.
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, the signed part of a person's note, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |
 | `answers/` | each answer of Boom that another tool or the cloud's page reads, a bare file as Boom printed it, which `moon run boom:answers` makes from the examples and boom's tests hold to what Boom answers (`answers/README.md`) |
-| `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
+| `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims`, `writing-decisions` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `check-schemas.sh` | the schemas task, `root:schemas`: no JSON file of the tree is a schema file of a store |
 | `devenv.yaml` | the inputs of the devenv shell, the pinned set of `boomdrivedev/schemas` among them: to move its pin, change the commit there, run `devenv update schemas`, then `weir schema gen "$BOOM_PUBLISHED_SCHEMAS/stores/boom" --rust crates/judge/src/events`, at the revision of weir that `Cargo.toml` names |

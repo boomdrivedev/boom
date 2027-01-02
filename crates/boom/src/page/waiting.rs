@@ -14,12 +14,17 @@
 use crate::db::Db;
 use std::fmt::Write as _;
 
-use super::{actor_words, escape, made_in, segment, shell, Context, Shell, WAITING};
+use super::claims::lighter_html;
+use super::{
+    actor_words, escape, leaving_html, made_in, segment, shell, takes_words, Context, Shell,
+    WAITING,
+};
 use crate::batch::{self, Batch, Beside, Named, Shape, Waiting};
 use crate::notes::Shown;
 use crate::settings::Signing;
-use crate::store;
+use crate::store::{self, Scope};
 use crate::Failure;
+use boom_judge::page::Tiers;
 
 /// The path, under the token, that the form of a batch's acts sends
 /// `POST` to.
@@ -288,6 +293,34 @@ pub fn acts_html(batch: &Batch, waiting: &Waiting, context: &Context) -> String 
     }
 }
 
+/// What the page of each version of a context that the accept of `batch`
+/// takes says of the paths that get a lighter tier by its accept, each after a link to
+/// the version; nothing for a batch that takes no context.
+pub fn lighter_tiers_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Failure> {
+    let mut html = String::new();
+    for named in batch
+        .takes
+        .accepts()
+        .into_iter()
+        .filter(|named| named.kind == crate::claim::Kind::Context)
+    {
+        let state = store::load_state_for(conn, &Scope::names([named.name.as_str()]))?;
+        let tiers = state
+            .holding(&named.name, &named.version)
+            .and_then(|claim| Tiers::of(claim, claim.version(&named.version)?))
+            .ok_or_else(|| {
+                Failure::not_run(format!("the tables hold no context {}", named.target()))
+            })?;
+        let _ = write!(
+            html,
+            "<div class=\"tiers\"><p class=\"read\">The context {}:</p>\n{}</div>\n",
+            read_link(base, named),
+            lighter_html(&tiers.lighter)
+        );
+    }
+    Ok(html)
+}
+
 /// One batch on the page, with the acts that end its round and, on the view
 /// "Waiting on you", its box, checked where `picked` says so; no box where
 /// `picked` is none.
@@ -340,6 +373,15 @@ pub fn batch_html(
     );
     html.push_str(&versions_html(conn, batch, base)?);
     html.push_str(&before_accept_html(conn, batch, base)?);
+    html.push_str(&leaving_html(
+        &batch.leaves_force,
+        &takes_words(batch.leaves_force.len()),
+        batch.takes.accepts().len() == 1,
+        base,
+    ));
+    // Before the batch's acts, so that no person accepts a lighter tier
+    // unseen.
+    html.push_str(&lighter_tiers_html(conn, batch, base)?);
     match batch::command(batch, &context.signing) {
         Some(command) => {
             let _ = writeln!(

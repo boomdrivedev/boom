@@ -1288,6 +1288,21 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "stopped-by-rule-set",
         description: "A log whose tables stop before an entry of a rule set that boom does not know: a person registered and an agent's invariant, then an agent's invariant of rule set 99, and another invariant after it. Each table and each other part is that of the events before the entry of rule set 99.",
         run: stopped_by_rule_set,
+    },
+    Scenario {
+        name: "tiers",
+        description: "The tiers of contexts: an accepted context that gives both, one that gives its testing tier alone and one that gives neither, a version of the first that waits, gives its path a lighter testing tier and holds a note, and a version of rule set 15 that gives a tier, which counts for nothing.",
+        run: tiers,
+    },
+    Scenario {
+        name: "supersessions",
+        description: "Versions that supersede several claims, each with its reason: one whose accept took two invariants and a decision out of force, one that supersedes an invariant and a decision and waits, and one whose accept counts for nothing, since a claim that it supersedes moved on.",
+        run: supersessions,
+    },
+    Scenario {
+        name: "deprecations",
+        description: "Claims that a person took out of force with nothing in their place: an invariant and a decision in one act, where a narrative still includes the invariant and a version that amends it waits; a narrative alone; an act that counts for nothing, since one of its claims moved on; and an act of rule set 15, which counts for nothing.",
+        run: deprecations,
     }]
 }
 
@@ -1370,7 +1385,7 @@ fn claims(place: &Place) -> &'static str {
     let cents_body = body(
         place,
         "amounts-in-cents.md",
-        "# Amounts in cents\n\nAn amount is an integer number of cents, never a float.\n",
+        "Breaks the rule:\n- an amount that is a float\n",
     );
     let cents = version(&ran(
         place,
@@ -1403,7 +1418,7 @@ fn claims(place: &Place) -> &'static str {
     let decision_body = body(
         place,
         "money-is-an-integer.md",
-        "## Context\n\nFloats round.\n\n## Decision\n\nMoney is an integer of cents.\n",
+        "## Context\n\nFloats round.\n\n## Options\n\n1. Integers of cents.\n   - Good: each sum is exact.\n2. Floats.\n   - Bad: a sum loses cents.\n\n## Decision\n\nChosen option: 1, because each sum is exact.\n\n## Consequences\n\n- Good: money is an integer of cents.\n",
     );
     let origin = body(
         place,
@@ -2714,6 +2729,242 @@ fn starts(place: &Place) -> &'static str {
             .keys
             .sign_with(Path::new(&ada), "boom", signed.as_bytes());
         place.synced_by_hand(&[boom::entry::Event::of(signed, Some(&signature), &[])]);
+    }
+    "ada"
+}
+
+/// The example `tiers`: ada accepts the context `payments` with both tiers,
+/// `billing` with a testing tier and `search` with neither; an agent
+/// proposes a version of `payments` with a lighter testing tier, which
+/// waits with ada's note on its statement; and another program commits a
+/// tier of rule set 15, which counts for nothing
+/// (a-context-can-hold-its-own-planning-level).
+fn tiers(place: &Place) -> &'static str {
+    let ada = place.made();
+    let context = |name: &str, statement: &str, extra: &[&str]| {
+        let glob = format!("shop:src/{name}/**");
+        let mut args = vec!["propose", "context", name, statement, "--path", &glob];
+        args.extend(extra);
+        args.extend(["--provenance", "run-1"]);
+        version(&ran(place, &args))
+    };
+    let statement = "Payments charges a customer's card and refunds it.";
+    let payments = context(
+        "payments",
+        statement,
+        &["--testing-tier", "critical", "--planning-tier", "manual"],
+    );
+    place.accepted("payments", &payments, &ada);
+    let billing = context(
+        "billing",
+        "Billing issues the invoices.",
+        &["--testing-tier", "standard"],
+    );
+    place.accepted("billing", &billing, &ada);
+    let search = context("search", "Search finds the shop's goods.", &[]);
+    place.accepted("search", &search, &ada);
+    let waits = context(
+        "payments",
+        statement,
+        &[
+            "--testing-tier",
+            "standard",
+            "--planning-tier",
+            "manual",
+            "--amends",
+            &payments,
+        ],
+    );
+    place.noted(
+        &format!("payments@{waits}"),
+        0,
+        "Say why a refund needs fewer tests now.",
+    );
+    // A tier of rule set 15, before a context gave one.
+    let entry = boom::entry::Entry {
+        at: 1_763_424_000,
+        rules: boom::judge::TIERS - 1,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-2".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(
+                boom::claim::Proposal::context(
+                    "shipping",
+                    "Shipping sends each parcel.",
+                    None,
+                    None,
+                    &["shop:src/shipping/**".to_owned()],
+                )
+                .giving_tiers(None, Some(boom::tier::PlanningTier::Auto)),
+            ),
+            imported: None,
+            attach: Some(boom::entry::Attach {
+                repositories: vec!["shop".to_owned()],
+                contexts: Vec::new(),
+            }),
+            correlation: None,
+        },
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])]);
+    "ada"
+}
+
+/// The example `supersessions`: ada accepts two invariants and a decision
+/// of `shop`, and then an invariant that supersedes the three; an
+/// invariant that supersedes an accepted invariant and an accepted
+/// decision waits; and ada accepts a newer version of one of two claims
+/// that another version supersedes, so her accept of that version counts
+/// for nothing
+/// (boom-publishes-example-ledgers-that-its-tests-replay).
+fn supersessions(place: &Place) -> &'static str {
+    let ada = place.made();
+    let accepted = |kind: &str, name: &str, words: &str| {
+        let claim = place.of_shop(kind, name, words, &[]);
+        ran(place, &["accept", &claim, "--key", &ada]);
+        claim
+    };
+    let superseding = |name: &str, words: &str, claims: [(&str, &str); 2]| {
+        let given = claims.map(|(claim, reason)| format!("{claim}={reason}"));
+        place.of_shop(
+            "invariant",
+            name,
+            words,
+            &["--supersedes", &given[0], "--supersedes", &given[1]],
+        )
+    };
+    let three = place.three_of_shop(&ada);
+    let retiring = place.retiring(&three);
+    ran(place, &["accept", &retiring, "--key", &ada]);
+    // One version supersedes an invariant and a decision, and waits.
+    let shown = accepted(
+        "invariant",
+        "prices-are-shown-with-tax",
+        "Each price is shown with its tax.",
+    );
+    let monthly = accepted(
+        "decision",
+        "prices-change-each-month",
+        "The shop changes its prices one time each month.",
+    );
+    superseding(
+        "the-catalog-gives-each-price",
+        "Each price that a buyer sees is the catalog's price at that moment.",
+        [
+            (&shown, "The catalog's price holds its tax."),
+            (&monthly, "The catalog changes a price at any moment."),
+        ],
+    );
+    // One of the two claims that a version supersedes moves on, so ada's
+    // accept of the version, which another program commits, counts for
+    // nothing.
+    let stock = accepted(
+        "invariant",
+        "stock-is-counted-each-night",
+        "The stock is counted each night.",
+    );
+    let shelves = accepted(
+        "invariant",
+        "each-shelf-has-one-product",
+        "Each shelf holds one product.",
+    );
+    let counting = superseding(
+        "each-sale-changes-the-stock",
+        "Each sale changes the count of its product at once.",
+        [
+            (&stock, "Each sale counts the stock."),
+            (&shelves, "The count is by product, not by shelf."),
+        ],
+    );
+    let (name, version) = shelves.split_once('@').unwrap();
+    let next = place.amended(name, "Each shelf holds one product or none.", version);
+    place.accepted(name, &next, &ada);
+    let (name, version) = counting.split_once('@').unwrap();
+    place.append_by_hand(
+        &persons(
+            "ada",
+            boom::entry::Act::accepted(name, version),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&ada)),
+    );
+    "ada"
+}
+/// The example `deprecations`: ada accepts three claims of `shop` and two
+/// narratives, one of which includes the first claim; a version that amends
+/// the first waits; she takes the first and the third out of force in one
+/// act, and then the narrative that includes nothing. Another program's act
+/// on an old version of the second claim and on an accepted claim counts for
+/// nothing, and so does one of rule set 15
+/// (boom-supersede-retires-an-accepted-claim).
+fn deprecations(place: &Place) -> &'static str {
+    let ada = place.made();
+    let three = place.three_of_shop(&ada);
+    let narrative = |name: &str, title: &str, extra: &[&str]| {
+        let given = place.narrative(name, title, super::support::NARRATIVE, extra);
+        let narrative = format!("{name}@{}", version(&given));
+        ran(place, &["accept", &narrative, "--key", &ada]);
+        narrative
+    };
+    narrative(
+        "refunds-end-to-end",
+        "Refunds, end to end",
+        &["--includes", &three[0]],
+    );
+    let alone = narrative("how-a-clerk-refunds", "How a clerk refunds", &[]);
+    let (name, first) = three[0].split_once('@').unwrap();
+    place.amended(name, "No refund is over what its order cost.", first);
+    let why = "The shop gives no refund by hand any more.";
+    ran(
+        place,
+        &[
+            "deprecate",
+            &three[0],
+            &three[2],
+            "--reason",
+            why,
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &["deprecate", &alone, "--reason", why, "--key", &ada],
+    );
+    let kept = place.of_shop(
+        "invariant",
+        "a-price-holds-its-tax",
+        "A price holds its tax.",
+        &[],
+    );
+    ran(place, &["accept", &kept, "--key", &ada]);
+    let (name, second) = three[1].split_once('@').unwrap();
+    let newer = place.amended(
+        name,
+        "A refund names the payment that it gives back.",
+        second,
+    );
+    place.accepted(name, &newer, &ada);
+    for (claims, rules) in [
+        (vec![&kept, &three[1]], boom::judge::RULES),
+        (vec![&kept], 15),
+    ] {
+        let versions = claims
+            .into_iter()
+            .map(|claim| {
+                let (name, version) = claim.split_once('@').unwrap();
+                boom::entry::Named {
+                    name: name.to_owned(),
+                    version: version.to_owned(),
+                }
+            })
+            .collect();
+        let act = boom::entry::Act::Deprecated {
+            versions,
+            reason: why.to_owned(),
+        };
+        place.append_by_hand(&persons("ada", act, rules), Some(Path::new(&ada)));
     }
     "ada"
 }
@@ -4523,6 +4774,92 @@ fn context_terms_not_held(examples: &[(String, Value)]) -> Vec<String> {
     .collect()
 }
 
+/// Whether the claim of `signed`, the signed part of a proposal, gives its
+/// testing tier and its planning tier.
+fn tiers_given(signed: &Value) -> (bool, bool) {
+    let claim = &signed["claim"];
+    (
+        claim["testing_tier"].is_string(),
+        claim["planning_tier"].is_string(),
+    )
+}
+
+/// What the examples hold of a context's tiers.
+#[derive(Default)]
+struct TiersHeld {
+    /// Whether an accepted context gives both tiers.
+    both: bool,
+    /// Whether a context that counts gives one tier.
+    one: bool,
+    /// Whether a context that counts gives no tier.
+    neither: bool,
+    /// Whether a page gives a lighter tier.
+    lighter: bool,
+    /// Whether a proposal that gives a tier counts for nothing.
+    uncounted: bool,
+}
+
+impl TiersHeld {
+    /// Reads the proposals and the pages of `example`.
+    fn read(&mut self, example: &Value) {
+        let counted = counted_of(example);
+        let accepted = |name: &Value, version: &Value| {
+            example["tables"]["versions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|row| {
+                    row["name"] == *name
+                        && row["version"] == *version
+                        && row["status"] == "accepted"
+                })
+        };
+        for event in example["events"].as_array().into_iter().flatten() {
+            let signed = signed_of(event);
+            if signed["act"] != "proposed" {
+                continue;
+            }
+            let given = tiers_given(&signed);
+            if !counted.contains(&event["number"].as_u64().unwrap_or_default()) {
+                self.uncounted |= event["name"] == "v8.Proposed" && given != (false, false);
+                continue;
+            }
+            let claim = &signed["claim"];
+            if claim["kind"] != "context" {
+                continue;
+            }
+            match given {
+                (true, true) => self.both |= accepted(&claim["name"], &claim["version"]),
+                (false, false) => self.neither = true,
+                _ => self.one = true,
+            }
+        }
+        for page in example["pages"].as_array().into_iter().flatten() {
+            self.lighter |= page["lighter"]
+                .as_array()
+                .is_some_and(|lighter| !lighter.is_empty());
+        }
+    }
+
+    /// What no example holds of a context's tiers, in words.
+    fn not_held(&self) -> Vec<String> {
+        [
+            (self.both, "an accepted context that gives both tiers"),
+            (self.one, "a context that gives one tier"),
+            (self.neither, "a context that gives neither tier"),
+            (self.lighter, "a page that gives a lighter tier"),
+            (
+                self.uncounted,
+                "a proposal that gives a tier and counts for nothing",
+            ),
+        ]
+        .into_iter()
+        .filter(|(held, _)| !held)
+        .map(|(_, words)| words.to_owned())
+        .collect()
+    }
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -4557,13 +4894,16 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut removed_key_act = false;
     let mut correlated = false;
     let mut levels = Levels::default();
+    let mut tiers = TiersHeld::default();
     let mut intent_states = BTreeSet::new();
     let mut reopened = false;
     let mut superseded_intent = false;
     let mut second_intent = false;
     let mut uncounted_intent = false;
+    let mut leaving = false;
     for (_, example) in examples {
         levels.read(example);
+        tiers.read(example);
         for row in example["tables"]["intents"]
             .as_array()
             .into_iter()
@@ -4676,6 +5016,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             batch_noted |= batch["notes"]
                 .as_array()
                 .is_some_and(|notes| !notes.is_empty());
+            leaving |= batch["leaves_force"]
+                .as_array()
+                .is_some_and(|claims| !claims.is_empty());
         }
         for batch in example["closed"].as_array().into_iter().flatten() {
             closed_shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
@@ -4805,6 +5148,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         (sent, "a send"),
         (unsent, "a note not yet sent"),
         (batch_noted, "a batch that waits with a note"),
+        (leaving, "a batch that takes claims out of force"),
         (other_noted, "a page with a note of another version"),
         (passkey_act, "a person's act signed by a passkey"),
         (
@@ -4829,6 +5173,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing.extend(relationships_not_held(examples));
     missing.extend(context_terms_not_held(examples));
     missing.extend(map_not_held(examples));
+    missing.extend(tiers.not_held());
     for (held, words) in [
         (diagram, "a diagram"),
         (image, "an image"),
@@ -4918,7 +5263,7 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 }
 
 /// Together, the examples hold each of the twenty-three events that boom
-/// reads, an entry of each rule set from 0 to 15, an intent in each of its six states, with
+/// reads, an entry of each rule set from 0 to 16, an intent in each of its six states, with
 /// a reopen that counts, each of the six acts on an intent as the judge
 /// writes it, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -4930,7 +5275,8 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// each shape, with a batch that an accept closed and a batch that a
 /// reject closed, a send back that names a note and a drop, a note that its
 /// person's key signed, a note with no signature and a send back that names
-/// one, each of which counts, a send and a note not yet sent, a batch that waits with a note and a page with a
+/// one, each of which counts, a send and a note not yet sent, a batch that waits with a note,
+/// a batch that takes claims out of force and a page with a
 /// note of another version; a note on a
 /// claim that is not a narrative, a note on a statement, a note that
 /// holds selected words, and a version of a claim that is not a narrative
@@ -4942,14 +5288,15 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// claim at two levels, a proposed version, a claim that a narrative
 /// includes and a claim with an open note; a relationship of each form;
 /// each part of a term of a context, as [`context_terms_not_held`] names
-/// them; and each part of the context map, as [`map_not_held`] names them.
+/// them; each part of the context map, as [`map_not_held`] names them; and
+/// what [`TiersHeld`] holds of a context's tiers.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
-    assert_eq!(boom::judge::RULES, 15);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 24);
+    assert_eq!(boom::judge::RULES, 16);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(
@@ -5412,6 +5759,153 @@ fn a_waiting_batchs_note_that_no_example_holds() {
     assert_eq!(not_held(&examples), ["a batch that waits with a note"]);
 }
 
+/// With the `leaves_force` of each batch that waits emptied in every
+/// example, the check of what the examples hold names a batch that takes
+/// claims out of force.
+#[test]
+fn a_list_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for batch in example["waiting"].as_array_mut().into_iter().flatten() {
+            batch["leaves_force"] = Value::Array(Vec::new());
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a batch that takes claims out of force"]
+    );
+}
+
+/// Together, the examples hold a batch that waits whose `leaves_force`
+/// names an invariant and a decision, an accept that counts after which
+/// three claims of one version's list are superseded, an accept that
+/// counts for nothing whose judgment names the claim that moved on, and a
+/// `v1.Proposed` that counts whose `supersedes` is one object.
+#[test]
+fn supersessions_among_the_examples() {
+    let (mut waits, mut retired, mut moved_on, mut older) = (false, false, false, false);
+    for (_, example) in &examples() {
+        for batch in example["waiting"].as_array().into_iter().flatten() {
+            let kinds: Vec<&str> = batch["leaves_force"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|left| left["kind"].as_str())
+                .collect();
+            waits |= kinds.contains(&"invariant") && kinds.contains(&"decision");
+        }
+        let counted = counted_of(example);
+        let superseded = |claim: &str| {
+            example["tables"]["versions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|row| {
+                    claim
+                        == format!(
+                            "{}@{}",
+                            row["name"].as_str().unwrap(),
+                            row["version"].as_str().unwrap()
+                        )
+                        && row["status"] == "superseded"
+                })
+        };
+        // The claims that each version's list names, by the version.
+        let mut lists: std::collections::BTreeMap<String, Vec<String>> =
+            std::collections::BTreeMap::new();
+        for event in example["events"].as_array().into_iter().flatten() {
+            let number = event["number"].as_u64().unwrap();
+            let signed = signed_of(event);
+            let supersedes = &signed["claim"]["supersedes"];
+            older |= event["name"] == "v1.Proposed"
+                && supersedes.is_object()
+                && counted.contains(&number);
+            if let Some(list) = supersedes.as_array() {
+                lists.insert(
+                    signed["claim"]["version"].as_str().unwrap().to_owned(),
+                    list.iter()
+                        .map(|one| one["claim"].as_str().unwrap().to_owned())
+                        .collect(),
+                );
+            }
+            if signed["act"] != "accepted" {
+                continue;
+            }
+            let Some(list) = signed["version"].as_str().and_then(|at| lists.get(at)) else {
+                continue;
+            };
+            if counted.contains(&number) {
+                retired |= list.len() == 3 && list.iter().all(|claim| superseded(claim));
+            } else {
+                let judged = example["tables"]["judgments"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|row| row["seq"] == number)
+                    .unwrap();
+                let reason = judged["reason"].as_str().unwrap();
+                moved_on |= list
+                    .iter()
+                    .filter_map(|claim| Some((claim, claim.split_once('@')?.0)))
+                    .any(|(claim, name)| superseded(claim) && reason.contains(name));
+            }
+        }
+    }
+    assert!(
+        waits,
+        "no batch takes an invariant and a decision out of force"
+    );
+    assert!(retired, "no accept took three claims out of force");
+    assert!(
+        moved_on,
+        "no accept counts for nothing by a claim that moved on"
+    );
+    assert!(older, "no v1.Proposed holds one superseded claim");
+}
+
+/// Together, the examples hold a deprecation that counts and takes two
+/// claims out of force, which keep their accept, and one that counts for
+/// nothing, whose claims stay as they were.
+#[test]
+fn deprecations_among_the_examples() {
+    let (mut taken, mut refused) = (false, false);
+    for (_, example) in &examples() {
+        let counted = counted_of(example);
+        for event in example["events"].as_array().into_iter().flatten() {
+            let signed = signed_of(event);
+            if signed["act"] != "deprecated" {
+                continue;
+            }
+            assert_eq!(event["name"], "v8.Deprecated");
+            let rows: Vec<&Value> = signed["versions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|named| {
+                    example["tables"]["versions"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|row| {
+                            row["name"] == named["name"] && row["version"] == named["version"]
+                        })
+                        .unwrap()
+                })
+                .collect();
+            if counted.contains(&event["number"].as_u64().unwrap()) {
+                assert!(rows
+                    .iter()
+                    .all(|row| row["status"] == "deprecated" && row["decided_by"] == "ada"));
+                taken |= rows.len() == 2;
+            } else {
+                refused |= rows.iter().all(|row| row["status"] != "deprecated");
+            }
+        }
+    }
+    assert!(taken, "no deprecation takes two claims out of force");
+    assert!(refused, "no deprecation counts for nothing");
+}
+
 /// With the `others` of each page emptied in every example, the check of
 /// what the examples hold names a page with a note of another version.
 #[test]
@@ -5859,4 +6353,76 @@ fn the_intent_acts_of_the_example() {
         made.intent_head,
         events.last().unwrap()["number"].as_u64().unwrap()
     );
+}
+
+// The examples hold a context's tiers
+
+/// The example `tiers` holds an accepted context with both tiers, one with
+/// one and one with neither, the page of a version that waits, whose
+/// `lighter` names its one glob, and an uncounted `v8.Proposed` whose
+/// claim gives a tier.
+#[test]
+fn tiers_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "tiers")
+        .expect("examples/ holds tiers");
+    let accepted: std::collections::BTreeMap<String, (bool, bool)> = example["tables"]["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["status"] == "accepted")
+        .map(|row| {
+            let claim: Value = serde_json::from_str(row["proposal"].as_str().unwrap()).unwrap();
+            (
+                row["name"].as_str().unwrap().to_owned(),
+                tiers_given(&json!({ "claim": claim })),
+            )
+        })
+        .collect();
+    assert_eq!(accepted["payments"], (true, true));
+    assert_eq!(accepted["billing"], (true, false));
+    assert_eq!(accepted["search"], (false, false));
+    let lighter: Vec<&Value> = example["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|page| &page["lighter"])
+        .collect();
+    assert_eq!(
+        lighter,
+        [&json!([{
+            "tier": "testing_tier",
+            "glob": "shop:src/payments/**",
+            "from": "critical",
+            "to": "standard",
+        }])]
+    );
+    let counted = counted_of(&example);
+    let uncounted: Vec<&str> = example["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| !counted.contains(&event["number"].as_u64().unwrap()))
+        .map(|event| event["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(uncounted, ["v8.Proposed"]);
+    let mut held = TiersHeld::default();
+    held.read(&example);
+    assert_eq!(held.not_held(), Vec::<String>::new());
+}
+
+/// With the `lighter` of each page emptied, the check of what the examples
+/// hold names a page that gives a lighter tier.
+#[test]
+fn a_lighter_tier_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for page in example["pages"].as_array_mut().into_iter().flatten() {
+            if page.get("lighter").is_some() {
+                page["lighter"] = json!([]);
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a page that gives a lighter tier"]);
 }

@@ -1,6 +1,6 @@
 ---
 name: using-boom
-description: Read and cite the claims that Boom keeps for a repository, and know which acts are a person's. Use in a repository that Boom serves, when the text of a session's start names `boom rules`, before a design or a change that a rule, a decision or a term can bind, when asked what Boom holds about a subject, or before any `boom` command. Load proposing-claims to propose, and writing-narratives to explain a design.
+description: Read and cite the claims that Boom keeps for a repository, and know which acts are a person's. Use in a repository that Boom serves, when the text of a session's start names `boom rules`, before a design or a change that a rule, a decision or a term can bind, when asked what Boom holds about a subject, or before any `boom` command. Load proposing-claims to propose, writing-decisions to write a rule or a decision, and writing-narratives to explain a design.
 ---
 
 # Using Boom
@@ -124,6 +124,9 @@ written in the person's name:
 - `boom reject --send-back` and `boom reject --drop`: a person ends a
   round on a batch. A send back names each open note of the versions
   it rejects. A drop names no note.
+- `boom deprecate`: a person takes accepted claims out of force, with why
+  and with nothing in their place. Tell the person which claim ought to
+  leave, and why.
 - `boom note`: a person writes a note on one paragraph of a version of
   any claim, its statement or a paragraph of its body, and may give the
   words that the note is about with `--selected`. No key signs a note:
@@ -186,8 +189,9 @@ intent_show. It serves no person's act.
 
 You may propose versions. Load the skill `proposing-claims` before you
 propose an invariant, a decision, an assumption, a term, a context or a
-relationship. Its guide `context-maps.md` says how to draw and change a
-context map.
+relationship. Load `writing-decisions` too before you write a rule or a
+decision. The guide `context-maps.md` of `proposing-claims` says how to
+draw and change a context map.
 `proposing-claims` also says whether a finding is a claim at all, or
 goes into the change's OpenSpec design. Load it too before you run `boom supersede`. Run it only for a
 duplicate, or for a claim that another claim replaces, and never to get

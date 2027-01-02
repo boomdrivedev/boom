@@ -366,7 +366,7 @@ fn a_person_accepts_an_agents_proposal() {
     let ada = place.made();
     let version = place.proposed("money-has-currency", MONEY);
     let answer = place.accepted("money-has-currency", &version, &ada);
-    assert_eq!(answer["format"], "boom-accept/2");
+    assert_eq!(answer["format"], "boom-accept/3");
     assert_eq!(answer["status"], "accepted");
     assert_eq!(answer["by"], "ada");
     assert_eq!(place.status("money-has-currency", &version), "accepted");
@@ -496,7 +496,7 @@ fn three_accepted_together() {
     args.extend(targets.iter().map(String::as_str));
     args.extend(["--key", &ada]);
     let answer = place.json(&args);
-    assert_eq!(answer["format"], "boom-accept/2");
+    assert_eq!(answer["format"], "boom-accept/3");
     let accepted = answer["accepted"].as_array().unwrap();
     assert_eq!(accepted.len(), 3);
     assert_eq!(

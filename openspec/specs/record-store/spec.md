@@ -33,6 +33,20 @@ boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened t
 - **WHEN** `boom propose` runs where the drive's store holds no event, and no account's `host.toml` names the drive
 - **THEN** it exits 3 naming the store and saying `boom init` makes one, and no folder is made
 
+### Requirement: A drive's id has one form
+
+A drive's id SHALL be one ASCII letter, digit, `-` or `_`, or more of them, the form that `weir-drive-id` holds for each tool. Boom SHALL refuse any other id from `--drive` or `BOOM_DRIVE`, exit 2, before it opens or makes a store. In the store's id `boom_<drive>`, all after the first `_` SHALL be the drive's id (`a-store-of-a-drive-is-named-by-its-store-and-its-drive`).
+
+#### Scenario: An id of another form
+
+- **WHEN** `boom init --drive "d 1"` runs
+- **THEN** boom exits 2, names the id and the form, and makes no folder
+
+#### Scenario: An id that holds an underscore
+
+- **WHEN** a command names the drive `shop_two-b`
+- **THEN** its store is `boom_shop_two-b`, in `stores/boom_shop_two-b/`
+
 ### Requirement: A drive with no store is told the stores of its folder
 
 Where the drive has no entry, here or in the cloud, boom SHALL name the drive and, by drive, the stores of the other drives of the folder, which `BOOM_DRIVE=<drive>` reads. It SHALL offer `boom import ledger` for the ledger file `boom.sqlite` beside them only where no store of the folder holds its entries, and otherwise `boom init`. Boom SHALL tell a store that holds them by its first entry alone, which has the act hash of the file's first entry.
@@ -243,13 +257,13 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: An entry of a later rule set between good entries
 
-- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 16 and then an agent's `v1.Proposed` of rule set 10
-- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 16}`, and the store's log holds four events
+- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 17 and then an agent's `v1.Proposed` of rule set 10
+- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 17}`, and the store's log holds four events
 
 #### Scenario: A relationship and a term of a context of a later rule set
 
-- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 16 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 16 to another
-- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 16`
+- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 17 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 17 to another
+- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 17`
 
 #### Scenario: One log under two judges
 
@@ -258,8 +272,8 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: A ledger file with an entry of a later rule set
 
-- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 16
-- **THEN** it exits 3, naming entry 4 and rule set 16, and commits nothing
+- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 17
+- **THEN** it exits 3, naming entry 4 and rule set 17, and commits nothing
 
 ### Requirement: A skipped event leaves its leaf alone
 
@@ -451,7 +465,7 @@ The store SHALL hold the tables of the context map, `map_repositories`, `map_con
 
 ### Requirement: The tables of the book's pages are for a reader that runs no judge
 
-The store SHALL hold the tables of the book's pages, `levels`, `level_claims`, `page_paragraphs`, `page_claims`, `page_notes` and `page_relationships`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them. Each SHALL compute the levels and a version's page as it did.
+The store SHALL hold the tables of the book's pages, `levels`, `level_claims`, `page_paragraphs`, `page_claims`, `page_notes`, `page_relationships` and `page_tiers`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them. Each SHALL compute the levels and a version's page as it did.
 
 #### Scenario: A paragraph's row edited by hand
 
@@ -465,5 +479,5 @@ The store SHALL hold the tables of the book's pages, `levels`, `level_claims`, `
 
 #### Scenario: Tables of a boom that wrote no page
 
-- **WHEN** a store's tables were made by a boom that had none of the six tables, and a command of this boom reads the store
-- **THEN** the tables are built again from the whole log, and the rows of the six are those that a full replay gives
+- **WHEN** a store's tables were made by a boom that had none of the seven tables, and a command of this boom reads the store
+- **THEN** the tables are built again from the whole log, and the rows of the seven are those that a full replay gives

@@ -1153,8 +1153,24 @@ impl Place {
     }
 }
 
+/// The parts of a decision after its context, for a body whose context a
+/// test writes.
+macro_rules! after_context {
+    () => {
+        "\n## Options\n\n1. This way.\n   - Good: every part knows it.\n2. Another way.\n   - Bad: no part knows it.\n\n## Outcome\n\nChosen option: 1, because every part knows it.\n\n## Consequences\n\nEvery part follows it.\n"
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use after_context;
+
 /// A decision's body: its context, options, outcome and consequences.
-pub const DECISION: &str = "## Context\n\nThe shop needs one way.\n\n## Options\n\n1. This way.\n2. Another way.\n\n## Outcome\n\nThis way.\n\n## Consequences\n\nEvery part follows it.\n";
+pub const DECISION: &str = concat!("## Context\n\nThe shop needs one way.\n", after_context!());
+
+/// The body of a decision whose context is `context`, a heading with what
+/// stands under it.
+pub fn decision_of(context: &str) -> String {
+    format!("{context}{}", after_context!())
+}
 
 impl Place {
     /// A file holding a decision's body, its path as an argument.
@@ -1165,7 +1181,7 @@ impl Place {
 
 /// A body of a few lines, with a character past ASCII.
 pub const BODY: &str =
-    "# Money\n\nAn amount is a number and a currency,\nnever a number alone: 40.00 €.\n";
+    "Breaks the rule:\n- an amount that is a number alone,\n  with no currency: 40.00\n\nDoes not break it:\n- 40.00 €\n";
 
 impl Place {
     /// An agent's proposal of `statement` amending `base`, giving its
@@ -1589,6 +1605,18 @@ impl Numbers {
     }
 }
 
+/// The claims that the version `?@?` supersedes, in the order of its list,
+/// by the tables alone.
+const LEAVES: &str = "SELECT held.target_name, held.target_version, claims.kind, gone.statement, \
+     coalesce(json_extract(own.proposal, '$.supersedes[' || held.position || '].reason'), \
+     json_extract(own.proposal, '$.supersedes.reason')) \
+     FROM edges AS held \
+     JOIN versions AS own ON own.name = held.name AND own.version = held.version \
+     JOIN versions AS gone ON gone.name = held.target_name AND gone.version = held.target_version \
+     JOIN claims ON claims.name = gone.name AND claims.term = gone.term \
+     WHERE held.edge = 'supersedes' AND held.name = ? AND held.version = ? \
+     ORDER BY held.position";
+
 /// The batches that the rows of `db` give, by SQL alone and with no
 /// judge, as a page reads them: those that wait, each in the form of an
 /// example's `waiting`, and those that each act closed, in the form of its
@@ -1663,6 +1691,43 @@ pub fn batches_by_sql(db: &dyn boom::db::Db) -> (Vec<serde_json::Value>, Vec<ser
             "closed": named("NOT IN ('proposed', 'accepted')"),
             "notes": notes,
         });
+        // Each claim that the accept takes out of force, by the edges of the
+        // versions that it takes, each with the reason that its proposal
+        // gives, in a list or outside one.
+        let goes_on = |taken: &Value| {
+            remains
+                .iter()
+                .any(|left| left["claim"] == taken["claim"] && left["version"] == taken["version"])
+        };
+        let taken: Vec<Value> = batch["versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|taken| !goes_on(taken))
+            .cloned()
+            .collect();
+        let leaves: Vec<Value> = taken
+            .iter()
+            .flat_map(|taken| {
+                let (claim, version) = (
+                    taken["claim"].as_str().unwrap(),
+                    taken["version"].as_str().unwrap(),
+                );
+                read(LEAVES, &[claim.bind(), version.bind()])
+                    .into_iter()
+                    .map(move |row| {
+                        json!({
+                            "claim": row[0],
+                            "version": row[1],
+                            "kind": row[2],
+                            "statement": row[3],
+                            "reason": row[4],
+                            "by": format!("{claim}@{version}"),
+                        })
+                    })
+            })
+            .collect();
+        batch["leaves_force"] = json!(leaves);
         if !remains.is_empty() {
             batch["remains"] = json!(remains);
         }
@@ -1936,6 +2001,17 @@ pub fn page_by_sql(db: &dyn boom::db::Db, claim: &str, version: &str) -> serde_j
         page["relationship"] = serde_json::from_str(row[0].as_str().unwrap()).unwrap();
         page["line"] = row[1].clone();
     }
+    let tiers = read_rows(
+        db,
+        "SELECT testing_tier, planning_tier, lighter FROM page_tiers \
+         WHERE claim = ? AND version = ?",
+        &of_version,
+    );
+    if let Some(row) = tiers.first() {
+        page["testing_tier"] = row[0].clone();
+        page["planning_tier"] = row[1].clone();
+        page["lighter"] = serde_json::from_str(row[2].as_str().unwrap()).unwrap();
+    }
     page
 }
 
@@ -2097,4 +2173,80 @@ pub fn run_of(folder: &Path, version: &str) -> weir_resident::run::Run {
 /// test, in the state folder `folder` ([`run_of`]).
 pub fn run_in(folder: &Path) -> weir_resident::run::Run {
     run_of(folder, &boom::version::word())
+}
+
+/// Two invariants and a decision of `shop`, each its kind, its name, its
+/// statement and why `refund-within-payment` supersedes it.
+pub const RETIRED: [(&str, &str, &str, &str); 3] = [
+    (
+        "invariant",
+        "no-refund-over-the-total",
+        "No refund is over the total of its order.",
+        "It follows from this one.",
+    ),
+    (
+        "invariant",
+        "a-refund-names-its-payment",
+        "A refund names its payment.",
+        "The payment bounds the refund, so each refund names it.",
+    ),
+    (
+        "decision",
+        "refunds-are-checked-by-hand",
+        "A person checks each refund by hand.",
+        "The rule holds with no check by hand.",
+    ),
+];
+
+/// The invariant that supersedes the claims of [`RETIRED`].
+pub const RETIRING: &str = "refund-within-payment";
+
+/// What [`RETIRING`] says.
+pub const RETIRING_WORDS: &str = "A refund is never more than what is left of its payment.";
+
+impl Place {
+    /// An agent's proposal of a first version of the claim `name` of the
+    /// kind `kind`, bound to `shop`, giving `<name>@<version>`.
+    pub fn of_shop(&self, kind: &str, name: &str, statement: &str, extra: &[&str]) -> String {
+        let body = self.decision_body();
+        let mut args = vec!["propose", kind, name, statement, "--repository", "shop"];
+        if kind == "decision" {
+            args.extend(["--body", &body]);
+        }
+        args.extend(extra);
+        args.extend(["--provenance", "run-1"]);
+        let answer = self.json(&args);
+        format!("{name}@{}", answer["version"].as_str().unwrap())
+    }
+
+    /// The three claims of [`RETIRED`], each proposed by an agent and
+    /// accepted with `key`, each `<name>@<version>`.
+    pub fn three_of_shop(&self, key: &str) -> [String; 3] {
+        RETIRED.map(|(kind, name, statement, _)| {
+            let claim = self.of_shop(kind, name, statement, &[]);
+            self.json(&["accept", &claim, "--key", key]);
+            claim
+        })
+    }
+
+    /// An agent's proposal of a first version of [`RETIRING`] that
+    /// supersedes each of `claims`, a `<name>@<version>` of [`RETIRED`],
+    /// with its reason there, giving `<name>@<version>`.
+    pub fn retiring(&self, claims: &[String]) -> String {
+        let supersessions: Vec<String> = claims
+            .iter()
+            .map(|claim| {
+                let (_, _, _, reason) = RETIRED
+                    .into_iter()
+                    .find(|(_, name, _, _)| claim.starts_with(&format!("{name}@")))
+                    .unwrap();
+                format!("{claim}={reason}")
+            })
+            .collect();
+        let mut extra = Vec::new();
+        for supersession in &supersessions {
+            extra.extend(["--supersedes", supersession.as_str()]);
+        }
+        self.of_shop("invariant", RETIRING, RETIRING_WORDS, &extra)
+    }
 }

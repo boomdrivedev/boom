@@ -1,0 +1,33 @@
+# Spec Delta
+
+## ADDED Requirements
+
+### Requirement: Rule set 16 brings a context's tiers
+
+Boom SHALL count a `proposed` entry whose claim gives a testing tier or a planning tier only from rule set 16. Such an entry of an earlier rule set SHALL count for nothing, and boom SHALL say that a context gives its tiers from rule set 16. Boom SHALL judge each other entry of an earlier rule set as before.
+
+#### Scenario: A tier of rule set 15
+
+- **WHEN** another program commits a `v8.Proposed` event of rule set 15 of a context that gives a testing tier
+- **THEN** the entry counts for nothing, and `boom log --json` says that a context gives its tiers from rule set 16
+
+#### Scenario: A context of rule set 15
+
+- **WHEN** a log holds a proposal of rule set 15 of a context that gives no tier
+- **THEN** the entry counts
+
+## MODIFIED Requirements
+
+### Requirement: An entry names its rule set
+
+Each entry that boom writes SHALL name its rule set, `rules`, in its signed part, so that a signature covers it. An entry that names no rule set SHALL be of rule set 0. Boom SHALL commit no entry of a rule set later than the newest that it knows, and SHALL never record one that its store's log holds as not counted: the store's tables stop before it. `boom log --json` SHALL give each entry's `rules`.
+
+#### Scenario: A new entry names its rule set
+
+- **WHEN** a store is made and an agent proposes a claim
+- **THEN** `boom log --json` gives `rules` 16 for each entry, and each signed part holds `"rules":16` before `actor`
+
+#### Scenario: A rule set that this boom does not hold
+
+- **WHEN** the sync brings an entry of rule set 17 to a store of one entry
+- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 17}`, and its standard error says that a newer boom judges entry 2

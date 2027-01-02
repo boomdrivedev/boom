@@ -204,7 +204,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 ### Requirement: timber's policy gives boom's bump
 
-`.config/timber.toml`'s `[version]` SHALL give `features_always_bump_minor = true` and `breaking_always_bump_major = false`, the bump that `cliff.toml`'s `[bump]` gave each version up to `v0.43.3`: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. A case of `nix:test` SHALL report each key that the table does not give so.
+`.config/timber.toml`'s `[version]` SHALL give `features_always_bump_minor = true` and `breaking_always_bump_major = false`, the bump that `cliff.toml`'s `[bump]` gave each version up to `v0.43.3`: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0, and the major version from 1.0.0 on. A case of `nix:test` SHALL report each key that the table does not give so.
 
 #### Scenario: The bump as it lands
 
@@ -293,25 +293,25 @@ Each step of `boomdrivedev/sluice-action` in `sluice.yml` and `sluice-pr.yml` SH
 
 ### Requirement: Main's gate builds the program's archive for each system
 
-The gate of `main` in `.config/sluice.toml` SHALL require `program:dist-<system>` for x86_64-linux, aarch64-linux and aarch64-darwin where it requires any archive. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name for each a runner of GitHub's of that system. `[place]` SHALL name the pool `forge` for each, so no computer of ours builds one.
+The gate of `main` in `.config/sluice.toml` SHALL run `program:dist-<system>` for x86_64-linux and aarch64-linux by `after_merge`, so no merge waits for an archive. No machine of GitHub's builds the macOS archive. The gates of `main` and of each bolt SHALL name for each a runner of GitHub's of that system. `[place]` SHALL name the pool `forge` for each, so no computer of ours builds one.
 
 #### Scenario: The gates as they land
 
 - **WHEN** `nix:test` reads `.config/sluice.toml`
-- **THEN** `main` requires each archive, or none of the four, `main` and `bolt/*` each name its system, each is placed on `forge`, whose runners are `ubuntu-24.04`, `ubuntu-24.04-arm` and `macos-15`, and the case reports nothing
+- **THEN** `main` requires each archive, or none, `main` and `bolt/*` each name its system, each is placed on `forge`, whose runners are `ubuntu-24.04` and `ubuntu-24.04-arm`, and the case reports nothing
 
 #### Scenario: An archive that deneb would build
 
-- **WHEN** the case reads, each in place of the tree's policy, one whose bolts build `program:dist-aarch64-darwin` on `macos-arm64`, one that places it on `hosts`, and one whose `main` requires each other archive and not it
+- **WHEN** the case reads, each in place of the tree's policy, one whose bolts build `program:dist-aarch64-linux` on `macos-arm64`, one that places it on `hosts`, and one whose `main` requires each other archive and not it
 - **THEN** it reports a line for each, naming the table and the task
 
 ### Requirement: Main's gate requires every archive or none
 
-The four archives are `site:archive` and `program:dist-<system>` for each system. From 28 December 2026, until a sluice that gives the new address of moon's plugins runs in GitHub's jobs, the gate of `main` SHALL require none of them. After that it SHALL require all four, and at no time some of them.
+The archives are `site:archive` and `program:dist-<system>` for each Linux system. The gate of `main` SHALL require all of them or none, and at no time some of them.
 
 #### Scenario: A gate with some of the archives
 
-- **WHEN** `nix:test` reads, each in place of the tree's policy, one whose `main` requires each archive but `program:dist-aarch64-darwin`, and one whose `main` requires the program's archives and not `site:archive`
+- **WHEN** `nix:test` reads, each in place of the tree's policy, one whose `main` requires each archive but `program:dist-aarch64-linux`, and one whose `main` requires the program's archives and not `site:archive`
 - **THEN** it reports a line for each, naming `[branches.main]`, `require` and the task that is missing
 
 ### Requirement: timber takes the program's archives on the pool's verdicts

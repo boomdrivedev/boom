@@ -10,14 +10,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::{
-    actor_words, binds, body_text, escape, made_in, markdown, no_form_hint, note_box, note_form,
-    note_writer, shell, time_words, Context, Shell, View, CLAIMS, DECISIONS, IMAGES, RULES, TERMS,
+    actor_words, binds, body_text, escape, late_html, leaving_html, made_in, markdown,
+    no_form_hint, note_box, note_form, note_writer, shell, time_words, Context, Shell, View,
+    CLAIMS, DECISIONS, IMAGES, RULES, TERMS,
 };
 use crate::claim::{Kind, Origin};
 use crate::judge::{Claim, State, Status, Version};
 use crate::relationship::{Piece, Relationship};
 use crate::settings::Signing;
 use crate::store;
+use crate::tier::{self, Lighter, Tier};
 use crate::view::{ClaimLevel, Held, LevelClaims};
 use crate::Failure;
 
@@ -896,6 +898,10 @@ pub fn claim_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    let deprecated = store::deprecations(conn)?;
+    main.push_str(&super::deprecated_html(
+        deprecated.get(&(claim.name.clone(), version.to_owned())),
+    ));
     main.push_str(&made_in::made_in_html(base, shown));
     let waiting = crate::batch::waiting(conn, context.signing.person())?;
     // The versions that count: the accepted and the proposed ones.
@@ -926,6 +932,9 @@ pub fn claim_page(
         );
     }
     if shown.status == Status::Proposed {
+        if let Some(tiers) = &page.tiers {
+            main.push_str(&lighter_html(&tiers.lighter));
+        }
         let _ = writeln!(
             main,
             "<div class=\"waiting frame\"><p><span class=\"mark\">proposed, binds nothing</span> A person accepts it or rejects it in a terminal, with their key:</p><pre class=\"command\">boom accept {at}{key}</pre><pre class=\"command\">boom reject {at} --reason \"&lt;why&gt;\"{key}</pre></div>",
@@ -948,6 +957,13 @@ pub fn claim_page(
             );
         }
     }
+    // The claims that its accept takes out of force, or took.
+    let leaving = crate::batch::leaving(&state, [(claim.name.as_str(), version.as_str())]);
+    let said = match shown.status {
+        Status::Proposed => super::takes_words(leaving.len()),
+        _ => "It supersedes:".to_owned(),
+    };
+    main.push_str(&leaving_html(&leaving, &said, true, base));
     if page.paragraphs.len() > 1 {
         main.push_str("<div class=\"body\">\n");
         for paragraph in page
@@ -1003,20 +1019,33 @@ pub fn claim_page(
             .iter()
             .map(|crossing| crossing.term.clone())
             .collect();
-        main.push_str(&edges_html(&state, "Its contexts", &contexts, base));
-        main.push_str(&edges_html(&state, "The terms that cross it", &terms, base));
+        main.push_str(&edges_html(conn, &state, "Its contexts", &contexts, base)?);
+        main.push_str(&edges_html(
+            conn,
+            &state,
+            "The terms that cross it",
+            &terms,
+            base,
+        )?);
     }
-    main.push_str(&edges_html(&state, "Sources", &shown.proposal.source, base));
     main.push_str(&edges_html(
+        conn,
+        &state,
+        "Sources",
+        &shown.proposal.source,
+        base,
+    )?);
+    main.push_str(&edges_html(
+        conn,
         &state,
         "The claims it changes",
         &shown.proposal.changes,
         base,
-    ));
-    main.push_str(&naming_html(&state, claim, base));
+    )?);
+    main.push_str(&naming_html(conn, &state, claim, base)?);
     main.push_str(&origin_html(&shown.proposal.origin));
     main.push_str(&included_html(conn, &state, name, base)?);
-    main.push_str(&history_html(claim));
+    main.push_str(&history_html(claim, &deprecated));
     let registered = repositories_of(conn)?;
     let levels = crate::view::claim_levels(&state, Of::Claims.kinds(), &registered);
     let filters = Filters {
@@ -1045,31 +1074,26 @@ pub fn claim_page(
     Ok(shell(&page, &main))
 }
 
-/// A link to `name@meant`, marked out of date where another version of
-/// it is accepted now.
-fn edge_link(state: &State, name: &str, meant: &str, base: &str) -> String {
+/// A link to `name@meant`, marked out of date as [`store::link`] says.
+fn edge_link(conn: &dyn Db, name: &str, meant: &str, base: &str) -> Result<String, Failure> {
     let mut html = format!(
         "<a href=\"{base}/claims/{at}\"><code>{at}</code></a>",
         at = format!("{}@{}", escape(name), escape(meant))
     );
-    // A word can have several terms: the one that holds `meant` counts.
-    let standing = state
-        .holding(name, meant)
-        .and_then(|claim| claim.standing.clone());
-    if let Some(now) = standing.filter(|now| now != meant) {
-        let _ = write!(
-            html,
-            " · <span class=\"late\">out of date: accepted now {}</span>",
-            escape(&now)
-        );
-    }
-    html
+    html.push_str(&late_html(&store::link(conn, name, meant)?));
+    Ok(html)
 }
 
 /// The edges of a version to other claims, under `title`.
-fn edges_html(state: &State, title: &str, edges: &[String], base: &str) -> String {
+fn edges_html(
+    conn: &dyn Db,
+    state: &State,
+    title: &str,
+    edges: &[String],
+    base: &str,
+) -> Result<String, Failure> {
     if edges.is_empty() {
-        return String::new();
+        return Ok(String::new());
     }
     let mut html = format!("<h2>{title}</h2>\n<ul class=\"edges\">\n");
     for edge in edges {
@@ -1082,22 +1106,21 @@ fn edges_html(state: &State, title: &str, edges: &[String], base: &str) -> Strin
             let _ = writeln!(
                 html,
                 "<li>{} {statement}</li>",
-                edge_link(state, name, meant, base)
+                edge_link(conn, name, meant, base)?
             );
         }
     }
     html.push_str("</ul>\n");
-    html
+    Ok(html)
 }
 
 /// The claims whose accepted or proposed version names `claim`, each
-/// with the version meant, marked out of date where it is not the
-/// accepted one.
-fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
+/// with the version meant, marked out of date as [`store::link`] says.
+fn naming_html(conn: &dyn Db, state: &State, claim: &Claim, base: &str) -> Result<String, Failure> {
     let mut naming = crate::view::naming(state, &claim.name);
     naming.retain(|found| claim.version(&found.meant).is_some());
     if naming.is_empty() {
-        return String::new();
+        return Ok(String::new());
     }
     let mut html =
         String::from("<h2>The claims that name it</h2>\n<ul class=\"edges\" id=\"named-by\">\n");
@@ -1108,18 +1131,7 @@ fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
             "changes it"
         };
         let name = escape(&found.claim.name);
-        let mut late = String::new();
-        if claim
-            .standing
-            .as_deref()
-            .is_some_and(|now| now != found.meant)
-        {
-            let _ = write!(
-                late,
-                " · <span class=\"late\">out of date: accepted now {}</span>",
-                claim.standing.as_deref().map(escape).unwrap_or_default()
-            );
-        }
+        let late = late_html(&store::link(conn, &claim.name, &found.meant)?);
         let _ = writeln!(
             html,
             "<li data-claim=\"{name}\">{kind} <a href=\"{base}/claims/{name}@{v}\"><code>{name}@{v}</code></a> {status} · {how}, on <code>@{meant}</code>{late}</li>",
@@ -1130,7 +1142,7 @@ fn naming_html(state: &State, claim: &Claim, base: &str) -> String {
         );
     }
     html.push_str("</ul>\n");
-    html
+    Ok(html)
 }
 
 /// The origin of a version: a kept file by its name, its fingerprint
@@ -1274,9 +1286,54 @@ fn language_html(state: &State, name: &str, base: &str) -> String {
     html
 }
 
-/// A context's globs, each accepted relationship that names it, and each
-/// accepted claim that binds it, by kind, but its terms, which
-/// [`language_html`] gives.
+/// What the page says, before a person's accept of a version of a context
+/// that waits, of the paths that get a lighter tier by it: each glob whose
+/// paths can get one, with what gives the tier now and what gives it
+/// after, from the judge's `lighter`, and what keeps a path at a stricter
+/// tier; or that no path gets one. Boom reads no repository and no policy
+/// file, so it names globs, and says where the file's tier decides.
+pub(super) fn lighter_html(lighter: &[Lighter]) -> String {
+    if lighter.is_empty() {
+        return "<p class=\"lighter\">No path gets a lighter tier by this accept.</p>\n".to_owned();
+    }
+    // Each end of an item: the tier that a version gives with what it
+    // does, or the policy file's, which can be any tier.
+    let end = |given: Option<&str>, does: Option<&str>, files: &str| {
+        format!(
+            "<b>{}</b> ({})",
+            given.unwrap_or(tier::POLICY_FILES),
+            does.unwrap_or(files)
+        )
+    };
+    let mut html = String::from(
+        "<div class=\"lighter\"><p>The accept can give the paths of these globs a lighter tier:</p>\n<ul class=\"edges\">\n",
+    );
+    for item in lighter {
+        let _ = writeln!(
+            html,
+            "<li><code>{}</code>: {} from {} to {}</li>",
+            escape(&item.glob),
+            item.words,
+            end(item.from, item.from_does, "where the file's is stricter"),
+            end(item.to, item.to_does, "where the file's is lighter"),
+        );
+    }
+    html.push_str("</ul>\n<p class=\"hint\">A path keeps a stricter tier that another context or a pattern of the policy file gives it. A path that another glob of this version owns takes this version's tier.</p></div>\n");
+    html
+}
+
+/// One tier of a context's version: its name, what a tier of its kind
+/// says, the tier or the policy file's, and what that tier does.
+fn tier_html<T: Tier>(given: Option<T>) -> String {
+    format!(
+        "<li>{}, {}: <b>{}</b> ({})</li>\n",
+        T::WORDS,
+        T::SAYS,
+        tier::words(given),
+        tier::does(given)
+    )
+}
+
 fn context_html(
     conn: &dyn Db,
     state: &State,
@@ -1284,7 +1341,11 @@ fn context_html(
     shown: &Version,
     base: &str,
 ) -> Result<String, Failure> {
-    let mut html = String::from("<h2>Globs</h2>\n");
+    let mut html = format!(
+        "<h2>Tiers</h2>\n<ul class=\"edges tiers\">\n{}{}</ul>\n<h2>Globs</h2>\n",
+        tier_html(shown.proposal.testing_tier),
+        tier_html(shown.proposal.planning_tier)
+    );
     if shown.proposal.paths.is_empty() {
         html.push_str("<p class=\"hint\">It owns no glob.</p>\n");
     } else {
@@ -1369,9 +1430,12 @@ fn closed_in(claim: &Claim, at: usize) -> Option<u64> {
     }
 }
 
+/// Each version that a person deprecated, with the act that did.
+type Deprecations = BTreeMap<(String, String), store::Deprecation>;
+
 /// "History": each version that is neither proposed nor accepted, with
 /// its status, the entry that closed it, the person and why.
-fn history_html(claim: &Claim) -> String {
+fn history_html(claim: &Claim, deprecated: &Deprecations) -> String {
     let closed: Vec<String> = claim
         .versions
         .iter()
@@ -1384,13 +1448,17 @@ fn history_html(claim: &Claim) -> String {
                 version.status.as_str(),
                 v = version.proposal.version
             );
-            if let Some(seq) = closed_in(claim, at) {
+            let act = deprecated.get(&(claim.name.clone(), version.proposal.version.clone()));
+            if let Some(seq) = act.map_or_else(|| closed_in(claim, at), |act| Some(act.entry)) {
                 let _ = write!(line, " in entry {seq}");
             }
             if let Some(by) = &version.decided_by {
                 let _ = write!(line, " · {} by {}", version.decided_word(), escape(by));
             }
-            if let Some(why) = &version.reason {
+            if let Some(act) = act {
+                let _ = write!(line, " · deprecated by {}", escape(&act.by));
+            }
+            if let Some(why) = act.map(|act| &act.reason).or(version.reason.as_ref()) {
                 let _ = write!(line, " · why: {}", escape(why));
             }
             line.push_str("</li>");
