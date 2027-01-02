@@ -1,0 +1,4 @@
+format = 4
+
+[tier.critical.stable]
+soak_time = "99999999999999999999d"

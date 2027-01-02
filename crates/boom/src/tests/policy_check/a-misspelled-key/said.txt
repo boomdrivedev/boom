@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml, line 5: tier.critical.stable has no key aprovers: did you mean approvers?

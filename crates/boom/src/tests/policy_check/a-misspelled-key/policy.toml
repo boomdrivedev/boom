@@ -1,0 +1,5 @@
+format = 4
+
+[tier.critical.stable]
+policy = "manual"
+aprovers = ["@release"]

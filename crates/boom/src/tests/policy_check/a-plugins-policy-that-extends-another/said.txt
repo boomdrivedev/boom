@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml, line 3: the policy takes no extends: A plugin's policy holds format, plugin and its tiers' gates alone, so it only adds.

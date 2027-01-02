@@ -1,0 +1,9 @@
+format = 4
+
+[tier.standard.stable]
+require = ["#check-slow"]
+policy = "auto"
+
+[tier.critical.stable]
+require = ["#check-slow"]
+policy = "sometimes"

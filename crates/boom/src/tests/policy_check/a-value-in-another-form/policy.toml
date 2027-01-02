@@ -1,0 +1,4 @@
+format = 4
+
+[tier.low.stable]
+soak_time = "two days"
