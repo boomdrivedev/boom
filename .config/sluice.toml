@@ -35,13 +35,13 @@ github = { workflow = ".github/workflows/sluice.yml", ref = "refs/heads/main" }
 github = { workflow = ".github/workflows/sluice.yml", action = "4e71149c7988746430c95e2d45870e3775527e7b" } # sluice-f06eab7
 signer = "forge"
 runners = { linux-x64 = "ubuntu-24.04", linux-arm64 = "ubuntu-24.04-arm" }
-setup = ["devenv", "proto"]
+setup = "proto"
 
 # A key names a check as a branch requires it, a tag or a task.
 [place]
-"#check-static" = ["forge"]
+"#check-static" = ["hosts"]
 "#check-fast" = ["hosts"]
-"#check-openspec" = ["forge"]
+"#check-openspec" = ["hosts"]
 "nix:*" = ["hosts"]
 # gh has a login on a host and none in the pool.
 "root:pins" = ["hosts"]
@@ -76,8 +76,6 @@ remote = "origin"
 
 # Only the pool has a runner for these systems.
 [branches."bolt/*".systems_for]
-"#check-static" = ["linux-x64"]
-"#check-openspec" = ["linux-x64"]
 "site:archive" = ["linux-x64"]
 "program:dist-x86_64-linux" = ["linux-x64"]
 "program:dist-aarch64-linux" = ["linux-arm64"]
@@ -108,8 +106,6 @@ remote = "origin"
 reviews = 0
 
 [branches.main.systems_for]
-"#check-static" = ["linux-x64"]
-"#check-openspec" = ["linux-x64"]
 "site:archive" = ["linux-x64"]
 "program:dist-x86_64-linux" = ["linux-x64"]
 "program:dist-aarch64-linux" = ["linux-arm64"]
