@@ -79,6 +79,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "only a person rejects, in their own terminal, signing with their security key",
     ),
     (
+        "deprecate",
+        "only a person takes an accepted claim out of force, in their own terminal, signing with their security key",
+    ),
+    (
         "verify",
         "it checks the whole log and builds the views again, a check a person or a host's schedule runs",
     ),

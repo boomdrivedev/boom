@@ -127,6 +127,7 @@ raw_event!(Appended, v1::Appended);
 raw_event!(V5Proposed, v5::Proposed);
 raw_event!(V7Proposed, v7::Proposed);
 raw_event!(V8Proposed, v8::Proposed);
+raw_event!(Deprecated, v8::Deprecated);
 raw_event!(IntentProposed, v6::IntentProposed);
 raw_event!(IntentAnswered, v7::IntentAnswered);
 raw_event!(IntentMarkedDone, v6::IntentMarkedDone);
@@ -157,6 +158,7 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         <V5Proposed as livestore_schema::Event>::NAME => V5Proposed(args).into(),
         <V7Proposed as livestore_schema::Event>::NAME => V7Proposed(args).into(),
         <V8Proposed as livestore_schema::Event>::NAME => V8Proposed(args).into(),
+        <Deprecated as livestore_schema::Event>::NAME => Deprecated(args).into(),
         <IntentProposed as livestore_schema::Event>::NAME => IntentProposed(args).into(),
         <IntentAnswered as livestore_schema::Event>::NAME => IntentAnswered(args).into(),
         <IntentMarkedDone as livestore_schema::Event>::NAME => IntentMarkedDone(args).into(),
@@ -334,6 +336,7 @@ pub fn schema() -> SchemaBuilder {
         .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V7Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V8Proposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<Deprecated, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentMarkedDone, _>(|raw, context| materialize_in(raw.0, context))

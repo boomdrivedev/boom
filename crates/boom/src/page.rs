@@ -763,6 +763,10 @@ pub fn narrative_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    let deprecated = store::deprecations(conn)?;
+    main.push_str(&deprecated_html(
+        deprecated.get(&(claim.name.clone(), shown.proposal.version.clone())),
+    ));
     main.push_str(&made_in::made_in_html(base, shown));
     // The Figures control goes here, once the page is written and holds
     // a figure.
@@ -1111,6 +1115,21 @@ fn late_html(link: &store::Link) -> String {
     format!(
         " · <span class=\"late\">out of date: {}</span>",
         escape(&words)
+    )
+}
+
+/// Who deprecated the version that a page gives, when and why; nothing
+/// where nobody did.
+fn deprecated_html(act: Option<&store::Deprecation>) -> String {
+    let Some(act) = act else {
+        return String::new();
+    };
+    format!(
+        "<p class=\"meta deprecated\">deprecated by {} on {} in entry {} · why: {}</p>\n",
+        escape(&act.by),
+        &time_words(act.at)[..10],
+        act.entry,
+        escape(&act.reason)
     )
 }
 

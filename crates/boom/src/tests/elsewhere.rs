@@ -132,6 +132,10 @@ fn each_command_that_writes_is_refused() {
         (&["accept", &waits], &signed),
         (&["accept", "--waiting"], &signed),
         (&["reject", &waits, "--reason", "Not now."], &signed),
+        (
+            &["deprecate", &money, "--reason", "Nobody works by it."],
+            &signed,
+        ),
         (&["note", &money, "--paragraph", "0", "Say which."], &[]),
         (&["send"], &[]),
         (

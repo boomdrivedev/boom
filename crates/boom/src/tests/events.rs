@@ -1516,6 +1516,10 @@ impl Seeded {
                 versions: (0..1 + self.below(3)).map(|_| self.named()).collect(),
                 reason: self.words(),
             },
+            18 => Act::Deprecated {
+                versions: (0..1 + self.below(3)).map(|_| self.named()).collect(),
+                reason: self.words(),
+            },
             6 => Act::Noted {
                 name: self.kebab(),
                 version: self.hex(12),
@@ -1649,9 +1653,16 @@ impl Seeded {
             signers_last_act: s.some(|s| s.hex(64)),
         });
         let act = self.act(which);
+        // Only a person deprecates a claim, and its event has no form for an
+        // agent's.
+        let actor = match act {
+            boom::entry::Act::Deprecated { .. } => boom::entry::Actor::Person(self.kebab()),
+            _ => actor,
+        };
         // A send names its rule set, and names no read: no key signs it.
         // A key's add or removal, and a person's answer, mark done, reopen
-        // or cancel of an intent, names its rule set and its read: a
+        // or cancel of an intent, and a deprecation, name their rule set and
+        // their read: a
         // person's key signs it. A version of an intent names its rule set.
         let (rules, read) = match act {
             boom::entry::Act::Sent { .. } | boom::entry::Act::IntentProposed { .. } => (
@@ -1663,7 +1674,8 @@ impl Seeded {
             | boom::entry::Act::IntentAnswered { .. }
             | boom::entry::Act::IntentMarkedDone { .. }
             | boom::entry::Act::IntentReopened { .. }
-            | boom::entry::Act::IntentCanceled { .. } => (
+            | boom::entry::Act::IntentCanceled { .. }
+            | boom::entry::Act::Deprecated { .. } => (
                 rules.max(1),
                 read.or_else(|| {
                     Some(boom::entry::Read {
@@ -1838,7 +1850,7 @@ fn every_entry_that_boom_writes() {
     let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
         std::collections::BTreeMap::new();
     let mut entries = 0;
-    for which in 0..18 {
+    for which in 0..19 {
         for _ in 0..200 {
             let entry = seeded.entry(which);
             let signed = entry.signed_part();
@@ -1972,7 +1984,7 @@ fn every_entry_that_boom_writes() {
         }
     }
     assert!(missed.is_empty(), "{}", missed.join("\n"));
-    assert_eq!(entries, 3600);
+    assert_eq!(entries, 3800);
 }
 
 /// The JSON Pointer of each object of `value`, at `at`, but those within
@@ -2005,7 +2017,7 @@ fn objects_of(value: &Value, at: &str, found: &mut Vec<String>) {
 #[test]
 fn each_act_reads_past_a_field_at_each_depth() {
     let mut seeded = Seeded(0x0b00_f1e1);
-    for which in 0..18 {
+    for which in 0..19 {
         for _ in 0..50 {
             let entry = seeded.entry(which);
             let signed: Value = serde_json::from_str(&entry.signed_part()).unwrap();

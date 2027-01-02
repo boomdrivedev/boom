@@ -316,6 +316,28 @@ fn the_same_numbers_as_boom_rules() {
     );
 }
 
+/// A rule that a person took out of force is in none of the numbers.
+#[test]
+fn a_deprecated_rule_at_a_start() {
+    let place = Place::new();
+    let (ada, folder) = sluice(&place);
+    let counted = || {
+        let given = hook(&place, "session-start", &started("s-1", &folder, "startup"));
+        answer(&given)["systemMessage"].as_str().unwrap().to_owned()
+    };
+    assert!(counted().starts_with("Boom: 4 claims for sluice"));
+    let version = place.show(QUEUE)["accepted"].as_str().unwrap().to_owned();
+    place.json(&[
+        "deprecate",
+        &format!("{QUEUE}@{version}"),
+        "--reason",
+        "The queue is gone.",
+        "--key",
+        &ada,
+    ]);
+    assert!(counted().starts_with("Boom: 3 claims for sluice"));
+}
+
 #[test]
 fn many_rules_at_a_start() {
     let place = Place::new();

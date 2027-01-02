@@ -685,6 +685,28 @@ enum Command {
         #[arg(long, hide = true)]
         key: Option<PathBuf>,
     },
+    /// Take one or more accepted versions of claims of any kind out of
+    /// force, with one reason and nothing in their place, as a person, in
+    /// one entry that their security key signs one time: every version, or
+    /// none. Each is `deprecated` from then on, and its claim has no
+    /// accepted version and binds nothing. Before the key signs, boom gives
+    /// each claim, the reason and each version that still names it. A
+    /// context goes only with each relationship and each term that names
+    /// it. No agent deprecates a claim.
+    Deprecate {
+        /// The accepted versions, each `<name>@<version>`.
+        #[arg(value_name = "TARGET", required = true)]
+        targets: Vec<String>,
+        /// Why they leave force, in one line.
+        #[arg(long, value_name = "TEXT")]
+        reason: Option<String>,
+        /// The person's security key; by default the key of Boom's settings.
+        #[arg(long)]
+        key: Option<PathBuf>,
+        /// Refused: only a person deprecates a claim.
+        #[arg(long, hide = true, value_name = "TEXT")]
+        provenance: Option<String>,
+    },
     /// Propose a version that supersedes the accepted version of a claim:
     /// an agent's, naming its provenance, or a person's, signed with their
     /// key. The version is a first version of a new claim, or a version of
@@ -2285,6 +2307,26 @@ fn execute(
                 ));
             }
             withdraw(&path?, &targets, reason, provenance, person, env)
+        }
+        Command::Deprecate {
+            targets,
+            reason,
+            key,
+            provenance,
+        } => {
+            if provenance.is_some() {
+                return Err(Failure::refused(
+                    "only a person deprecates a claim: boom deprecate takes the person's --key and no --provenance",
+                ));
+            }
+            deprecate(
+                &path?,
+                &targets,
+                reason,
+                person_key(key.as_deref(), env)?.as_ref(),
+                keys,
+                env,
+            )
         }
         Command::Show {
             target,
@@ -6625,6 +6667,138 @@ fn withdraw(
     Ok(closed_answer("withdraw", &versions, &state, written.seq()))
 }
 
+/// `boom deprecate`: one or more accepted versions taken out of force by a
+/// person, with one reason and nothing in their place, in one entry that
+/// the key signs one time
+/// (boom-supersede-retires-an-accepted-claim).
+fn deprecate(
+    path: &Location,
+    targets: &[String],
+    reason: Option<String>,
+    key: Option<&Key>,
+    keys: &dyn Keys,
+    env: &Env,
+) -> Result<Answer, Failure> {
+    let versions = named_targets("deprecate", targets)?;
+    let Some(key) = key else {
+        return Err(Failure::refused(
+            "only a person deprecates a claim: boom deprecate takes the person's --key, or the key in Boom's settings",
+        ));
+    };
+    let Some(reason) = reason.filter(|reason| !reason.trim().is_empty()) else {
+        return Err(Failure::refused(
+            "a deprecation gives its reason, with --reason",
+        ));
+    };
+    let mut store = Store::open_to_write(path)?;
+    let signer = keys.signer(key)?;
+    // What still names each claim, but for a version that the act takes.
+    let naming: Vec<Vec<store::NamedBy>> = store.read(|conn| {
+        versions
+            .iter()
+            .map(|named| {
+                let mut naming = store::named_by(conn, &named.name, &named.version)?;
+                naming.retain(|by| {
+                    !versions
+                        .iter()
+                        .any(|taken| taken.name == by.name && taken.version == by.version)
+                });
+                Ok(naming)
+            })
+            .collect::<Result<_, Failure>>()
+    })?;
+    let mut scope = Scope::names(versions.iter().map(|named| named.name.clone()));
+    scope.deprecated = scope.names.clone();
+    let mut by = String::new();
+    let (written, state) = write_told(&mut store, &scope, Some(signer.as_ref()), &[], |state| {
+        by = person_of(state, signer.as_ref(), key)?;
+        let entry = Entry {
+            at: env.clock.now(),
+            rules: crate::judge::RULES,
+            read: None,
+            actor: Actor::Person(by.clone()),
+            act: Act::Deprecated {
+                versions: versions.clone(),
+                reason: reason.clone(),
+            },
+        };
+        Ok((entry, deprecate_told(state, &versions, &naming, &reason)))
+    })?;
+    let seq = written.seq();
+    let mut listed = Vec::with_capacity(versions.len());
+    let mut words = String::new();
+    for (named, naming) in versions.iter().zip(&naming) {
+        let claim = state
+            .holding(&named.name, &named.version)
+            .expect("a version deprecated is in the state");
+        let status = claim
+            .version(&named.version)
+            .expect("a version deprecated is in the state")
+            .status
+            .as_str();
+        words.push_str(&format!("{}@{} is {status}\n", named.name, named.version));
+        for by in naming {
+            words.push_str(&format!("  still there: {}\n", by.words()));
+        }
+        listed.push(json!({
+            "claim": named.name,
+            "version": named.version,
+            "kind": claim.kind.as_str(),
+            "status": status,
+            "named_by": naming
+                .iter()
+                .map(|by| json!({
+                    "how": by.how,
+                    "kind": by.kind,
+                    "claim": by.name,
+                    "version": by.version,
+                    "status": by.status,
+                }))
+                .collect::<Vec<_>>(),
+        }));
+    }
+    words.push_str(&format!("deprecated by {by}: {reason}, by entry {seq}\n"));
+    Ok(Answer {
+        json: json!({
+            "format": "boom-deprecate/1",
+            "deprecated": listed,
+            "by": by,
+            "reason": reason,
+            "entry": seq,
+        }),
+        words,
+    })
+}
+
+/// What a deprecation of `versions` takes out of force, which the person
+/// reads before the key signs: each claim with its kind and its statement,
+/// under it each version of `naming` that still names it, and the reason.
+/// What names a claim stays as it is: Boom marks its link out of date.
+fn deprecate_told(
+    state: &State,
+    versions: &[Named],
+    naming: &[Vec<store::NamedBy>],
+    reason: &str,
+) -> String {
+    let mut told = format!(
+        "This act takes {} out of force, with nothing in their place:\n",
+        plural(versions.len(), "claim", "claims")
+    );
+    for (named, naming) in versions.iter().zip(naming) {
+        let held = state.holding(&named.name, &named.version);
+        let kind = held.map_or("claim", |claim| claim.kind.as_str());
+        told.push_str(&format!("  {kind} {}@{}\n", named.name, named.version));
+        if let Some(version) = held.and_then(|claim| claim.version(&named.version)) {
+            told.push_str(&format!("    {}\n", version.proposal.statement));
+        }
+        for by in naming {
+            told.push_str(&format!("    still there: {}\n", by.words()));
+        }
+    }
+    told.push_str(&format!("Why: {reason}\n"));
+    told
+}
+
 /// What a send wrote: the person who sent, the entry appended, none
 /// where no note waited to be sent, and each note it sent, in the order
 /// written.
@@ -6960,6 +7134,19 @@ fn version_json(view: &store::VersionView, kind: &str) -> serde_json::Map<String
         "reason".into(),
         json!(view.reason.as_deref().filter(|reason| !reason.is_empty())),
     );
+    // A version that a person deprecated keeps its accept, and says who took
+    // it out of force, when and why.
+    if let Some(act) = &view.deprecated {
+        object.insert(
+            "deprecated".into(),
+            json!({
+                "by": act.by,
+                "entry": act.entry,
+                "at": act.at,
+                "reason": act.reason,
+            }),
+        );
+    }
     object
 }
 
@@ -6991,6 +7178,15 @@ fn version_words(view: &store::VersionView) -> String {
     }
     if let Some(reason) = view.reason.as_deref().filter(|reason| !reason.is_empty()) {
         words.push_str(&format!(": {reason}"));
+    }
+    if let Some(act) = &view.deprecated {
+        words.push_str(&format!(
+            "; deprecated by {} on {} in entry {}: {}",
+            act.by,
+            &crate::page::time_words(act.at)[..10],
+            act.entry,
+            act.reason
+        ));
     }
     words
 }

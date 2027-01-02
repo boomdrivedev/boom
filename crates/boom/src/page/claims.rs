@@ -898,6 +898,10 @@ pub fn claim_page(
         );
     }
     let _ = writeln!(main, " · binds {}</p>", escape(&binds(shown)));
+    let deprecated = store::deprecations(conn)?;
+    main.push_str(&super::deprecated_html(
+        deprecated.get(&(claim.name.clone(), version.to_owned())),
+    ));
     main.push_str(&made_in::made_in_html(base, shown));
     let waiting = crate::batch::waiting(conn, context.signing.person())?;
     // The versions that count: the accepted and the proposed ones.
@@ -1041,7 +1045,7 @@ pub fn claim_page(
     main.push_str(&naming_html(conn, &state, claim, base)?);
     main.push_str(&origin_html(&shown.proposal.origin));
     main.push_str(&included_html(conn, &state, name, base)?);
-    main.push_str(&history_html(claim));
+    main.push_str(&history_html(claim, &deprecated));
     let registered = repositories_of(conn)?;
     let levels = crate::view::claim_levels(&state, Of::Claims.kinds(), &registered);
     let filters = Filters {
@@ -1426,9 +1430,12 @@ fn closed_in(claim: &Claim, at: usize) -> Option<u64> {
     }
 }
 
+/// Each version that a person deprecated, with the act that did.
+type Deprecations = BTreeMap<(String, String), store::Deprecation>;
+
 /// "History": each version that is neither proposed nor accepted, with
 /// its status, the entry that closed it, the person and why.
-fn history_html(claim: &Claim) -> String {
+fn history_html(claim: &Claim, deprecated: &Deprecations) -> String {
     let closed: Vec<String> = claim
         .versions
         .iter()
@@ -1441,13 +1448,17 @@ fn history_html(claim: &Claim) -> String {
                 version.status.as_str(),
                 v = version.proposal.version
             );
-            if let Some(seq) = closed_in(claim, at) {
+            let act = deprecated.get(&(claim.name.clone(), version.proposal.version.clone()));
+            if let Some(seq) = act.map_or_else(|| closed_in(claim, at), |act| Some(act.entry)) {
                 let _ = write!(line, " in entry {seq}");
             }
             if let Some(by) = &version.decided_by {
                 let _ = write!(line, " · {} by {}", version.decided_word(), escape(by));
             }
-            if let Some(why) = &version.reason {
+            if let Some(act) = act {
+                let _ = write!(line, " · deprecated by {}", escape(&act.by));
+            }
+            if let Some(why) = act.map(|act| &act.reason).or(version.reason.as_ref()) {
                 let _ = write!(line, " · why: {}", escape(why));
             }
             line.push_str("</li>");
