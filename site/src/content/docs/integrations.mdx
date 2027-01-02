@@ -71,13 +71,13 @@ task, and sluice lands nothing.
 tasks:
   claims:
     command: 'boom check --base main'
-    tags: [check-fast]
+    tags: [check-static]
 ```
 
 ```toml
 # shop/.config/sluice.toml
 [branches.main]
-require = ["#check-fast"]
+require = ["#check-static"]
 ```
 
 A state repository can land through sluice as well, with `boom sync` run

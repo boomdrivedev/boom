@@ -17,10 +17,10 @@ cd site && bun run dev             # http://localhost:4321/
 devenv shell -- site-shots <dir>   # screenshots: every page, both widths, both themes, and diagram frames
 ```
 
-Each check is a moon task in the fast layer (`moon.yml`): `format` and
+Each check is a moon task (`moon.yml`). In `check-static`: `format` and
 `lint` by Biome, with the settings in `/biome.json` that treefmt formats
-with too; `typecheck` by `astro check`; `test` by `scripts/diagrams.ts`; and
-`build`. No task reads the pages for their words: `prose` is Vale for
+with too; `typecheck` by `astro check`; and `build`. In `check-unit`:
+`test` by `scripts/diagrams.ts`. No task reads the pages for their words: `prose` is Vale for
 their writers, and no task or workflow runs it.
 
 The family's look is `@agentplot/site-theme`: its `starlight.css` carries

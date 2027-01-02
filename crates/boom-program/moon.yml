@@ -11,20 +11,20 @@ tasks:
   format:
     command: 'cargo fmt --check -p boom-program'
     inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/src/tests/support.rs', '/crates/boom/src/tests/hooks_store.rs', '/crates/boom/src/tests/published.rs', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   # Clippy is the crate's type check too (one-task-per-check). Of the tests of
   # the crate boom, it and test compile the three files that they share alone.
   lint:
     script: 'cargo clippy --locked -p boom-program --all-targets --all-features -- -D warnings && cargo deny --offline --locked --manifest-path crates/boom-program/Cargo.toml --config deny.toml check licenses'
     inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '!/crates/boom/src/tests/**/*', '/crates/boom/src/tests/support.rs', '/crates/boom/src/tests/hooks_store.rs', '/crates/boom/src/tests/published.rs', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   # The end-to-end set, which runs the built program.
   test:
     script: 'cargo test --locked -p boom-program'
     inputs: ['/crates/boom-program/**/*', '!/crates/boom-program/dist/**/*', '/crates/boom/**/*', '!/crates/boom/src/tests/**/*', '/crates/boom/src/tests/support.rs', '/crates/boom/src/tests/hooks_store.rs', '/crates/boom/src/tests/published.rs', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/check-terms.sh', '/check-schemas.sh', '/plugins/claude-code/hooks/hooks.json']
-    tags: [check-fast]
+    tags: [check-e2e]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
   # `moon run program:test-files -- hooks::`.
@@ -35,7 +35,7 @@ tasks:
   dist-cases:
     command: 'sh crates/boom-program/check-dist-cases.sh'
     inputs: ['dist.sh', 'check-dist-cases.sh', 'dist-cases/**/*', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-subcutaneous]
     options: {runFromWorkspaceRoot: true}
   # No layer: every branch's gate requires each by name and sends it to the pool
   # on its own system, and dist.sh refuses any other host. The inputs are the

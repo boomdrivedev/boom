@@ -8,15 +8,17 @@ tasks:
   lint:
     script: 'statix check flake.nix && statix check nix'
     inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*']
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   typecheck:
     command: 'sh nix/check.sh typecheck'
     inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*']
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
+  # The evaluated cases are check-static's, and the cases of the module's shell
+  # lines, which sh runs, check-unit's.
   test:
     script: 'sh nix/check.sh test'
     inputs: ['/flake.nix', '/flake.lock', '/nix/**/*', '/devenv.nix', '/devenv.lock', '/Cargo.toml', '/Cargo.lock', '/.prototools', '/plugins/claude-code/**/*', '/.config/timber.toml', '/.config/sluice.toml', '/.github/workflows/**/*', '/site/moon.yml', '/crates/boom-program/moon.yml', '/rust-toolchain.toml', '/site/wrangler.jsonc', '/site/astro.config.mjs']
-    tags: [check-fast]
+    tags: [check-static, check-unit]
     options: {runFromWorkspaceRoot: true}

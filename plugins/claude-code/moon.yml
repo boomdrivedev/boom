@@ -7,22 +7,23 @@ tasks:
   format:
     command: 'biome format .'
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'tests/**/*.mjs', '/biome.json', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast, check-static]
+    tags: [check-static]
   lint:
     command: 'biome lint .'
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'tests/**/*.mjs', '/biome.json', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast, check-static]
+    tags: [check-static]
   # Validated in a copy whose manifest names a version, since the tree's names
   # none.
   typecheck:
     command: 'bash ../validate.sh .'
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'skills/**/*', '/plugins/validate.sh', '/plugins/claude.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast, check-static]
+    tags: [check-static]
   # Builds no boom: program:test runs the plugin's commands with the built one.
+  # cap.sh runs the pinned Claude Code, the others a stand-in of boom.
   test:
     script: 'bash tests/session.sh && bash tests/write.sh && bash tests/cap.sh && bash tests/skills.sh'
     inputs: ['.claude-plugin/**/*', 'hooks/**/*', 'skills/**/*', 'tests/**/*', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-subcutaneous, check-contract]
   # No check: it runs each test file named after `--`, as
   # `moon run claude-code:test-files -- tests/write.sh`.
   test-files:

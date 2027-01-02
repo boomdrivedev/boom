@@ -14,7 +14,7 @@ moon task in the layer `main` requires:
 tasks:
   claims:
     command: 'boom check --base main'
-    tags: [check-fast]
+    tags: [check-static]
 ```
 
 One of the claims that stand in `shop` carries a rule:

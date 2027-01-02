@@ -9,19 +9,19 @@ tasks:
   format:
     script: 'cargo fmt --check -p boom && biome format crates/boom/assets/page crates/boom/tests/browser'
     inputs: ['/crates/boom/**/*', '/Cargo.toml', '/Cargo.lock', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   # Clippy is the crate's type check too (one-task-per-check).
   lint:
     script: 'cargo clippy --locked -p boom --all-targets --all-features -- -D warnings && biome lint crates/boom/assets/page crates/boom/tests/browser && cargo deny --offline --locked --manifest-path crates/boom/Cargo.toml --config deny.toml check licenses'
     inputs: ['/crates/boom/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/Cargo.toml', '/Cargo.lock', '/deny.toml', '/biome.json', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml']
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   # No browser test: program:test runs tests/browser.
   test:
     script: 'cargo test --locked -p boom'
     inputs: ['/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/answers/**/*', '!/answers/README.md', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.yaml', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/.config/sluice.toml', '/.config/headwater.toml', '/moon.yml']
-    tags: [check-fast]
+    tags: [check-unit, check-subcutaneous]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
   # `moon run boom:test-files -- tests::page::`.

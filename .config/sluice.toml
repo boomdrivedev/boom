@@ -40,8 +40,8 @@ setup = "proto"
 # A key names a check as a branch requires it, a tag or a task.
 [place]
 "#check-static" = ["hosts"]
-"#check-fast" = ["hosts"]
-"#check-openspec" = ["hosts"]
+"#check-unit" = ["hosts"]
+"#check-subcutaneous" = ["hosts"]
 "nix:*" = ["hosts"]
 # gh has a login on a host and none in the pool.
 "root:pins" = ["hosts"]
@@ -50,13 +50,10 @@ setup = "proto"
 "program:dist-aarch64-linux" = ["forge"]
 "program:dist-aarch64-darwin" = ["forge"]
 
+# What each branch requires is what the preset of .config/policy.toml asks.
 [branches."bolt/*"]
 require = [
   "#check-static",
-  # A bolt's slow tests run elsewhere before it goes to main, and main still
-  # asks for them.
-  # "#check-fast",
-  "#check-openspec",
   # Off since 29 December 2026, until deneb's Sluice is the one that checks after
   # a merge: a merge into a bolt waits for no archive, and main builds them. Then
   # they come back here, all together, as checks that run after the merge
@@ -84,8 +81,8 @@ remote = "origin"
 [branches.main]
 require = [
   "#check-static",
-  "#check-fast",
-  "#check-openspec",
+  "#check-unit",
+  "#check-subcutaneous",
   # Off since 30 December 2026, until GitHub's jobs run the Sluice that deneb
   # runs. Then they come back here, all together.
   # "site:archive",

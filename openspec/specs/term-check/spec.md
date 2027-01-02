@@ -1,7 +1,7 @@
 # term-check Specification
 
 ## Purpose
-How a writer and the gate find the old words in a file, or in the text
+How a writer and the terms task find the old words in a file, or in the text
 that an agent writes. The check uses the terms that stand for the
 repository of the file. It reads a file for the old words of the terms
 and for nothing else (`no-task-reads-markdown`).
