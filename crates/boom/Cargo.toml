@@ -17,6 +17,13 @@ test = true
 name = "answers"
 test = true
 
+# What writes the policy format of the pinned set into the judge. Its test
+# holds the judge's file to the set.
+[[example]]
+name = "policy-format"
+path = "examples/policy_format.rs"
+test = true
+
 [dependencies]
 clap.workspace = true
 # boom's judge, its reading of entries, its signature check, the store's
