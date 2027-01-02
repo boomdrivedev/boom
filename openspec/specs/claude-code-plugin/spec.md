@@ -132,12 +132,21 @@ The skill `proposing-claims` SHALL say that a claim and a narrative name no step
 
 ### Requirement: The plugin teaches an agent to write a rule or a decision
 
-The skill `writing-decisions` SHALL say when something is a rule, a decision or a part of a spec, and how to write each part of a decision that `boom propose` asks for, and what stands in a rule, with one whole example of each that `boom propose` takes. `writing-decisions` and `proposing-claims`, with its `kinds.md`, SHALL each say what a rule is by one question, whether it would still have to hold if the thing were built another way, with an example of a rule and one of a decision, and SHALL give no number of sentences as a limit of a rule. `proposing-claims` SHALL send an agent that proposes a rule or a decision to `writing-decisions`.
+The skill `writing-decisions` SHALL say when something is a rule, a decision or a part of a spec, and how to write each part of a decision that `boom propose` asks for, and what stands in a rule, with one whole example of each that `boom propose` takes. `proposing-claims` SHALL send an agent that proposes a rule or a decision to it.
 
 #### Scenario: The examples of the skill
 
 - **WHEN** an agent proposes the example of a rule and the example of a decision that `writing-decisions` gives
 - **THEN** boom takes both
+
+### Requirement: The plugin says what a rule is by one question
+
+The skills `writing-decisions` and `proposing-claims`, with its `kinds.md`, SHALL each say what a rule is by one question, whether it would still have to hold if the thing were built another way, with an example of a rule and one of a decision. They SHALL give no number of sentences as a limit of a rule.
+
+#### Scenario: A choice that could be built another way
+
+- **WHEN** an agent with the skill has a statement that would not have to hold if the thing were built another way
+- **THEN** the skill has it write a decision, or leave the statement to a spec, and not a rule
 
 ### Requirement: The plugin has a guide to contexts and context maps
 
