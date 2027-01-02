@@ -33,7 +33,7 @@ Rules for every task:
 ## 4. What says it
 
 - [x] 4.1 `README.md` says what `boom policy check` does, with one example, and its table of the repository names the command and, at `devenv.yaml`, that a move of the pin also runs `moon run boom:policy-format`. `CLAUDE.md` says the same of the pin and gives the command in a short paragraph. `site/src/content/docs/commands.md` has a row and a section `boom policy check` in the form of its neighbours. Neither names a price, a tier of a plan or a customer (`nothing-commercial`). No test reads these pages, so one sees it by `git grep -n "policy check" README.md CLAUDE.md site/src/content/docs/commands.md`, which finds each, and `git grep -n "boom:policy-format" README.md CLAUDE.md`, which finds both
-- [ ] 4.2 `structure/boom.c4` names `crates/boom/src/policy.rs` in the box `boom`; the judge's box holds `crates/judge/**` already: `sluice exec main -- moon run root:lint-structure` passes
+- [x] 4.2 `structure/boom.c4` names `crates/boom/src/policy.rs` in the box `boom`; the judge's box holds `crates/judge/**` already: `sluice exec main -- moon run root:lint-structure` passes
 
 ## 5. The files touched
 

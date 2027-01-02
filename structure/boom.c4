@@ -19,6 +19,7 @@ model {
           'crates/boom/src/ledger_file.rs',
           'crates/boom/src/lineage.rs',
           'crates/boom/src/mcp.rs',
+          'crates/boom/src/policy.rs',
           'crates/boom/src/repository.rs',
           'crates/boom/src/rules.rs',
           'crates/boom/src/search.rs',
