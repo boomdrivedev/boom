@@ -292,6 +292,16 @@ pub enum Act {
         /// Why.
         reason: String,
     },
+    /// One or more accepted versions of claims of any kind taken out of
+    /// force, with one reason and nothing in their place, by one act of a
+    /// person that one signature covers, from rule set 16
+    /// (boom-supersede-retires-an-accepted-claim).
+    Deprecated {
+        /// The versions, in the order the person named them.
+        versions: Vec<Named>,
+        /// Why, one line.
+        reason: String,
+    },
     /// A person's note on one paragraph of a version of a claim, with the
     /// person's name and no signature, and signed by their key in rule sets
     /// 2 to 10: of a narrative's body before rule set 5, and from it of any claim, its statement as paragraph 0,
@@ -427,6 +437,7 @@ impl Act {
             Act::Accepted { .. } => "accepted",
             Act::Rejected { .. } => "rejected",
             Act::Withdrawn { .. } => "withdrawn",
+            Act::Deprecated { .. } => "deprecated",
             Act::Repository { .. } => "repository",
             Act::Noted { .. } => "noted",
             Act::Sent { .. } => "sent",
@@ -453,10 +464,10 @@ impl Act {
     }
 
     /// The versions the act names, each as its claim's name and its
-    /// version: a proposal's or a note's one, an accept's, a reject's or a
-    /// withdrawal's each, and none for a registration, a key's add
-    /// or removal, a send, which names notes, or an act on an intent, which
-    /// names an intent ([`Act::intent_target`]).
+    /// version: a proposal's or a note's one, an accept's, a reject's, a
+    /// withdrawal's or a deprecation's each, and none for a registration, a
+    /// key's add or removal, a send, which names notes, or an act on an
+    /// intent, which names an intent ([`Act::intent_target`]).
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
@@ -475,7 +486,8 @@ impl Act {
             Act::Proposed { claim, .. } => vec![(&claim.name, &claim.version)],
             Act::Accepted { versions }
             | Act::Rejected { versions, .. }
-            | Act::Withdrawn { versions, .. } => versions
+            | Act::Withdrawn { versions, .. }
+            | Act::Deprecated { versions, .. } => versions
                 .iter()
                 .map(|named| (named.name.as_str(), named.version.as_str()))
                 .collect(),
@@ -980,6 +992,8 @@ fn round_of(round: Option<RoundWord>, notes: Option<Vec<String>>) -> Result<Opti
     }
 }
 
+/// A withdrawal, and a deprecation, whose signed parts hold the same
+/// fields.
 #[derive(Serialize, Deserialize)]
 struct WithdrawnPart {
     format: String,
@@ -1224,17 +1238,19 @@ impl Entry {
                     notes,
                 })
             }
-            Act::Withdrawn { versions, reason } => serde_json::to_string(&WithdrawnPart {
-                format,
-                act,
-                at,
-                rules,
-                actor,
-                read_up_to: read_up_to.clone(),
-                signers_last_act: signers_last_act.clone(),
-                versions: versions.clone(),
-                reason: reason.clone(),
-            }),
+            Act::Withdrawn { versions, reason } | Act::Deprecated { versions, reason } => {
+                serde_json::to_string(&WithdrawnPart {
+                    format,
+                    act,
+                    at,
+                    rules,
+                    actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
+                    versions: versions.clone(),
+                    reason: reason.clone(),
+                })
+            }
             Act::Noted {
                 name,
                 version,
@@ -1459,16 +1475,18 @@ impl Entry {
                     },
                 })
             }
-            Some("withdrawn") => {
+            Some(act @ ("withdrawn" | "deprecated")) => {
                 let part: WithdrawnPart = serde_json::from_str(signed).map_err(form)?;
+                let (versions, reason) = (part.versions, part.reason);
                 Ok(Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
                     read: read_of(part.read_up_to, part.signers_last_act)?,
-                    act: Act::Withdrawn {
-                        versions: part.versions,
-                        reason: part.reason,
+                    act: if act == "withdrawn" {
+                        Act::Withdrawn { versions, reason }
+                    } else {
+                        Act::Deprecated { versions, reason }
                     },
                 })
             }
@@ -1667,7 +1685,8 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
 /// which version 1 does not hold; each act on an intent is its event of
 /// version 6 (boom-keeps-each-intent), and a person's answer to an
 /// intent's version is version 7's
-/// (a-person-accepts-rejects-or-splits-an-intents-version); each other
+/// (a-person-accepts-rejects-or-splits-an-intents-version); a deprecation
+/// is version 8's (boom-supersede-retires-an-accepted-claim); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
 /// [`Event::of`] writes a relationship, a version that gives a tier and a
 /// version that lists the claims it supersedes as a `v8.Proposed`, any other that
@@ -1685,6 +1704,7 @@ pub fn event_name(act: &str) -> &'static str {
         "repository" => v1::RepositorySet::NAME,
         "rejected" => v1::Rejected::NAME,
         "withdrawn" => v1::Withdrawn::NAME,
+        "deprecated" => v8::Deprecated::NAME,
         "noted" => v1::Noted::NAME,
         "sent" => v1::Sent::NAME,
         "approved" => v1::Approved::NAME,
@@ -1721,6 +1741,7 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         ],
         "repository" => &[v1::RepositorySet::NAME],
         "withdrawn" => &[v1::Withdrawn::NAME],
+        "deprecated" => &[v8::Deprecated::NAME],
         "noted" => &[v1::Noted::NAME],
         "sent" => &[v1::Sent::NAME],
         "approved" => &[v1::Approved::NAME],
@@ -1776,7 +1797,7 @@ const fn reading<E: livestore_schema::Event>() -> Reading {
 }
 
 /// Each event that the judge reads, in the order of the acts.
-const READINGS: [Reading; 23] = [
+const READINGS: [Reading; 24] = [
     reading::<v1::Registered>(),
     reading::<v2::KeyAdded>(),
     reading::<v2::KeyRemoved>(),
@@ -1790,6 +1811,7 @@ const READINGS: [Reading; 23] = [
     reading::<v1::Rejected>(),
     reading::<v2::Rejected>(),
     reading::<v1::Withdrawn>(),
+    reading::<v8::Deprecated>(),
     reading::<v1::Noted>(),
     reading::<v1::Sent>(),
     reading::<v1::Approved>(),
@@ -1814,8 +1836,8 @@ fn reading_of(name: &str) -> Result<Reading, String> {
 
 /// The name of each event of boom's store that the judge reads, in the
 /// order of the acts.
-pub const EVENT_NAMES: [&str; 23] = {
-    let mut names = [""; 23];
+pub const EVENT_NAMES: [&str; 24] = {
+    let mut names = [""; 24];
     let mut at = 0;
     while at < READINGS.len() {
         names[at] = READINGS[at].name;
@@ -2960,6 +2982,33 @@ mod tests {
         assert_eq!(Entry::parse(&signed), Ok(withdrawn));
     }
 
+    #[test]
+    fn a_deprecation_names_its_versions_and_its_reason() {
+        let deprecated = Entry {
+            at: 1_763_424_300,
+            rules: crate::judge::DEPRECATIONS,
+            read: None,
+            actor: Actor::Person("ada".to_owned()),
+            act: Act::Deprecated {
+                versions: named(&["a", "b"]),
+                reason: "Nobody works by them any more.".to_owned(),
+            },
+        };
+        let signed = deprecated.signed_part();
+        assert!(
+            signed.starts_with(
+                r#"{"format":"boom-entry/1","act":"deprecated","at":1763424300,"rules":16,"actor":{"person":"ada"},"versions":[{"name":"a","#
+            ),
+            "{signed}"
+        );
+        assert_eq!(Entry::parse(&signed).as_ref(), Ok(&deprecated));
+        let event = Event::of(&signed, None, &[]);
+        assert_eq!(event.name, "v8.Deprecated");
+        assert_eq!(event.check(&deprecated), Ok(()));
+        assert_eq!(definition_of(&event.name), Some("deprecated_entry"));
+        assert!(fields_not_known(&event.name, &signed).is_empty());
+    }
+
     fn noted(selected: Option<Selected>) -> Entry {
         Entry {
             at: 1_763_424_400,
@@ -3118,7 +3167,7 @@ mod tests {
     }
 
     /// Each event of the Rust that weir writes has one class, and the
-    /// events that stop the tables are these five, so an event that a
+    /// events that stop the tables are these four, so an event that a
     /// later set adds fails here until someone decides its reading
     /// (a-reader-names-each-event-by-its-stores-generated-definition,
     /// a-gate-check-fails-what-it-cannot-read).
@@ -3137,7 +3186,6 @@ mod tests {
                 crate::events::v3::Recorded::NAME,
                 v6::IntentAnswered::NAME,
                 v7::RepositorySet::NAME,
-                v8::Deprecated::NAME,
                 v8::RepositorySet::NAME,
             ]
         );
@@ -3235,7 +3283,7 @@ mod tests {
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 23);
+        assert_eq!(EVENT_NAMES.len(), 24);
         for (act, written, events, definition) in [
             (
                 "accepted",
@@ -3266,6 +3314,7 @@ mod tests {
         for act in [
             "registered",
             "key_added",
+            "deprecated",
             "noted",
             "sent",
             "intent_proposed",

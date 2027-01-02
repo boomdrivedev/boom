@@ -334,7 +334,8 @@ pub(crate) fn write_waiting(
         Act::Proposed { claim, .. } => [claim.name.clone()].into(),
         Act::Accepted { versions }
         | Act::Rejected { versions, .. }
-        | Act::Withdrawn { versions, .. } => {
+        | Act::Withdrawn { versions, .. }
+        | Act::Deprecated { versions, .. } => {
             versions.iter().map(|named| named.name.clone()).collect()
         }
         Act::Noted { name, .. } => [name.clone()].into(),

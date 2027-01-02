@@ -334,9 +334,14 @@ fn write_outline<'a>(
             binds![name],
         );
         writes.exec(
-            "DELETE FROM book WHERE name = ? AND NOT EXISTS (SELECT 1 FROM versions \
+            "DELETE FROM book WHERE name = ? AND (NOT EXISTS (SELECT 1 FROM versions \
              WHERE versions.name = book.name \
-             AND versions.status NOT IN ('rejected', 'withdrawn'))",
+             AND versions.status NOT IN ('rejected', 'withdrawn')) \
+             OR (NOT EXISTS (SELECT 1 FROM versions WHERE versions.name = book.name \
+             AND versions.status IN ('proposed', 'accepted')) \
+             AND EXISTS (SELECT 1 FROM versions WHERE versions.name = book.name \
+             AND versions.status IN ('superseded', 'deprecated') \
+             AND versions.decided_in IS NOT NULL)))",
             binds![name],
         );
     }

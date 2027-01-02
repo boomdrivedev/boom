@@ -170,6 +170,13 @@ pub const TIERS: u32 = 16;
 /// earlier rule set, a version names one superseded claim, outside a list.
 pub const SUPERSESSIONS: u32 = 16;
 
+/// The rule set from which a person takes accepted versions of claims out of
+/// force with nothing in their place, by a signed act, `deprecated`
+/// (boom-supersede-retires-an-accepted-claim). It is a new act, so its rules
+/// are a new rule set (an-entry-is-judged-by-the-rules-it-was-written-under):
+/// before it, each counts for nothing.
+pub const DEPRECATIONS: u32 = 16;
+
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
 /// Under an earlier rule set, no draft supersedes another, so that draft
@@ -269,8 +276,11 @@ pub enum Status {
     /// Rejected by a person; or, for a record that came in as history,
     /// rejected as its file says.
     Rejected,
-    /// Retired with nothing in its place. Only a record that came in as
-    /// history, deprecated as its file says, has it; no act makes it yet.
+    /// Accepted, and then taken out of force by a person with nothing in its
+    /// place (boom-supersede-retires-an-accepted-claim); or, for a record
+    /// that came in as history, deprecated as its file says. The version
+    /// keeps the person and the entry of its accept, as a superseded one
+    /// does: who took it out of force and why is in the act `deprecated`.
     Deprecated,
     /// Withdrawn by its author, with a reason and no signature
     /// (the-author-of-a-proposal-withdraws-it).
@@ -392,12 +402,16 @@ impl Version {
     }
 
     /// Whether a person accepted it to stand: it is accepted, or a later
-    /// accept superseded it. A draft that a newer draft superseded, a
-    /// rejected version and a version from history never stood.
+    /// accept superseded it, or a person deprecated it. A draft that a newer
+    /// draft superseded, a rejected version and a version from history never
+    /// stood.
     pub fn stood(&self) -> bool {
         self.proposal.history.is_none()
             && self.decided_in.is_some()
-            && matches!(self.status, Status::Accepted | Status::Superseded)
+            && matches!(
+                self.status,
+                Status::Accepted | Status::Superseded | Status::Deprecated
+            )
     }
 }
 
@@ -456,8 +470,9 @@ impl Claim {
 
     /// Whether the claim left force: it has no accepted version, and a
     /// version of it stood, which the accept of another claim's version
-    /// superseded (boom-supersede-retires-an-accepted-claim), or, for a
-    /// term, moved to a context.
+    /// superseded or a person deprecated
+    /// (boom-supersede-retires-an-accepted-claim), or, for a term, moved to a
+    /// context.
     pub fn left_force(&self) -> bool {
         self.standing.is_none() && self.versions.iter().any(Version::stood)
     }
@@ -1445,6 +1460,10 @@ fn check_form(act: &Act) -> Result<(), String> {
             }
             Ok(())
         }
+        Act::Deprecated { versions, reason } => {
+            check_versions("deprecation", versions)?;
+            claim::check_reason(reason)
+        }
         Act::Noted {
             name,
             version,
@@ -1535,8 +1554,8 @@ fn check_form(act: &Act) -> Result<(), String> {
     }
 }
 
-/// The form of a reject or a withdrawal: one version at least, each
-/// named one time.
+/// The form of a reject, a withdrawal or a deprecation: one version at
+/// least, each named one time.
 fn check_versions(act: &str, versions: &[crate::entry::Named]) -> Result<(), String> {
     if versions.is_empty() {
         return Err(format!("a {act} names a version"));
@@ -1819,6 +1838,11 @@ fn check_agent(act: &Act, provenance: &str, proof: Proof<'_>) -> Result<(), Stri
         Act::Rejected { .. } => {
             return Err("only a person rejects: a person's act needs their signature".to_owned())
         }
+        Act::Deprecated { .. } => {
+            return Err(
+                "only a person deprecates a claim: a person's act needs their signature".to_owned(),
+            )
+        }
         Act::Registered { .. } => {
             return Err(
                 "only an owner registers a person: a person's act needs their signature".to_owned(),
@@ -1931,6 +1955,15 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             }
             whole("withdrawal", "withdrawn", versions, &verdicts)
         }
+        Act::Deprecated { versions, .. } => {
+            if entry.rules < DEPRECATIONS {
+                return Err(format!(
+                    "a deprecation comes with rule set {DEPRECATIONS}: this one is of rule set {}",
+                    entry.rules
+                ));
+            }
+            check_deprecated(state, versions)
+        }
         Act::Repository {
             name,
             remote,
@@ -2012,6 +2045,72 @@ fn check_accepts(
         check_accepted_moves(state, versions)?;
     }
     Ok(verdict)
+}
+
+/// One deprecation of `versions`, judged whole: each is the accepted version
+/// of its claim, of any kind, or none leaves force. A context goes only with
+/// each accepted relationship that joins it and each accepted term that binds
+/// it, since neither stands with no accepted context; any other claim that
+/// names one of them stays in force
+/// (boom-supersede-retires-an-accepted-claim).
+fn check_deprecated(state: &State, versions: &[Named]) -> Result<Verdict, String> {
+    for named in versions {
+        let target = format!("{}@{}", named.name, named.version);
+        let (claim, found) = find(state, &named.name, &named.version)
+            .map_err(|why| naming(&named.name, &named.version, why))?;
+        match claim.standing.as_deref() {
+            Some(standing) if standing == named.version => {}
+            Some(standing) => {
+                return Err(format!(
+                    "only an accepted version is deprecated: {target} is {}, and {}@{standing} is accepted",
+                    found.status.as_str(),
+                    named.name
+                ))
+            }
+            None => {
+                return Err(format!(
+                    "only an accepted version is deprecated: {target} is {}, and {} has no accepted version",
+                    found.status.as_str(),
+                    named.name
+                ))
+            }
+        }
+    }
+    for named in versions {
+        let (claim, _) = find(state, &named.name, &named.version)?;
+        if claim.kind != Kind::Context {
+            continue;
+        }
+        let relationships = state
+            .relationships_of(&claim.name)
+            .into_iter()
+            .map(|(joining, version, _)| (joining, version));
+        let staying: Vec<String> = relationships
+            .chain(state.language(&claim.name))
+            .filter(|(other, version)| {
+                !versions
+                    .iter()
+                    .any(|also| also.name == other.name && also.version == version.proposal.version)
+            })
+            .map(|(other, version)| {
+                format!(
+                    "the {} {}@{}",
+                    other.kind.as_str(),
+                    other.name,
+                    version.proposal.version
+                )
+            })
+            .collect();
+        if !staying.is_empty() {
+            return Err(format!(
+                "the context {}@{} goes only with each relationship and each term that names it, in the same act: name {} too",
+                named.name,
+                named.version,
+                staying.join(", ")
+            ));
+        }
+    }
+    Ok(Verdict::Counts)
 }
 
 /// The terms that one accept of `versions` moves to their contexts, judged
@@ -2965,7 +3064,7 @@ fn check_level(proposal: &Proposal, attach: Option<&Attach>) -> Result<(), Strin
 /// An outline: it binds the whole system, each narrative it holds is a
 /// narrative of the store, and a first version of a book's outline waits
 /// until no other outline of the view `book` has a version that is not
-/// rejected, so a store has one book. From rule set [`LAYOUTS`] its body is
+/// rejected or has left force, so a store has one book. From rule set [`LAYOUTS`] its body is
 /// its layout, which the judge checks where it is given the body.
 fn check_outline(
     state: &State,
@@ -2996,13 +3095,14 @@ fn check_outline(
         if let Some(other) = state.claims.values().find(|other| {
             other.kind == Kind::Outline
                 && other.name != proposal.name
+                && !crate::view::closed(other)
                 && other.versions.iter().any(|version| {
                     !matches!(version.status, Status::Rejected | Status::Withdrawn)
                         && version.proposal.view.as_deref() == Some(claim::BOOK)
                 })
         }) {
             return Err(format!(
-                "a store has one design book, and the outline {} is its outline: amend it, or reject each of its versions first",
+                "a store has one design book, and the outline {} is its outline: amend it, or reject or deprecate each of its versions first",
                 other.name
             ));
         }
@@ -3774,6 +3874,18 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 close(state, seq, named, Status::Withdrawn, actor.clone(), reason);
             }
         }
+        Act::Deprecated { versions, .. } => {
+            for named in versions {
+                let claim = state
+                    .holding_mut(&named.name, &named.version)
+                    .expect("a counted deprecation's claim");
+                claim.standing = None;
+                claim
+                    .version_mut(&named.version)
+                    .expect("a counted deprecation's version")
+                    .status = Status::Deprecated;
+            }
+        }
         Act::Noted {
             name,
             version,
@@ -4017,8 +4129,16 @@ fn superseding_of(state: &State, left: &Claim) -> Option<String> {
 }
 
 /// What took the claim `left` out of force, as a refusal says it after
-/// `left force`: `, superseded by <name>@<version>`.
+/// `left force`: `, superseded by <name>@<version>`, or `, deprecated`.
 fn superseded_words(state: &State, left: &Claim) -> String {
+    let last = left
+        .versions
+        .iter()
+        .filter(|version| version.stood())
+        .max_by_key(|version| version.decided_in);
+    if last.is_some_and(|version| version.status == Status::Deprecated) {
+        return ", deprecated".to_owned();
+    }
     superseding_of(state, left)
         .map(|by| format!(", superseded by {by}"))
         .unwrap_or_default()
@@ -5752,5 +5872,194 @@ mod tests {
                 Verdict::Counts
             );
         }
+    }
+
+    const WHY: &str = "Nobody works by it any more.";
+
+    /// The entry of `actor`, of the rule set `rules`, that deprecates
+    /// `targets`.
+    fn deprecation(actor: Actor, targets: &[&str], rules: u32) -> Entry {
+        Entry {
+            at: 1,
+            rules,
+            read: None,
+            actor,
+            act: Act::Deprecated {
+                versions: targets.iter().map(|target| named(target)).collect(),
+                reason: WHY.to_owned(),
+            },
+        }
+    }
+
+    /// The judge's word on ada's deprecation of `targets` under `rules`,
+    /// her signature aside.
+    fn deprecating(state: &State, targets: &[&str], rules: u32) -> Result<Verdict, String> {
+        check_act(
+            state,
+            &deprecation(Actor::Person("ada".to_owned()), targets, rules),
+        )
+    }
+
+    /// Ada's deprecation of `targets`, which counts, applied to `state`.
+    fn deprecate(state: &mut State, targets: &[&str]) {
+        assert_eq!(deprecating(state, targets, RULES), Ok(Verdict::Counts));
+        let entry = deprecation(Actor::Person("ada".to_owned()), targets, RULES);
+        let seq = state.next + 1;
+        apply(state, seq, &entry.signed_part(), &entry);
+        state.next = state.next.max(seq);
+    }
+
+    #[test]
+    fn a_deprecation_takes_claims_of_each_kind_out_of_force() {
+        let (mut state, [n1, h1, p1]) = three();
+        let accepted_in = state.named(TOTAL)[0].versions[0].decided_in;
+        deprecate(&mut state, &[&n1, &h1]);
+        for target in [&n1, &h1] {
+            let Named { name, version } = named(target);
+            let claim = state.named(&name)[0];
+            assert_eq!(claim.standing, None, "{name}");
+            assert!(claim.left_force(), "{name}");
+            let version = claim.version(&version).unwrap();
+            assert_eq!(version.status, Status::Deprecated);
+            // The version keeps its accept, and no reason of a reject.
+            assert_eq!(version.decided_by.as_deref(), Some("ada"));
+            assert!(version.decided_in.is_some());
+            assert_eq!(version.reason, None);
+        }
+        assert_eq!(
+            state.named(TOTAL)[0].versions[0].decided_in,
+            accepted_in,
+            "the accept stays the accept"
+        );
+        assert_eq!(
+            names(&state.standing_for(None, &[])),
+            ["a-refund-names-its-payment"]
+        );
+        assert!(standing(&state, &named(&p1).name).is_some());
+    }
+
+    #[test]
+    fn a_deprecation_of_a_version_that_is_not_accepted_takes_none() {
+        let (mut state, [n1, h1, p1]) = three();
+        let n2 = put(&mut state, again("It holds again.", Some(&n1)));
+        let why = deprecating(&state, &[&h1, &n2], RULES).unwrap_err();
+        assert!(why.contains(&format!("{n2} is proposed")), "{why}");
+        assert!(why.contains(&format!("{n1} is accepted")), "{why}");
+        accept(&mut state, &[&n2]);
+        let why = deprecating(&state, &[&h1, &n1, &p1], RULES).unwrap_err();
+        assert!(why.contains(&format!("{n1} is superseded")), "{why}");
+        assert!(why.contains(&format!("{n2} is accepted")), "{why}");
+        deprecate(&mut state, &[&h1]);
+        let why = deprecating(&state, &[&p1, &h1], RULES).unwrap_err();
+        assert!(why.contains(&format!("{h1} is deprecated")), "{why}");
+        for target in [&n2, &p1] {
+            let Named { name, version } = named(target);
+            assert_eq!(standing(&state, &name), Some(version), "{name}");
+        }
+        let why = deprecating(&state, &["no-such-claim@000000000000"], RULES).unwrap_err();
+        assert!(why.contains("no claim has the name no-such-claim"), "{why}");
+    }
+
+    #[test]
+    fn a_deprecation_is_a_persons_act_of_rule_set_16() {
+        let (state, [n1, ..]) = three();
+        let agent = deprecation(
+            Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            &[&n1],
+            RULES,
+        );
+        refused_with(
+            &judge(&state, &agent, &agent.signed_part(), Proof::Unsigned),
+            &["only a person deprecates a claim"],
+        );
+        let why = deprecating(&state, &[&n1], 15).unwrap_err();
+        assert!(why.contains("rule set 16"), "{why}");
+        assert!(why.contains("rule set 15"), "{why}");
+    }
+
+    #[test]
+    fn a_deprecation_names_each_version_once_and_one_line_of_reason() {
+        let (_, [n1, h1, _]) = three();
+        let form = |targets: &[&str], reason: &str| {
+            check_form(&Act::Deprecated {
+                versions: targets.iter().map(|target| named(target)).collect(),
+                reason: reason.to_owned(),
+            })
+        };
+        assert_eq!(form(&[&n1, &h1], WHY), Ok(()));
+        assert!(form(&[], WHY).is_err());
+        assert!(form(&[&n1, &n1], WHY).is_err());
+        assert!(form(&[&n1], " ").is_err());
+        assert!(form(&[&n1], "One line.\nTwo.").is_err());
+    }
+
+    #[test]
+    fn a_deprecated_claim_comes_back_as_a_first_version_alone() {
+        let (mut state, [n1, ..]) = three();
+        let n2 = put(&mut state, again("It waits.", Some(&n1)));
+        deprecate(&mut state, &[&n1]);
+        for base in [&n1, &n2] {
+            assert_eq!(
+                refused_under(&state, &again("It comes back.", Some(base)), RULES),
+                format!("the claim {TOTAL} left force, deprecated: propose it with no --amends, as a first version")
+            );
+        }
+        let first = again("It comes back.", None);
+        assert_eq!(judged_under(&state, &first, RULES), Verdict::Counts);
+        let m1 = put(&mut state, first);
+        accept(&mut state, &[&m1]);
+        assert_eq!(standing(&state, TOTAL), Some(named(&m1).version));
+    }
+
+    #[test]
+    fn a_context_is_deprecated_with_each_term_that_binds_it() {
+        let mut state = shop();
+        let checkout = of_context("checkout");
+        let cart = term("cart", "What a buyer picked.", None, &checkout);
+        hold_term(&mut state, cart, &checkout, ACCEPTED);
+        let (context, cart) = (at(&state, "checkout"), at(&state, "cart"));
+        let why = deprecating(&state, &[&context], RULES).unwrap_err();
+        assert!(why.contains(&format!("the term {cart}")), "{why}");
+        for targets in [[&context, &cart], [&cart, &context]] {
+            assert_eq!(
+                deprecating(&state, &targets.map(String::as_str), RULES),
+                Ok(Verdict::Counts)
+            );
+        }
+        // A term goes alone, and a context that nothing names too.
+        assert_eq!(deprecating(&state, &[&cart], RULES), Ok(Verdict::Counts));
+        let catalog = at(&state, "catalog");
+        assert_eq!(deprecating(&state, &[&catalog], RULES), Ok(Verdict::Counts));
+    }
+
+    #[test]
+    fn a_context_is_deprecated_with_each_relationship_that_names_it() {
+        let mut state = shop();
+        let one = relating(&state, "one", ["catalog", "ledger"], &[]);
+        hold(&mut state, one, &["books", "shop"], None, ACCEPTED);
+        let one = at(&state, "one");
+        for context in ["catalog", "ledger"] {
+            let context = at(&state, context);
+            let why = deprecating(&state, &[&context], RULES).unwrap_err();
+            assert!(why.contains(&format!("the relationship {one}")), "{why}");
+            assert_eq!(
+                deprecating(&state, &[&context, &one], RULES),
+                Ok(Verdict::Counts)
+            );
+        }
+        // The relationship goes alone.
+        assert_eq!(deprecating(&state, &[&one], RULES), Ok(Verdict::Counts));
+    }
+
+    #[test]
+    fn a_deprecated_narrative_is_closed_in_the_book() {
+        let (mut state, [n1, ..]) = three();
+        let e1 = put(&mut state, narrative(&[&n1]));
+        accept(&mut state, &[&e1]);
+        assert!(!crate::view::closed(state.named("refunds-end-to-end")[0]));
+        deprecate(&mut state, &[&e1]);
+        assert!(crate::view::closed(state.named("refunds-end-to-end")[0]));
     }
 }
