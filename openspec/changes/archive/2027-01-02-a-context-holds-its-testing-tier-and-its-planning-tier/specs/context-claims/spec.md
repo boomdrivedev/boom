@@ -37,12 +37,12 @@ Boom SHALL refuse a testing tier and a planning tier on a claim of any other kin
 
 #### Scenario: A tier on each other kind
 
-- **WHEN** an agent proposes an invariant, a decision, an assumption, a term, a narrative and an outline, each one time with `--testing-tier low` and one time with `--planning-tier auto`
+- **WHEN** an agent proposes an invariant, a decision, an assumption, a term, a narrative, an outline and a relationship, each one time with `--testing-tier low` and one time with `--planning-tier auto`
 - **THEN** each run exits 2 and says that only a context gives that tier, and boom appends nothing
 
 #### Scenario: A tier on an invariant by another program
 
-- **WHEN** another program commits a `v8.Proposed` event of rule set 11 of an invariant whose claim holds `testing_tier`
+- **WHEN** another program commits a `v8.Proposed` event of rule set 16 of an invariant whose claim holds `testing_tier`
 - **THEN** the entry counts for nothing, and `boom log --json` says that only a context gives a testing tier
 
 ### Requirement: A context's tiers are part of its version's content
@@ -156,9 +156,14 @@ The page of a waiting version of a context SHALL give, before the commands that 
 
 ### Requirement: The view "Waiting on you" says which paths get a lighter tier
 
-For each batch that takes a version of a context, the view "Waiting on you" SHALL give what the version's page says of its lighter tiers, before the batch's acts.
+For each batch whose accept takes a version of a context, the view "Waiting on you" SHALL give what the version's page says of its lighter tiers, before the batch's acts. The page of a waiting narrative whose accept takes such a version SHALL give the same, before its acts.
 
 #### Scenario: A context that waits
 
 - **WHEN** a version of `payments` that moves the testing tier from `critical` to `low` waits, and `<base>/waiting` is asked for
 - **THEN** its batch names `shop:src/payments/**` with the testing tier from `critical` to `low`, before its Accept
+
+#### Scenario: A narrative that includes the context
+
+- **WHEN** a narrative that includes that version of `payments` waits, and the narrative's own page is asked for
+- **THEN** the page names `shop:src/payments/**` with the testing tier from `critical` to `low`, before its Accept

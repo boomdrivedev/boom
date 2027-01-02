@@ -153,12 +153,12 @@ Each entry that boom writes SHALL name its rule set, `rules`, in its signed part
 #### Scenario: A new entry names its rule set
 
 - **WHEN** a store is made and an agent proposes a claim
-- **THEN** `boom log --json` gives `rules` 15 for each entry, and each signed part holds `"rules":15` before `actor`
+- **THEN** `boom log --json` gives `rules` 16 for each entry, and each signed part holds `"rules":16` before `actor`
 
 #### Scenario: A rule set that this boom does not hold
 
-- **WHEN** the sync brings an entry of rule set 16 to a store of one entry
-- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 16}`, and its standard error says that a newer boom judges entry 2
+- **WHEN** the sync brings an entry of rule set 17 to a store of one entry
+- **THEN** `boom log --json` gives entry 1 alone, its `stopped` gives `{"number": 2, "event": "v1.Proposed", "rules": 17}`, and its standard error says that a newer boom judges entry 2
 
 ### Requirement: An entry is judged by the rules it was written under
 
@@ -353,3 +353,17 @@ Boom SHALL hold the body of an outline to the form of a layout only from rule se
 
 - **WHEN** another program commits an outline of rule set 14 with a body and no narrative
 - **THEN** the entry counts for nothing, and `boom log --json` says that an outline holds one narrative at least
+
+### Requirement: Rule set 16 brings a context's tiers
+
+Boom SHALL count a `proposed` entry whose claim gives a testing tier or a planning tier only from rule set 16. Such an entry of an earlier rule set SHALL count for nothing, and boom SHALL say that a context gives its tiers from rule set 16. Boom SHALL judge each other entry of an earlier rule set as before.
+
+#### Scenario: A tier of rule set 15
+
+- **WHEN** another program commits a `v8.Proposed` event of rule set 15 of a context that gives a testing tier
+- **THEN** the entry counts for nothing, and `boom log --json` says that a context gives its tiers from rule set 16
+
+#### Scenario: A context of rule set 15
+
+- **WHEN** a log holds a proposal of rule set 15 of a context that gives no tier
+- **THEN** the entry counts

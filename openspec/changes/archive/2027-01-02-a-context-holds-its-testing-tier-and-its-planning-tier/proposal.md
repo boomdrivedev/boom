@@ -5,7 +5,7 @@
 What a mistake costs in a context, and how well the claims cover it, are
 two facts that a person knows. Boom has no place for either, so no gate and
 no planner can read them. The accepted claims give each context two tiers of
-its own, and the cloud's version 8 of boom's store holds both
+its own, and version 8 of boom's store holds both
 (`a-context-can-hold-its-own-planning-level@2749bbd6d2b1`,
 `a-tier-changes-in-boom-for-a-context-and-in-the-file-for-a-path@39911b6d589c`,
 `a-paths-risk-tier-is-the-higher-of-its-files-and-its-contexts@b39d4c420a65`).
@@ -25,11 +25,11 @@ its own, and the cloud's version 8 of boom's store holds both
 - **Before the accept, the page says which paths get a lighter tier.** The
   page of a waiting version of a context names each glob whose paths can get
   a lighter tier by it, with the tier before and after. The view "Waiting on
-  you" says the same beside the batch's Accept.
+  you" says the same beside the batch's Accept, and so does the page of a
+  waiting narrative that includes the version.
 - **Boom refuses either tier on a claim of any other kind.**
-- **Version 8 and rule set 11.** A version of a context that gives a tier is
-  a `v8.Proposed` of rule set 11. Boom holds `schema/v8/` as the cloud
-  publishes it, and speaks version 8. Each older entry keeps its form, its
+- **Rule set 16.** A version of a context that gives a tier is a
+  `v8.Proposed` of rule set 16. Each older entry keeps its form, its
   fingerprint and its judgment.
 
 ## Capabilities
@@ -45,19 +45,18 @@ None.
   accept.
 - `judge`: the page of a context's version gives its tiers and the globs
   whose paths can get a lighter one.
-- `ledger-events`: version 8, and the event of a version that gives a tier.
-- `record-log`: rule set 11.
-- `ledger-examples`: contexts with tiers, and the events of version 8.
+- `ledger-events`: the event of a version that gives a tier.
+- `record-log` and `record-store`: rule set 16.
+- `ledger-examples`: contexts with tiers.
 - `agent-tools`: `propose` takes `testing_tier` and `planning_tier`.
 
 ## Impact
 
-- `schema/v8/`, and `crates/judge/src/events/v8.rs`, which weir writes.
 - `crates/judge`: a new module `tier.rs`, and `claim.rs`, `entry.rs`,
   `judge.rs`, `tables.rs` and `page.rs`. No table changes its columns.
-- `crates/boom`: `ledger.rs`, `store.rs`, `cli.rs`, `mcp.rs`,
-  `page/claims.rs` and `page/waiting.rs`.
-- `examples/`, with one new example.
+- `crates/boom`: `store.rs`, `cli.rs`, `page.rs`, `page/claims.rs` and
+  `page/waiting.rs`.
+- `examples/`, with one new example, and `answers/`.
 - `README.md`, `CLAUDE.md`, the site's `commands.md`, and the plugin's skill
   `proposing-claims`.
 - The JSON formats of `boom show` and `boom query` gain fields and keep
