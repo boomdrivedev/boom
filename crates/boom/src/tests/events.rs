@@ -1828,6 +1828,22 @@ fn contexts_with_each_tier(seeded: &mut Seeded) {
     }
 }
 
+/// What the entry of `event` allows as its actor: the shared definition
+/// `actor`, where the entry refers to it, else the object that the entry
+/// itself gives, as `v8.Deprecated` gives a person alone.
+fn actor_of(event: &str) -> Value {
+    let definitions = &shared_of(event)["$defs"];
+    let entry = &definitions[boom::entry::definition_of(event).unwrap()];
+    let actor = &entry["properties"]["actor"];
+    match actor["$ref"].as_str() {
+        Some(reference) => {
+            assert_eq!(reference, "#/$defs/actor", "{event}");
+            definitions["actor"].clone()
+        }
+        None => actor.clone(),
+    }
+}
+
 /// Entries of each act, written by boom's own writer from a seed, each
 /// field that may be left out both written and left out, each form of actor, origin and accept,
 /// and each signed part holds to the definition of the entry of each of
@@ -1888,14 +1904,15 @@ fn every_entry_that_boom_writes() {
     // that holds it: of the entry itself, of its actor, its claim and the
     // parts of either.
     let mut missed = Vec::new();
-    let mut objects: Vec<(&str, String, &str)> = Vec::new();
+    let mut objects: Vec<(&str, String, Value)> = Vec::new();
+    let defined = |event: &str, definition: &str| shared_of(event)["$defs"][definition].clone();
     for event in boom::entry::EVENT_NAMES {
         objects.push((
             event,
             String::new(),
-            boom::entry::definition_of(event).unwrap(),
+            defined(event, boom::entry::definition_of(event).unwrap()),
         ));
-        objects.push((event, "/actor".to_owned(), "actor"));
+        objects.push((event, "/actor".to_owned(), actor_of(event)));
     }
     for (event, path, definition) in [
         ("v1.Proposed", "/claim", "claim"),
@@ -1940,7 +1957,7 @@ fn every_entry_that_boom_writes() {
         ("v7.IntentAnswered", "/into", "intent"),
         ("v7.IntentAnswered", "/into/split_from", "named"),
     ] {
-        objects.push((event, path.to_owned(), definition));
+        objects.push((event, path.to_owned(), defined(event, definition)));
     }
     // The parts of version 7 that this boom neither reads nor writes:
     // it gives a relationship's parts in its claim, and this boom
@@ -1958,11 +1975,8 @@ fn every_entry_that_boom_writes() {
         } else {
             written.get(&format!("{event} {path}")).unwrap_or(&empty)
         };
-        let shared = shared_of(event);
-        let properties = shared["$defs"][definition]["properties"]
-            .as_object()
-            .unwrap();
-        let required: Vec<&str> = shared["$defs"][definition]["required"]
+        let properties = definition["properties"].as_object().unwrap();
+        let required: Vec<&str> = definition["required"]
             .as_array()
             .unwrap()
             .iter()

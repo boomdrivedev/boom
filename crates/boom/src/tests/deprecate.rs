@@ -10,7 +10,7 @@ use std::path::Path;
 
 use super::support;
 
-use boom::entry::{Act, Actor, Entry, Named};
+use boom::entry::{Act, Actor, Entry, Event, Named};
 use serde_json::{json, Value};
 use support::{Place, NARRATIVE, RETIRED};
 
@@ -206,20 +206,43 @@ fn no_agent_and_no_reason() {
     assert_eq!(status(&place, &three[0]), "accepted");
 }
 
-/// An agent's act, a person's with no signature and a person's of rule set
-/// 15, each committed by another program, count for nothing.
+/// An agent's act, which the event's definition has no form for, is refused
+/// at a commit, naming the field's place, and the log stays as it was.
+#[test]
+fn an_agents_act_is_refused_at_a_commit() {
+    let place = Place::new();
+    let ada = place.made();
+    let three = place.three_of_shop(&ada);
+    let log = place.log();
+    let agent = Actor::Agent {
+        provenance: "another-program".to_owned(),
+    };
+    let signed = by_hand(agent, &[&three[0]], boom::judge::RULES).signed_part();
+    let refused = place
+        .opened()
+        .commit_events(&[Event::of(&signed, None, &[])])
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    assert_eq!(
+        why,
+        "the event v8.Deprecated holds a field that boom does not know in its entry, /signed: /actor/agent"
+    );
+    assert_eq!(place.log(), log);
+    assert_eq!(status(&place, &three[0]), "accepted");
+}
+
+/// A person's act with no signature and a person's of rule set 15, each
+/// committed by another program, count for nothing.
 #[test]
 fn another_programs_acts_that_count_for_nothing() {
     let place = Place::new();
     let ada = place.made();
     let three = place.three_of_shop(&ada);
-    let agent = Actor::Agent {
-        provenance: "another-program".to_owned(),
-    };
     let person = || Actor::Person("ada".to_owned());
     let rules = boom::judge::RULES;
     for (entry, key) in [
-        (by_hand(agent, &[&three[0]], rules), None),
         (by_hand(person(), &[&three[0]], rules), None),
         (by_hand(person(), &[&three[0]], 15), Some(Path::new(&ada))),
     ] {
