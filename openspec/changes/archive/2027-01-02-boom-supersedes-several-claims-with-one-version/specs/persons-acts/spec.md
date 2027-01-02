@@ -23,5 +23,5 @@ Boom SHALL refuse an accept that names a version of a narrative and takes out of
 
 #### Scenario: Another program's accept
 
-- **WHEN** another program commits an accept of rule set 11, signed by ada, that names `refunds-end-to-end@<e1>` and `refund-within-payment@<r1>`
+- **WHEN** another program commits an accept of rule set 16, signed by ada, that names `refunds-end-to-end@<e1>` and `refund-within-payment@<r1>`
 - **THEN** the entry counts for nothing, and `boom log --json` names the include that it would take out of force

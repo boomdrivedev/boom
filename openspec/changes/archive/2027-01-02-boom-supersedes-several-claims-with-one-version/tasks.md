@@ -1,0 +1,55 @@
+# Tasks
+
+A task is ticked where its code and its tests are written and pass the
+type check. Each scenario of the delta specs is one test, named for its
+scenario in snake case where the task gives no other name, and the bolt's
+run of the whole suite on another computer is what runs them. The new
+tests of `claim-versions` are in `crates/boom/src/tests/supersede.rs`, in
+one module for each part, beside the tests that the file holds.
+
+## 1. The judge
+
+- [x] 1.1 In `crates/judge/src/claim.rs`, `Proposal.supersedes` reads and writes back the one object and the list, gives each supersession in order through one accessor, and is held to its form: another claim, no claim twice, a reason of one line for each item of a list, one of the three kinds, no history (design, decisions 2 and 5). Unit tests hold the vector `2191cdb625f6`, which proves claim-versions' "Several claims in the content", the fingerprint of a version with the one object as it was, and each refusal. Its tests: `sluice exec main -- moon run judge:test-files -- --lib claim::`
+- [x] 1.2 `Event::of` writes a version that supersedes as a `v8.Proposed`. In `crates/boom/src/tests/events.rs`, tests whose names start `version_8_` prove each scenario of ledger-events' "A version that supersedes is a v8.Proposed", and the property test writes lists of one to six. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::events::version_8_`
+- [x] 1.3 `RULES` is 16, with a constant for what it brings (design, decision 4). In `crates/boom/src/tests/signatures.rs`, the two scenarios of "An entry names its rule set" hold rule sets 16 and 17. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::signatures::a_new_entry_names_its_rule_set` and `sluice exec main -- moon run boom:test-files -- --lib tests::signatures::a_rule_set_that_this_boom_does_not_hold`
+- [x] 1.4 `check_superseded`, `check_accept`, `check_supersessions_of` and `apply_accept` in `crates/judge/src/judge.rs` hold each supersession of a version, and take each claim out of force or none. Unit tests, their names starting `several_`, hold one of three moved on, two versions that share one claim among others, a version beside a claim of another's list, a claim of each of the three kinds, and a waiting version of the older form. Its tests: `sluice exec main -- moon run judge:test-files -- --lib judge::tests::several_`
+- [x] 1.5 An accept of rule set 16 refuses to take an include of its narrative out of force, by a supersession or by a newer version (design, decision 5). Unit tests, their names starting `an_include_`, hold both ways, an include that stays, and rule set 15. Its tests: `sluice exec main -- moon run judge:test-files -- --lib judge::tests::an_include_`
+- [x] 1.6 From rule set 16, a proposal whose line of bases reaches a version that stood, of a claim with no accepted version, is refused (design, decision 8). Unit tests, their names starting `a_claim_that_left_force_`, hold the amendment, the amendment of a waiting draft, a first version, a draft of that first version, and rule set 15. Its tests: `sluice exec main -- moon run judge:test-files -- --lib judge::tests::a_claim_that_left_force_`
+- [x] 1.7 `crates/judge/src/tables.rs` writes one `supersedes` edge for each claim at its position, writes the rows of each claim that an accept retires, and reads each for the judge. In `crates/boom/src/tests/ledger.rs`, the generator proposes versions that supersede one to three claims. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::ledger::a_generated_log_folds_to_what_the_judge_replays`
+- [x] 1.8 An entry of another program is held to rule set 16. In `crates/boom/src/tests/supersede.rs`, the module `by_hand` proves each scenario of record-log's "Rule set 16 brings the list of superseded claims", persons-acts' "Another program's accept" and claim-versions' "A supersession that an older boom wrote". Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::supersede::by_hand::`
+- [x] 1.9 The judge's batch gives `leaves_force` (design, decision 6). In `crates/boom/src/tests/batches.rs`, tests whose names start `leaves_force_` prove the first two scenarios of judge's new requirement. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::batches::leaves_force_`
+- [x] 1.10 The judge takes no lint for either target: `sluice exec main -- moon run judge:lint`
+
+## 2. Boom's commands
+
+- [x] 2.1 `boom propose` takes `--supersedes <name>@<version>=<reason>`, any number of times, with its help, refuses an elaboration as the origin beside it, and its answer lists `supersedes`. The module `propose` proves each scenario of "boom propose names each claim that a version supersedes". Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::supersede::propose::`
+- [x] 2.2 `boom supersede` requires `--reason` and writes a list of one. The tests of the file that ran it with none give one, and `a_supersession_with_no_reason` is new. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::supersede::a_`
+- [x] 2.3 `boom supersede` with `--intent` gives a reason, and its entry holds both. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::edges::a_supersession_from_an_intent`
+- [x] 2.4 Where a store does not speak version 8, a supersession is refused and nothing is written. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::events::a_supersession_where_the_store_does_not_speak_version_8`
+- [x] 2.5 One accept retires each claim or none. The module `accept` proves the three new scenarios of "The accept of a supersession takes each claim it names out of force", with `boom query`, `boom search` and `boom rules` after it. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::supersede::accept::`
+- [x] 2.6 Before the key signs, `boom accept` names each claim that leaves force with its reason, its answer is `boom-accept/3` with `supersedes` a list, `boom accept --waiting` names them under each batch, and `boom show` gives each under `supersedes:`. The module `told` proves each scenario of "The person reads what a supersession takes out of force", those that the file holds moved into it. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::supersede::told::`
+- [x] 2.7 `boom show` answers `boom-show/4`, and `boom accept` `boom-accept/3`, in each test that reads the format. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::claims::`, `sluice exec main -- moon run boom:test-files -- --lib tests::command_line::` and `sluice exec main -- moon run boom:test-files -- --lib tests::persons::`
+- [x] 2.8 The accept of a narrative refuses an include that it takes out of force, on the command and in `boom accept --waiting`. In `crates/boom/src/tests/batches.rs`, tests whose names start `an_include_taken_out_of_force_` prove the first three scenarios of persons-acts' new requirement and a batch left out of `--waiting`. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::batches::an_include_taken_out_of_force_`
+- [x] 2.9 A name that left force comes back only as a first version, and the content of a version that left force is refused with its own words. The module `comes_back` proves each scenario of that requirement. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::supersede::comes_back::`
+- [x] 2.10 One function in `crates/boom/src/store.rs` says whether a link is out of date and why, and `boom show` of a version, a narrative and a change record, and `boom lineage`, call it (design, decision 7). In `crates/boom/src/tests/edges.rs`, tests whose names start `left_force_` prove each scenario of claim-edges' new requirement. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::edges::left_force_`
+- [x] 2.11 The tool `propose` of `boom mcp` takes `supersedes`, an array of strings. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::mcp::a_tools_arguments_are_its_commands` and `sluice exec main -- moon run boom:test-files -- --lib tests::mcp::a_claim_that_supersedes_two_through_its_tool`
+
+## 3. Boom's page
+
+- [x] 3.1 The view "Waiting on you", "To accept" on a narrative's page and the page of a claim's version name each claim that leaves force with its reason, each escaped. In `crates/boom/src/tests/page.rs`, the module `leaves_force` proves each scenario of "The page names each claim that an accept takes out of force". Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::page::leaves_force::`
+- [x] 3.2 The box of an included claim, each edge of a claim's page and each claim that names it call the function of task 2.10. In `crates/boom/src/tests/page.rs`, the module `left_force` proves both scenarios of "The page marks a link to a claim that left force". Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::page::left_force::`
+- [x] 3.3 The crate takes no lint: `sluice exec main -- moon run boom:lint`
+
+## 4. The examples
+
+- [x] 4.1 `examples/supersessions.json` holds what "The examples hold an accept that retires several claims" names, less the older form, which `examples/claims.json` keeps. `write_examples` writes it, and the other examples keep their events and gain `leaves_force`. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::examples::an_example_replayed`
+- [x] 4.2 The check of what the examples hold reads the supersessions beside the rule sets 0 to 16. Its tests: `sluice exec main -- moon run boom:test-files -- --lib tests::examples::what_the_examples_hold`, `sluice exec main -- moon run boom:test-files -- --lib tests::examples::supersessions_among_the_examples` and `sluice exec main -- moon run boom:test-files -- --lib tests::examples::a_list_that_no_example_holds`
+- [x] 4.3 The WebAssembly module gives the tables and the batches of `supersessions`, with `leaves_force`: `sluice exec main -- sh crates/judge/test-wasm.sh`
+
+## 5. The pages
+
+- [x] 5.1 `site/src/content/docs/commands.md` gives `--supersedes` under `boom propose` with an example of two claims and what the person reads before they sign, the required `--reason` of `boom supersede`, the lists in the answers, `boom-show/4` and `boom-accept/3`
+- [x] 5.2 `README.md` says that one version supersedes any number of claims, that one accept retires them all or none, that a link to a claim that left force is out of date, and how a name comes back: `rg -q -e "--supersedes" README.md`
+- [x] 5.3 `CLAUDE.md` says the same in its paragraph on `boom supersede`, and says what `v8.Proposed` holds
+- [x] 5.4 The skill `plugins/claude-code/skills/proposing-claims/SKILL.md` gives `--supersedes` as the way to retire the rules that a compressed rule replaces, with a reason for each, and says that a claim that left force comes back as a first version: `sluice exec main -- moon run claude-code:typecheck`
+- [x] 5.5 The pages hold no old word of an accepted term: `sluice exec main -- moon run root:terms`

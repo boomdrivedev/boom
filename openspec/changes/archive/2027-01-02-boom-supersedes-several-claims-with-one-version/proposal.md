@@ -6,8 +6,8 @@ A round that finds the one truth behind many rules leaves fewer claims
 than it found, but a version of boom supersedes one claim at most. Six old
 rules then take six accepts, or stand beside the rule that replaces them.
 The person accepted that one version can supersede any number of claims
-(`boom-supersede-retires-an-accepted-claim@251c67318837`), and the cloud's
-version 8 of boom's store holds the list.
+(`boom-supersede-retires-an-accepted-claim@251c67318837`), and version 8
+of boom's store holds the list.
 
 ## What Changes
 
@@ -32,10 +32,11 @@ version 8 of boom's store holds the list.
   requires a reason for each superseded claim.
 - **BREAKING**: `supersedes` is a list in the answers of `boom show`, now
   `boom-show/4`, and `boom accept`, now `boom-accept/3`.
-- **Version 8 and rule set 11.** Each version that supersedes is a
-  `v8.Proposed` of rule set 11. Boom holds `schema/v8/` as the cloud
-  publishes it, and speaks version 8. Each older entry keeps its form, its
-  fingerprint and its judgment.
+- **Rule set 16.** Each version that supersedes is a `v8.Proposed` of rule
+  set 16. Each older entry keeps its form, its fingerprint and its
+  judgment. No computer gets this boom before the cloud that keeps its
+  drive reads rule set 16: an older boom stops at the first entry of a
+  rule set that it does not know.
 
 ## Capabilities
 
@@ -54,29 +55,36 @@ None.
   each link to one that left.
 - `judge`: a waiting batch gives the claims that its accept takes out of
   force.
-- `ledger-events`: version 8, and the event of a version that supersedes.
-- `record-log`: rule set 11.
-- `ledger-examples`: an accept that retires several claims, and the events
-  of version 8.
+- `ledger-events`: the event of a version that supersedes.
+- `record-log`: what rule set 16 brings to a supersession.
+- `ledger-examples`: an accept that retires several claims.
 - `agent-tools`: `propose` takes `supersedes`.
 - `command-line`: the format of `boom show`.
 
 ## Impact
 
-- `schema/v8/`, and `crates/judge/src/events/v8.rs`, which weir writes.
 - `crates/judge`: `claim.rs`, `entry.rs`, `judge.rs`, `batch.rs`,
-  `tables.rs`. No table changes its columns.
-- `crates/boom`: `ledger.rs`, `store.rs`, `cli.rs`, `mcp.rs`, `lineage.rs`,
+  `batch_rows.rs`, `tables.rs`. No event and no table changes.
+- `crates/boom`: `store.rs`, `cli.rs`, `mcp.rs`, `lineage.rs`,
   `page.rs`, `page/claims.rs`, `page/waiting.rs`.
-- `examples/`, whose batches gain one field, and one new example.
+- `examples/`, whose batches gain one field, and one new example, and
+  `answers/`.
 - `README.md`, `CLAUDE.md`, the site's `commands.md`, and the plugin's
   skill `proposing-claims`.
-- crew reads `boom-waiting/1`, which keeps its format and gains a field.
+- A reader of `boom-waiting/1` keeps its format, which gains a field.
+- The cloud's page decodes each batch of the module's `waiting` with no
+  other field than it names (`decodeBatches` in
+  `packages/store-tables/src/boom.ts`), so its form gains `leaves_force`
+  when the cloud takes this judge.
+- Flume reads `boom show` of any major and no `supersedes`, so it needs no
+  change. Rollway reads `supersedes` as one object, in
+  `crates/rollway-command/src/boom.rs`, and has to read a list before a
+  computer that runs it gets this boom.
 
 ## Left out, and what holds each part
 
 | Part | What holds it |
 |---|---|
 | `boom deprecate`, the event `v8.Deprecated`, and the links to a claim that it takes out of force | `boom-deprecates-an-accepted-claim` |
-| The cloud's pin of boom's judge moves to one that reads version 8 | `the-cloud-runs-a-booms-judge-that-reads-each-version-it-accepts` |
-| A version's `correlation`, a relationship, an example, and a context's tiers, which version 8 also holds | the piece that builds each; boom refuses each by name until then |
+| The cloud's pin of boom's judge moves to one that reads rule set 16 | `the-cloud-runs-a-booms-judge-that-reads-each-version-it-accepts` |
+| How a term moves to another repository or to a context | the accept that moves it, as it stands |

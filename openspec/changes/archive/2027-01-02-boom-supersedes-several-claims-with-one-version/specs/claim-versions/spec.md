@@ -183,7 +183,7 @@ A version that supersedes SHALL store `supersedes`: each `<name>@<version>` of a
 
 #### Scenario: A supersession that an older boom wrote
 
-- **WHEN** a log holds a `v1.Proposed` of rule set 10 whose `supersedes` is one object with no reason, and a person accepts that version with this boom
+- **WHEN** a log holds a `v1.Proposed` of rule set 15 whose `supersedes` is one object with no reason, and a person accepts that version with this boom
 - **THEN** the version keeps its fingerprint, the accept counts, and the claim that it names is `superseded`
 
 ### Requirement: The accept of a supersession takes each claim it names out of force

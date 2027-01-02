@@ -8,9 +8,9 @@ See `proposal.md` for why. What shapes the approach:
   left out. Versions 1 and 5 of boom's store hold that form and are
   stable, so neither can hold a list
   (`a-released-schema-version-only-grows@0255d45b5e20`).
-- Version 8 is on boomdrive-cloud's `main`. Its `supersedes` is a list of
-  one or more, each with a required reason. On 2026-12-25 `boomdrivedev/schemas`
-  does not hold it yet: its newest is version 7.
+- Version 8, which boom's pin of `boomdrivedev/schemas` holds, gives
+  `supersedes` as a list of one or more, each with a required reason. Boom
+  writes a relationship and a context's tier as it already.
 - The judge already refuses an accept that names two versions which
   supersede one claim, or a version and the claim that it supersedes. Each
   check reads one supersession for a version.
@@ -37,34 +37,12 @@ The design relies on `boom-supersede-retires-an-accepted-claim@251c67318837`,
 
 ## Decisions
 
-### 1. Boom builds from the cloud's version 8, and this change ends on the published one
+### 1. Boom takes version 8 from its pinned set
 
-`schema/v8/` is `workers/control-plane/stores/boom/schema/v8/` of
-boomdrive-cloud's `main`, byte for byte, as it is when the work starts.
-`weir schema gen` writes `events/v8.rs`, and the test of the published
-folders holds each file to its SHA-256. `ledger::SPOKEN` gains 8, so every
-command and test runs as a machine will.
-
-A boom that speaks version 8 may reach main only once production speaks it
-(`each-tool-offers-only-schema-versions-the-cloud-speaks@1d0eeebff959`). So
-the last task compares the git tree of `schema/v8` with the tree of
-`stores/boom/v8` in `boomdrivedev/schemas`, and reads its mark `stable`.
-git names a folder by its bytes, so equal names are equal folders. The
-change is not submitted while that task is open. Where the set does not
-hold version 8 yet, the work stops short there and says so. Where the
-published bytes differ, the folder, its Rust and its SHA-256 are taken
-again from the published set.
-
-The copy departs from `a-tool-builds-each-schema-only-from-its-pinned-set@1efdfff8b3be`,
-as the folders of versions 1 to 7 do. `boom-builds-its-store-from-the-published-schemas`
-replaces the copies with a pin. If it lands first, there is no
-`schema/`: the pin moves to a set that holds version 8, and the same last
-check reads the pinned set.
-
-Not taken: version 8 held and unspoken, with a later piece to speak it.
-`boom supersede` works today, and it would stop working or keep writing the
-old form. Not taken: waiting for the set before any work, which holds back
-everything that needs only the bytes.
+`crates/judge/src/events/v8.rs` is the Rust that weir writes from the set
+that `devenv.yaml` pins
+(`a-tool-builds-each-schema-only-from-its-pinned-set@1efdfff8b3be`). This
+change alters no event, no file of the schema and no table.
 
 ### 2. One form is written, and two are read
 
@@ -80,35 +58,26 @@ its `reason`. The cloud's example gives a vector: its version is
 fingerprint stays.
 
 Every version that supersedes is a `v8.Proposed`, whether `boom propose` or
-`boom supersede` made it, and whether it names its intents or not. A
-version that supersedes nothing stays a `v1.Proposed` or a `v5.Proposed`.
+`boom supersede` made it, and whether it names its intents or a
+correlation id or neither. A version that supersedes nothing keeps the
+event that it had.
 
 Not taken: one claim as an object and more as a list, which gives one fact
 two forms. Not taken: every proposal as version 8, which changes entries
 that this change has no reason to touch.
 
-### 3. What boom reads of version 8
-
-The judge reads a `v8.Proposed` of each kind that it holds, by the rules of
-a `v1.Proposed`. It refuses by name what it does not hold: the kinds
-`relationship` and `example`, a `correlation`, and a context's testing tier
-and planning tier. To take one in silence would let a later boom read more
-in the entry than this one said it did.
-
-`v8.RepositorySet` and `v8.Deprecated` join `UNREAD`. No boom writes a
-`v8.Deprecated` before `boom-deprecates-an-accepted-claim`, which takes it
-out of that list.
+### 3. An origin of version 8 names no elaboration
 
 Version 8's origin names a file or a commit, and no elaboration. So
 `--supersedes` with `--origin elaboration:...` is refused before anything
 is written, in words that say to leave that origin out. The run of work
-that made a version is its correlation id
-(`a-version-carries-the-correlation-id-of-the-place-that-proposed-it@d7230a5237b0`),
-which this change does not build.
+that made a version is its correlation id, which a version that supersedes
+carries as any other
+(`a-version-carries-the-correlation-id-of-the-place-that-proposed-it@d7230a5237b0`).
 
-### 4. Rule set 11
+### 4. Rule set 16
 
-`RULES` is 11, with one constant for what it brings:
+`RULES` is 16, which a context's tiers brought in the same release, with one constant for what it brings:
 
 - a version names the claims that it supersedes in a list, each with a
   reason of one line, and no claim twice;
@@ -116,12 +85,9 @@ which this change does not build.
   of force;
 - a version does not amend a claim that left force.
 
-An entry of rule set 10 or earlier with a list counts for nothing, and so
-does one of rule set 11 with the one object. A version of an older rule set
+An entry of rule set 15 or earlier with a list counts for nothing, and so
+does one of rule set 16 with the one object. A version of an older rule set
 that waits can still be accepted: the accept reads either form.
-
-Other open changes also claim rule set 11. The second to reach main takes
-12, its constant and its specs with it.
 
 ### 5. The judge's checks
 
@@ -144,12 +110,21 @@ it is left out, with the judge's words, as today.
 
 `Scope`, `superseded_names` and `batch::superseded` load each superseded
 claim. The rows of `edges` hold `position` already, so no table changes.
+The column `supersedes` of `waiting_batch_versions` holds the name of each
+superseded claim, with one space between two, so one claim reads as before,
+and the writer of the rows finds a version by its edge. Where a version can
+take an included claim of a waiting narrative out of force, the writer
+judges that batch whole, as the judge does.
+
+A claim that a term's move takes out of force is out of force for a
+narrative that includes it too.
 
 ### 6. What leaves force is computed once
 
 The judge's batch gains `leaves_force`: for each claim that a version of
 the batch supersedes, in order, its `claim`, `version`, `kind`,
-`statement`, `reason` and `by`, the version that supersedes it. The reason
+`statement`, `reason` and `by`, the version that supersedes it. A version
+that the accept leaves waiting takes nothing out of force. The reason
 is null where an older entry gave none. `boom accept`, `boom accept
 --waiting` and `boom page` write their words from it, and the WebAssembly
 module gives it with each batch, so the cloud's page has it too.
@@ -157,10 +132,12 @@ module gives it with each batch, so the cloud's page has it too.
 A claim that an amendment moves to a new version is not in the list: the
 claim stays in force.
 
-`boom-waiting/1` keeps its format, which crew compares, since a field is
-added and none changes. `supersedes` changes its type in `boom-show/3` and
-`boom-accept/2`, so they become `boom-show/4` and `boom-accept/3`. No other
-tool of the family reads either. `boom-propose/2` gains `supersedes`, and
+A reader of the rows finds the same claims by the edges `supersedes` of the
+versions that the batch takes, and each reason in the version's `proposal`.
+
+`boom-waiting/1` keeps its format, since a field is added and none
+changes. `supersedes` changes its type in `boom-show/3` and
+`boom-accept/2`, so they become `boom-show/4` and `boom-accept/3`. `boom-propose/2` gains `supersedes`, and
 `boom-supersede/1` keeps its fields, as it names one claim.
 
 ### 7. A claim that left force
@@ -200,15 +177,14 @@ change builds.
 
 ## Risks / Trade-offs
 
-- [The set is not published when the work reaches its last task] → the work
-  stops short there and names what it waits for. Nothing is submitted.
-- [A host runs this boom before the cloud's judge reads version 8] → the
-  store syncs, and the cloud's page shows a retired claim as accepted until
-  its pin moves. `the-cloud-runs-a-booms-judge-that-reads-each-version-it-accepts`
-  comes before a host takes this version.
-- [An older boom on another machine counts every entry of rule set 11 for
-  nothing] → the order that each earlier rule set took: the machines take
-  the version together.
+- [A computer runs this boom before the cloud that keeps its drive reads
+  rule set 16] → the cloud's tables stop at the first entry of the set, so
+  the cloud takes its judge first
+  (`the-cloud-runs-a-booms-judge-that-reads-each-version-it-accepts`).
+- [An older boom on another machine stops at the first entry of rule set
+  16] → the machines of a drive take the version together.
+- [Rollway reads `supersedes` of `boom show` as one object] → Rollway takes
+  a reader of the list before its computer takes this boom.
 - [`boom supersede` in a script with no `--reason` fails] → the refusal
   names the flag, and the skill's commands name it already.
 - [An elaboration that retires rules cannot name itself as the origin] →
@@ -217,7 +193,6 @@ change builds.
 
 ## Migration Plan
 
-No table changes its columns, and no log holds an event of version 8. A
-store reads its log as before. To go back is to revert the change before
-any store holds a `v8.Proposed`; after that, an older boom stops at the
-event.
+No event and no table changes. A store reads its log as before. To go back
+is to revert the change before any store holds an entry of rule set 16;
+after that, an older boom stops at the entry.
