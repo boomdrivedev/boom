@@ -609,24 +609,40 @@ The judge SHALL hold no entry to this. A version that a log holds SHALL count, w
 - **WHEN** an agent's program calls the MCP tool `propose` for a decision whose body lacks its parts
 - **THEN** the result is an error that names each part, and boom appends nothing
 
-### Requirement: Boom advises on what a decision and a rule say
+### Requirement: Boom advises on the outcome of a decision
 
-Where the outcome of a decision does not say `because`, `boom propose` SHALL write one line on standard error that says so. Where the body of an invariant holds options or consequences, `boom propose` SHALL write one line on standard error that says which of the two it holds and that it reads like a decision. With `--json`, the field `advice` SHALL give that line in a list, which is empty where boom has no advice. The advice SHALL NOT refuse, and SHALL NOT change what boom appends or how it exits.
+Where the outcome of a decision does not say `because`, `boom propose` SHALL write one line on standard error that says so. With `--json`, the field `advice` SHALL give that line in a list, which is empty where boom has no advice. The advice SHALL NOT refuse, and SHALL NOT change what boom appends or how it exits.
 
 #### Scenario: An outcome with no reason
 
 - **WHEN** an agent proposes with `--json` a whole decision whose outcome does not say `because`
 - **THEN** boom exits 0 and appends the version, and `advice` gives one line that says so
 
-#### Scenario: An invariant with options
+### Requirement: A rule is refused where it says more than a rule
 
-- **WHEN** an agent proposes an invariant whose body holds the heading `Options` with a list
-- **THEN** boom exits 0 and appends the version, and standard error holds one line that starts with `advice:` and says that it reads like a decision
+`boom propose`, the MCP tool `propose` and `boom supersede` SHALL read the new words of an invariant, and SHALL refuse the version where:
 
-#### Scenario: An invariant with what breaks it
+- its statement is more than two sentences;
+- its body holds anything but what breaks the rule, what does not, and the claims that it comes from, each under a heading or a line that says so.
 
-- **WHEN** an agent proposes with `--json` an invariant whose body holds `Breaks the rule:` with a list, and no options and no consequences
-- **THEN** `advice` is empty
+A sentence SHALL end at a full stop, a question mark or an exclamation mark before a space or the end. Boom SHALL count none inside code, after a known short form or a single letter, or at an ellipsis. Where boom is in doubt, the words SHALL pass. The refusal SHALL name both faults at once, with the line of the first paragraph that is no example, SHALL say what belongs in a spec and what in a decision, and SHALL name the skill `boom:writing-decisions`. It SHALL quote no word of the version. Boom SHALL refuse before a key signs, and SHALL append nothing.
+
+The judge SHALL hold no entry to this. A rule that a log holds SHALL stay as it is, and boom SHALL NOT read a statement or a body that `boom supersede` copies.
+
+#### Scenario: A rule that explains itself
+
+- **WHEN** an agent proposes an invariant of three sentences whose body starts with a paragraph that says how it works
+- **THEN** boom exits 2 and names both faults, one line each, and the log stays as it was
+
+#### Scenario: A rule with its examples
+
+- **WHEN** an agent proposes an invariant of one sentence whose body holds `Breaks the rule:` and `Does not break it:`, each with a list
+- **THEN** boom exits 0 and appends the version
+
+#### Scenario: An old rule
+
+- **WHEN** a log holds an accepted invariant of three sentences, and an agent runs `boom supersede` of another rule by it with no new statement
+- **THEN** boom exits 0 and appends the version with the statement as it stands
 
 ### Requirement: The author withdraws a proposed version
 

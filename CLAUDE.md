@@ -455,8 +455,12 @@ outcome or its consequences, each found by its heading and by something
 under it, or that lists what breaks it, with every fault at once:
 `crates/boom/src/decision.rs` reads the new words alone, before a key
 signs, and the judge holds no entry to it, so a decision that a log holds
-stays. An outcome with no `because`, and an invariant that reads like a
-decision, get a line of `advice`, and boom takes the version.
+stays. An outcome with no `because` gets a line of `advice`, and boom takes
+the version. `boom propose` refuses an invariant of more than two sentences,
+and one whose body holds anything but what breaks it, what does not and the
+claims that it comes from: `crates/boom/src/rule.rs` reads the new words
+alone in the same way, and words that `boom supersede` copies are not read
+(`a-rule-is-one-or-two-sentences-with-examples-alone`).
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
 and the store.

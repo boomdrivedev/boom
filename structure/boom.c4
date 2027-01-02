@@ -14,6 +14,7 @@ model {
           'crates/boom/src/batch.rs',
           'crates/boom/src/cli.rs',
           'crates/boom/src/decision.rs',
+          'crates/boom/src/rule.rs',
           'crates/boom/src/hook.rs',
           'crates/boom/src/image.rs',
           'crates/boom/src/import.rs',

@@ -1181,7 +1181,7 @@ impl Place {
 
 /// A body of a few lines, with a character past ASCII.
 pub const BODY: &str =
-    "# Money\n\nAn amount is a number and a currency,\nnever a number alone: 40.00 €.\n";
+    "Breaks the rule:\n- an amount that is a number alone,\n  with no currency: 40.00\n\nDoes not break it:\n- 40.00 €\n";
 
 impl Place {
     /// An agent's proposal of `statement` amending `base`, giving its

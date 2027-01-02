@@ -76,6 +76,7 @@ mod relationships;
 mod repositories;
 mod resident;
 mod rounds;
+mod rule_words;
 mod rules;
 mod rules_text;
 mod scale;

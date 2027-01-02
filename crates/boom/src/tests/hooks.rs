@@ -488,8 +488,6 @@ context sluice-host@{host}: The host process of sluice: its forge reads, its run
   paths: {HOST_GLOB}
 Rules, 1:
 invariant {ONE_READ}@{rule}: {ONE_READ_WORDS}
-  {ONE_READ_WORDS}
-
   Breaks the rule:
   - a forge read for each client request
 

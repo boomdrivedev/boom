@@ -80,8 +80,8 @@ boom propose <kind> <name> <statement> --scenario <text>...
 one `--scenario` saying how one would know it holds; a decision takes
 its context, options, outcome and consequences from `--body`. Boom
 refuses a decision that lacks one of them, names each fault at once with
-an example, and writes nothing. An invariant whose body holds options or
-consequences is taken, with one line that it reads like a decision. With no
+an example, and writes nothing. It refuses an invariant of more than two
+sentences, or with a body that holds more than examples, the same way. With no
 `--attach`, a claim attaches to the context of the repository it was
 proposed from. `--amends` proposes a new version of the standing claim
 `<name>`.
@@ -553,8 +553,8 @@ It takes one of two cases from the store:
   two that say the same thing, the version amends its accepted version.
   It copies that version's statement, body and sources, and binds what
   it binds. `<statement>` or `--body`, where given, replaces the one
-  that it copies. Boom reads the parts of a decision in a `--body`, and
-  not in words that it copies. Boom refuses a claim of another kind, and a `--kind`
+  that it copies. Boom reads new words as `boom propose` does, and not
+  the words that it copies. Boom refuses a claim of another kind, and a `--kind`
   of another kind.
 
 A version of an accepted claim answers each open note of that claim, as

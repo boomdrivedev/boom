@@ -1370,7 +1370,7 @@ fn claims(place: &Place) -> &'static str {
     let cents_body = body(
         place,
         "amounts-in-cents.md",
-        "# Amounts in cents\n\nAn amount is an integer number of cents, never a float.\n",
+        "Breaks the rule:\n- an amount that is a float\n",
     );
     let cents = version(&ran(
         place,

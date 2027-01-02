@@ -125,7 +125,7 @@ fn a_path_in_each_kind_of_words() {
     let body = "# Money\n\nThe till is in /Users/ada/work/shop/till.rs.\n";
     let proposed = place.json(&[
         "propose",
-        "invariant",
+        "assumption",
         MONEY,
         "Every amount of /Users/ada/work/shop names its currency.",
         "--body",

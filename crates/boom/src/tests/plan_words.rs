@@ -9,7 +9,7 @@ use support::Place;
 fn proposal<'a>(statement: &'a str, more: &[&'a str]) -> Vec<&'a str> {
     let mut args = vec![
         "propose",
-        "invariant",
+        "assumption",
         "each-entry-kept",
         statement,
         "--provenance",

@@ -16,19 +16,13 @@ in full.
 the work at every moment, and a reviewer can check it against a change.
 See "What Boom holds" in [the skill](SKILL.md#what-boom-holds).
 
-**Fields:** a statement. A body is optional, and a rule needs one.
+**Fields:** a statement of one sentence, or two at most. A body is optional
+and holds examples alone: `Breaks the rule:`, then `Does not break it:`.
+Boom refuses a rule that says more.
 
-**How to write it:**
-
-- The statement says what holds, in the present tense. A reviewer can
-  point at a diff and say that it breaks the statement.
-- The body explains the rule in a paragraph or two, then lists:
-  - `Breaks the rule:` each kind of change that breaks it;
-  - `Does not break it:` each change near the line that does not;
-  - `Source:` the claims that it rests on, by name.
-- The lines of a list have no blank line between them.
-- A rule names another rule by its words in running text, and by its
-  name only in `Source:`.
+**How to write it:** load the skill `writing-decisions` first. Its chapter
+on a rule says what stands in one. The lines of a list have no blank line
+between them.
 
 **Example:** `a-decision-that-changes-a-rule-says-before-and-now`
 

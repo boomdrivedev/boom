@@ -286,7 +286,7 @@ fn the_note_form_in_a_browser() {
     signs.join().unwrap();
 }
 
-/// The claim of the browser's test of the forms: a proposed invariant
+/// The claim of the browser's test of the forms: a proposed assumption
 /// whose body has three paragraphs, which waits as a ruling.
 const FORMS: &str = "a-page-keeps-what-a-person-typed";
 
@@ -315,7 +315,16 @@ fn the_forms_in_a_browser(width: &str) {
     place.settings_key(&chuck);
     place.keys.write_seed(std::path::Path::new(&chuck));
     let body = place.file("forms.md", FORMS_BODY);
-    let claim = place.proposed_with_body(FORMS, "A page keeps what a person typed.", &body);
+    let claim = place.json(&[
+        "propose",
+        "assumption",
+        FORMS,
+        "A page keeps what a person typed.",
+        "--body",
+        &body,
+        "--provenance",
+        "run-1",
+    ]);
     let target = format!("{FORMS}@{}", version(&claim));
     for ruling in [
         "accepts-while-the-key-waits",

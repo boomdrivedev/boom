@@ -165,7 +165,7 @@ fn part(heading: &str) -> Option<usize> {
 
 /// Whether the words before a list say that it gives what breaks the
 /// decision, or what does not.
-fn breaks(words: &str) -> bool {
+pub fn breaks(words: &str) -> bool {
     let words = words.strip_prefix("what ").unwrap_or(words);
     words.starts_with("breaks") || words.starts_with("does not break")
 }
@@ -213,19 +213,4 @@ pub fn advice_on_decision(body: &str) -> Option<String> {
     (!held(body).because).then(|| {
         "the outcome of this decision does not say \"because\": give the reason after the option, such as \"Chosen option: 1, because it needs no new oven.\"".to_owned()
     })
-}
-
-/// The advice on an invariant that holds options or consequences, which a
-/// decision has and a rule does not. It refuses nothing.
-pub fn advice_on_invariant(body: &str) -> Option<String> {
-    let parts = held(body).parts;
-    let what = match (parts[OPTIONS], parts[CONSEQUENCES]) {
-        (None, None) => return None,
-        (Some(_), None) => "options",
-        (None, Some(_)) => "consequences",
-        (Some(_), Some(_)) => "options and consequences",
-    };
-    Some(format!(
-        "the body of this invariant holds {what}, so it reads like a decision: a rule says what must always be true, and a choice with its reasons is a decision."
-    ))
 }

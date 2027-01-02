@@ -4,7 +4,8 @@
 
 use super::support;
 
-use boom::decision::{advice_on_decision, advice_on_invariant, refusal};
+use boom::claim::Kind;
+use boom::decision::{advice_on_decision, refusal};
 use boom::entry::{Act, Actor, Blob, Entry, Event};
 use serde_json::json;
 use support::Place;
@@ -101,6 +102,9 @@ Chosen option: 2, because rounding for display hides the error inside every sum.
 - Bad: each stored price is converted once.
 ";
 
+/// The statement of a decision of an older boom.
+const AT_NOON: &str = "The shop bakes at noon.";
+
 /// A body that holds no part of a decision.
 const NO_PART: &str = "The shop bakes at noon.\n";
 
@@ -126,12 +130,18 @@ fn proposed(place: &Place, kind: &str, body: &str, extra: &[&str]) -> boom::cli:
 /// An agent's proposal of the decision `name` with the body `body`, in the
 /// log as an older boom wrote it, which asked nothing of the body. Its
 /// version.
-fn of_an_older_boom(place: &Place, name: &str, body: &str) -> String {
+pub(super) fn of_an_older_boom(
+    place: &Place,
+    kind: Kind,
+    name: &str,
+    statement: &str,
+    body: &str,
+) -> String {
     let fingerprint = boom::sha256_hex(body.as_bytes());
     let claim = boom::claim::Proposal::new(
-        boom::claim::Kind::Decision,
+        kind,
         name,
-        "The shop bakes at noon.",
+        statement,
         Vec::new(),
         Some(fingerprint.clone()),
         None,
@@ -282,9 +292,9 @@ fn every_fault_at_once() {
 fn an_old_decision_stays() {
     let place = Place::new();
     let ada = place.made();
-    let version = of_an_older_boom(&place, "card-alone", NO_PART);
+    let version = of_an_older_boom(&place, Kind::Decision, "card-alone", AT_NOON, NO_PART);
     place.accepted("card-alone", &version, &ada);
-    let other = of_an_older_boom(&place, "noon", NO_PART);
+    let other = of_an_older_boom(&place, Kind::Decision, "noon", AT_NOON, NO_PART);
     place.accepted("noon", &other, &ada);
     let amended = proposed(&place, "decision", NO_PART, &["--amends", &version]);
     assert_eq!(amended.code, 2, "{amended:?}");
@@ -297,15 +307,6 @@ fn an_old_decision_stays() {
 /// What reads the prose is advice: boom takes the version.
 #[test]
 fn advice_refuses_nothing() {
-    assert_eq!(
-        advice_on_invariant("Breaks the rule:\n- an old loaf\n"),
-        None
-    );
-    let place = Place::new();
-    place.made();
-    let outcome = proposed(&place, "invariant", "## Options\n\n1. Old.\n", &[]);
-    assert_eq!(outcome.code, 0, "{outcome:?}");
-    assert_eq!(outcome.stderr, "advice: the body of this invariant holds options, so it reads like a decision: a rule says what must always be true, and a choice with its reasons is a decision.\n");
     let place = Place::new();
     place.made();
     let body = GUIDES_EXAMPLE.replace("because", "since");
@@ -318,13 +319,10 @@ fn advice_refuses_nothing() {
     );
 }
 
-/// Prints each Markdown file of the folder `BOOM_DECISION_BODIES` that the
-/// check refuses, with its faults, then how many it refuses for each reason.
-#[test]
-#[ignore = "reads the folder that BOOM_DECISION_BODIES names: run it by hand"]
-fn the_bodies_of_a_folder() {
-    let folder =
-        std::env::var("BOOM_DECISION_BODIES").expect("BOOM_DECISION_BODIES names a folder");
+/// Prints each Markdown file of the folder that `variable` names whose text
+/// `refusal` refuses, with its faults, then how many for each reason.
+pub(super) fn refused_in(variable: &str, refusal: impl Fn(&str) -> Option<String>) {
+    let folder = std::env::var(variable).expect("the variable names a folder");
     let mut files: Vec<_> = std::fs::read_dir(&folder)
         .unwrap()
         .map(|entry| entry.unwrap().path())
@@ -332,27 +330,37 @@ fn the_bodies_of_a_folder() {
         .collect();
     files.sort();
     assert!(!files.is_empty(), "{folder} holds no .md file");
-    let (mut refused, mut without_because) = (0, 0);
+    let mut refused = 0;
     let mut reasons = std::collections::BTreeMap::<String, usize>::new();
     for file in &files {
-        let body = std::fs::read_to_string(file).unwrap();
-        without_because += usize::from(advice_on_decision(&body).is_some());
-        let Some(said) = refusal("it", Some(&body)) else {
+        let Some(said) = refusal(&std::fs::read_to_string(file).unwrap()) else {
             continue;
         };
         refused += 1;
         println!("{}", file.display());
         for fault in said.lines().skip(1) {
             println!("  {fault}");
-            // The reason is the fault with no line number and no example.
+            // The reason is the fault with no number and no example.
             let reason = fault.split([':', ',']).next().unwrap_or(fault);
             let reason: String = reason.chars().filter(|c| !c.is_ascii_digit()).collect();
             *reasons.entry(reason).or_default() += 1;
         }
     }
     println!("{refused} of {} refused", files.len());
-    println!("{without_because} told that the outcome has no because");
     for (reason, count) in reasons {
         println!("{count:5} {reason}");
     }
+}
+
+/// The decisions of the folder `BOOM_DECISION_BODIES`, a file each.
+#[test]
+#[ignore = "reads the folder that BOOM_DECISION_BODIES names: run it by hand"]
+fn the_bodies_of_a_folder() {
+    let without_because = std::cell::Cell::new(0);
+    refused_in("BOOM_DECISION_BODIES", |body| {
+        without_because
+            .set(without_because.get() + usize::from(advice_on_decision(body).is_some()));
+        refusal("it", Some(body))
+    });
+    println!("{} have an outcome with no because", without_because.get());
 }

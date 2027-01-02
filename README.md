@@ -255,8 +255,8 @@ claims that hold.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
   and consequences. `boom propose` refuses a decision that lacks one of
-  them, as the text below says. An invariant's body is optional and says what it
-  rules out. An assumption's body is optional and says what would
+  them, as the text below says. An invariant's body is optional and holds
+  examples alone: what breaks it, then what does not. An assumption's body is optional and says what would
   challenge it. A new version has no scenarios. An old version keeps
   the scenarios it was written with.
 - **An agent proposes; a person accepts.** An agent's proposal names
@@ -925,12 +925,16 @@ claims that hold.
   `boom propose` refuses a decision that has no context, fewer than two
   options, no outcome or no consequences, each found by its heading and by
   something under it. It refuses one that lists what breaks it, since that
-  list belongs to a rule. The refusal names every fault at once with an example of each, and
-  writes nothing. A decision that a log holds already stays as it is, and
-  only its next words are read. What it reads in the prose
-  is advice, and it takes the version: one line where an outcome does not
-  say `because`, and one where an invariant holds options or consequences
-  and so reads like a decision. `--json` gives each in `advice`.
+  list belongs to a rule. The refusal names every fault at once with an
+  example of each, and writes nothing. A decision that a log holds already stays as it is, and
+  only its next words are read. Where an outcome does not say `because`,
+  Boom says so in one line, which `--json` gives in `advice`, and takes the
+  version.
+- **A rule is refused where it says more than a rule.** `boom propose`
+  refuses an invariant of more than two sentences, and one whose body holds
+  anything but what breaks it, what does not and the claims that it comes
+  from. How it works today belongs in a spec, and the reasons in a decision.
+  A rule that a log holds already stays as it is.
 
 ```sh
 boom init --person ada --key ~/.ssh/id_ed25519_sk
@@ -1032,8 +1036,8 @@ standard input and answers with the JSON of Claude Code, or nothing.
   drafts and batches. It holds a guide to contexts and context maps,
   `context-maps.md`, which an agent reads before it proposes a context or
   a relationship. `writing-decisions` says when something is a rule, a
-  decision or a part of a spec, and how to write each part of a decision,
-  with a whole example. `writing-narratives` explains a design in a
+  decision or a part of a spec, what stands in a rule, and how to write each
+  part of a decision, with a whole example of both. `writing-narratives` explains a design in a
   narrative with its claims, answers a note and orders the book. A
   stage of a flume kind names the skills that its agent loads, as
   `boom:<skill>`.

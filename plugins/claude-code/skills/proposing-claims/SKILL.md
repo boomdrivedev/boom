@@ -1,6 +1,6 @@
 ---
 name: proposing-claims
-description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term, a context or a relationship between two contexts, when a design draws or changes a context map, or when a claim needs a new version. Load writing-decisions too for a decision. Covers what Boom holds, each kind, contexts and context maps, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
+description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term, a context or a relationship between two contexts, when a design draws or changes a context map, or when a claim needs a new version. Load writing-decisions too for a rule or a decision. Covers what Boom holds, each kind, contexts and context maps, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
 ---
 
 # Proposing claims
@@ -34,8 +34,8 @@ One question tests each claim: would an agent that does a different
 change in this scope make a mistake without it? When the answer is no,
 the finding is not a claim.
 
-The best claim records the lesson of a mistake. Its body names the
-mistake that the claim prevents.
+The best claim records the lesson of a mistake. A rule gives the mistake
+as an example of what breaks it, and a decision names it in its context.
 
 A term and a narrative keep their place. A term goes to Boom where many
 changes of its repository use it. A narrative goes to Boom where it
@@ -72,8 +72,8 @@ it. Keep an old rule only for what does not follow.
 
 Tell a truth from a choice. A truth holds whatever tool we use. A choice
 could have gone another way, and it is a decision. Load the skill
-`writing-decisions` before you write one: Boom refuses a decision that
-lacks a part.
+`writing-decisions` before you write either: Boom refuses a rule that says
+more than a rule, and a decision that lacks a part.
 
 A good round ends with fewer rules than it began with.
 
@@ -89,7 +89,8 @@ Take these steps for each finding:
 2. Run `boom search <subject>` and `boom search --all <subject>`. When a
    claim on the subject exists, amend it. Do not propose a second claim.
 3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
-   its fields, and examples. For a decision, load `writing-decisions`.
+   its fields, and examples. For a rule or a decision, load
+   `writing-decisions`.
 4. Bind the claim wherever its sentence holds (below).
 5. Write the statement and the body in Plain (below).
 6. Find the claims that it rests on, and where it came from (below).
@@ -99,7 +100,7 @@ Take these steps for each finding:
 
 | Kind | It says | Fields |
 |---|---|---|
-| `invariant` | What holds of the work at every moment | A statement. A body with what breaks it, what does not, and its source |
+| `invariant` | What holds of the work at every moment | Load `writing-decisions` |
 | `decision` | A choice made, and why | Load `writing-decisions` |
 | `assumption` | Something taken as true about the world, and not checked | A statement. A body with why it is taken as true |
 | `term` | A word and its meaning in the one context that defines it, an aggregate or an event among them, with the old words it replaces | A word as its name, the meaning as its statement, `--context`, `--replaces` |

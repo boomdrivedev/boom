@@ -1,13 +1,13 @@
 ---
 name: writing-decisions
-description: Write a decision for Boom in the form of MADR, with its context, two or more options with their good and bad sides, the outcome with because, and its consequences. Use before you propose or amend a claim of the kind decision, when a person chooses between ways to do something, when you cannot tell whether a finding is a rule, a decision or part of a spec, when a design has an open question, or when `boom propose` refuses a decision that lacks a part. Load proposing-claims too for the level, the links and the batch.
+description: Write a rule or a decision for Boom. A rule is one or two sentences with examples alone. A decision is in the form of MADR, with its context, two or more options with their good and bad sides, the outcome with because, and its consequences. Use before you propose or amend a claim of the kind invariant or decision, when a person chooses between ways to do something, when you cannot tell whether a finding is a rule, a decision or part of a spec, when a design has an open question, or when `boom propose` refuses a rule or a decision. Load proposing-claims too for the level, the links and the batch.
 ---
 
-# Writing decisions
+# Writing rules and decisions
 
 Load `using-boom` and `proposing-claims` first if your session does not
 have them. They say how a claim is read, bound, linked and proposed. This
-skill says what stands in a decision.
+skill says what stands in a rule and in a decision.
 
 ## A rule, a decision or a spec
 
@@ -23,6 +23,37 @@ when I press the button?" makes a spec.
 One finding can hold more than one of them. Part them. "Each loaf on the
 shelf is baked that day" is a rule. "We bake a second batch at noon" is the
 decision that keeps it. "The oven beeps when the batch is done" is a spec.
+
+## Writing a rule
+
+An agent holds many rules in mind at once and keeps each one true. So a
+rule is short: one sentence, or two at most.
+
+- Say what is always true, in the present tense. A reviewer can point at a
+  change and say that it breaks the sentence.
+- Say nothing of how it works. That is a spec.
+- Give no reasons. They stand in the decision that the rule comes from,
+  which `--source` links.
+- Where two sentences are not enough, you hold two rules or a spec.
+
+The body holds examples alone. Leave it out where nobody can misread the
+rule. Give first what breaks it, then what does not, one example to an
+item. An example asks for no more than the sentence does.
+
+The name is `each-loaf-on-the-shelf-is-baked-that-day`. The statement is
+"Each loaf on the shelf is baked that day." The body:
+
+```markdown
+Breaks the rule:
+- a loaf of yesterday on the shelf
+- a loaf of yesterday on the shelf at half the price
+
+Does not break it:
+- a loaf of yesterday in the staff room
+```
+
+Before you propose it, take out each sentence that says "because", "so
+that" or what a part does next. What is left is the rule.
 
 ## When something deserves a decision
 
@@ -207,9 +238,15 @@ headings of their own. A line in bold is no heading. `TBD` alone, or a
 template's own text, counts as nothing. Boom asks for no length. A decision
 that is accepted or waits already stays as it is.
 
-Where the body of an invariant holds options or consequences, Boom takes
-it and says that it reads like a decision. Read it again: it is often a
-decision, or a rule and a decision in one.
+They refuse a rule too, where:
+
+- its statement is more than two sentences;
+- its body holds anything but what breaks it and what does not. A line
+  `Source:` with the claims that it comes from passes.
+
+Move how it works to the spec, and the reasons to a decision. An old rule
+that says more stays as it is. When you amend it, its new words are read:
+cut them to the rule.
 
 ## The command
 

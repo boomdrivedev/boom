@@ -489,7 +489,10 @@ fn a_claim_named_as_a_source_and_changed() {
 fn a_name_in_a_body_is_no_edge() {
     let place = Place::new();
     two_claims(&place);
-    let body = place.file("body.md", &format!("This rests on {RESIDENT}.\n"));
+    let body = place.file(
+        "body.md",
+        &format!("Breaks the rule:\n- a status that {RESIDENT} lacks\n"),
+    );
     place.proposed_with_body("status-on-a-socket", "Status is read from a socket.", &body);
     assert_eq!(place.show(RESIDENT)["source_of"], json!([]));
 }
