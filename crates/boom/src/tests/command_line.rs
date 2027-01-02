@@ -292,9 +292,28 @@ fn the_commands() {
     let place = Place::new();
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
-        "init", "register", "key", "propose", "accept", "reject", "show", "log", "verify",
-        "import", "repo", "rules", "terms", "note", "send", "sends", "acts", "page", "host",
-        "hook", "mcp",
+        "init",
+        "register",
+        "key",
+        "propose",
+        "accept",
+        "reject",
+        "deprecate",
+        "show",
+        "log",
+        "verify",
+        "import",
+        "repo",
+        "rules",
+        "terms",
+        "note",
+        "send",
+        "sends",
+        "acts",
+        "page",
+        "host",
+        "hook",
+        "mcp",
     ] {
         assert!(
             help.lines()

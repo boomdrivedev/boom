@@ -478,3 +478,12 @@ Together, Boom's examples SHALL hold a version that supersedes claims of two kin
 
 - **WHEN** the check of what the examples hold reads every example with each `leaves_force` emptied
 - **THEN** it fails, naming a batch that takes claims out of force
+
+### Requirement: The examples hold a deprecation
+
+Together, Boom's examples SHALL hold a deprecation that counts and takes two claims out of force, one of which a narrative includes, and a deprecation that counts for nothing.
+
+#### Scenario: Deprecations among the examples
+
+- **WHEN** boom's tests read every example
+- **THEN** they find a counted `v8.Deprecated` whose two versions are `deprecated` and keep their accept, and an uncounted one whose versions are not

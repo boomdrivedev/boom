@@ -27,6 +27,7 @@ mod context_terms;
 mod contexts;
 mod correlations;
 mod decisions;
+mod deprecate;
 mod edges;
 mod elsewhere;
 mod events;

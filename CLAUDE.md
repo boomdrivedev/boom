@@ -44,17 +44,18 @@ yet.
 Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
 writes a relationship between two contexts, a version of a context that
 gives a tier and a version that supersedes, and nothing else, with its
-correlation id where it has one, and
-`v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
+correlation id where it has one, `v8.Deprecated`, a person's act that takes
+accepted claims out of force, and `v8.RepositorySet`, which boom does not
+read yet. The
 judge reads a `v8.Proposed` of each kind but `example`. Boom opens each
 store offering each event of the pinned set, by the list that weir
 generates, so `boom key add` and `boom key remove` commit. boom host and a command
 that holds the store alone commit only an event that the judge reads and
 whose permission is `boomdrive.host.report`. The judge gives each event's
 name a reading: `read`, `skip`, where the set marks an event that it does
-not read skippable, or `stop`, for any other. Five events of the set
-stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet`. No tool may
-write one of the five before each host of its drive runs a boom that
+not read skippable, or `stop`, for any other. Four events of the set
+stop: `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet` and `v8.RepositorySet`. No tool may
+write one of the four before each host of its drive runs a boom that
 reads it. From an event that stops on, the
 tables are stale: they stay as the entries before it made them, while the
 log and the sync go on. An entry of a rule set later than `judge::RULES`,
@@ -412,6 +413,16 @@ its origin; an accept takes no claim out of force that a narrative of it
 includes; and no version amends a claim that left force, whose name comes
 back as a first version with no `--amends`. Boom marks each link to a claim
 that left force out of date, and names the version that superseded it
+(`boom-supersede-retires-an-accepted-claim`).
+`boom deprecate <name>@<version>... --reason <text>` takes one accepted
+claim or more, of any kind, out of force with nothing in their place, in one
+act that a person's key signs, all of them or none, from rule set 16. Each
+version is `deprecated` and keeps its accept, and `boom show` and the page
+say who took it out, when and why, from the act. The person reads first each
+claim, the reason and each version that still names it, for which Boom
+refuses nothing. A context goes only with each accepted relationship and
+each accepted term that names it. No agent deprecates, and none proposes it
+in the log: no event holds such a proposal
 (`boom-supersede-retires-an-accepted-claim`).
 Each entry names the rule set that boom wrote it under, and boom judges
 it by those rules alone, so a rule that a later release adds never

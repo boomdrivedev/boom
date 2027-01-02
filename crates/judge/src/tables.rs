@@ -93,6 +93,11 @@ pub struct Scope {
     /// short: those that a proposal's edges and contexts, and an
     /// approval's or a change record's covers, name.
     pub cited: BTreeSet<(String, String)>,
+    /// The claims, among `names`, that a deprecation takes out of force. Of
+    /// each that is a context, each relationship that names it and each
+    /// accepted term that binds it are read whole, which the judge holds the
+    /// deprecation to.
+    pub deprecated: BTreeSet<String>,
     /// The records that an import brings, each by its file's name and its
     /// number or id, whose versions the store may hold already.
     pub imported: BTreeSet<(String, Option<String>)>,
@@ -228,6 +233,11 @@ impl Scope {
                     scope
                         .names
                         .extend(versions.iter().map(|named| named.name.clone()));
+                }
+                Act::Deprecated { versions, .. } => {
+                    let names = versions.iter().map(|named| named.name.clone());
+                    scope.names.extend(names.clone());
+                    scope.deprecated.extend(names);
                 }
                 Act::Noted {
                     name,
@@ -565,11 +575,25 @@ impl Was {
             .count()
     }
 
-    /// Whether each of its versions was rejected or withdrawn.
+    /// Whether the narrative was closed, as `view::closed` says it of one:
+    /// each of its versions was rejected or withdrawn, or it had left force
+    /// and none waited.
     pub(crate) fn closed(&self) -> bool {
-        self.versions
-            .values()
-            .all(|decision| matches!(decision.status, Status::Rejected | Status::Withdrawn))
+        let is = |wanted: Status| {
+            self.versions
+                .values()
+                .any(|decision| decision.status == wanted)
+        };
+        let left_force = self.standing.is_none()
+            && self.versions.values().any(|decision| {
+                decision.decided_in.is_some()
+                    && matches!(decision.status, Status::Superseded | Status::Deprecated)
+            });
+        (left_force && !is(Status::Proposed))
+            || self
+                .versions
+                .values()
+                .all(|decision| matches!(decision.status, Status::Rejected | Status::Withdrawn))
     }
 
     /// Whether the note `note` was there and `answer`, a version or none
@@ -674,7 +698,7 @@ fn write_touched(
                 write_note(writes, &state.notes[name]);
             }
         }
-        Act::Withdrawn { versions, .. } => {
+        Act::Withdrawn { versions, .. } | Act::Deprecated { versions, .. } => {
             for named in versions {
                 write_claim(writes, before, holding(state, &named.name, &named.version))?;
             }
@@ -1672,6 +1696,37 @@ fn load_pairs(
     load_whole(db, state, &names)
 }
 
+/// Reads whole into `state`, of each claim of `names` that is a context,
+/// each relationship with a version that names it and each accepted term
+/// that binds it.
+fn load_naming_contexts(
+    db: &dyn Db,
+    state: &mut State,
+    names: &BTreeSet<String>,
+) -> Result<(), Failure> {
+    let mut naming: BTreeSet<String> = BTreeSet::new();
+    for name in names {
+        if !state
+            .named(name)
+            .iter()
+            .any(|claim| claim.kind == Kind::Context)
+        {
+            continue;
+        }
+        naming.extend(relationships_with(db, name)?);
+        for row in db.rows(
+            "SELECT DISTINCT claims.name FROM bindings JOIN claims ON claims.name = bindings.name \
+             AND claims.term = bindings.term AND claims.standing = bindings.version \
+             WHERE bindings.context = ? AND claims.kind = 'term' ORDER BY claims.name",
+            &binds![name],
+        )? {
+            naming.insert(row.get(0)?);
+        }
+    }
+    let naming: Vec<String> = naming.into_iter().collect();
+    load_whole(db, state, &naming)
+}
+
 /// The name of each claim with a version that supersedes a version of the
 /// claim `name`, as the rows `supersedes` of `edges` hold them, sorted.
 fn superseding_names(db: &dyn Db, name: &str) -> Result<Vec<String>, Failure> {
@@ -1824,6 +1879,7 @@ fn load_scope(db: &dyn Db, state: &mut State, scope: &Scope) -> Result<(), Failu
     // accept of it is judged against, once each claim named is read whole.
     load_related(db, state, &names)?;
     load_pairs(db, state, &scope.pairs)?;
+    load_naming_contexts(db, state, &scope.deprecated)?;
     // What it cites, short: the judge reads of each only its claim's kind
     // and accepted version, and the columns of the version.
     let mut wanted = scope.cited.clone();

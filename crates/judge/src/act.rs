@@ -544,7 +544,9 @@ pub fn had_read(state: &State, entry: &Entry) -> Result<(), String> {
         held(name, version, found.map(|found| found.proposed_in))
     };
     match &entry.act {
-        Act::Accepted { versions } | Act::Rejected { versions, .. } => versions
+        Act::Accepted { versions }
+        | Act::Rejected { versions, .. }
+        | Act::Deprecated { versions, .. } => versions
             .iter()
             .try_for_each(|named| claims(&named.name, &named.version)),
         Act::IntentAnswered { name, version, .. }

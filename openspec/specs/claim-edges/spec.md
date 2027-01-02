@@ -310,7 +310,7 @@ The intents that a version names SHALL be part of its content, so that its finge
 
 ### Requirement: A link to a claim that left force is out of date
 
-Boom SHALL mark a link to a claim out of date where the claim has no accepted version and a version of it stood, and SHALL name the version that superseded the claim. This SHALL hold wherever boom marks a link to a claim: each edge and each included claim of `boom show`, a covered claim of a change record, and a claim of `boom lineage`. With `--json`, the link SHALL give `out_of_date` true, `accepted` null and `superseded_by`.
+Boom SHALL mark a link to a claim out of date where the claim has no accepted version and a version of it stood, and SHALL name the version that superseded the claim, or say that the claim is deprecated. This SHALL hold wherever boom marks a link to a claim: each edge and each included claim of `boom show`, a covered claim of a change record, and a claim of `boom lineage`. With `--json`, the link SHALL give `out_of_date` true, `accepted` null and `superseded_by`.
 
 #### Scenario: A source that left force
 
@@ -331,6 +331,11 @@ Boom SHALL mark a link to a claim out of date where the claim has no accepted ve
 
 - **WHEN** a decision names `no-refund-over-the-total@<n1>` as a source, a person accepts `<n2>` that amends `<n1>`, and `refund-within-payment@<r1>` then supersedes `<n2>`
 - **THEN** `boom show` marks the source out of date, naming `refund-within-payment@<r1>`
+
+#### Scenario: A link to a claim that a person deprecated
+
+- **WHEN** an accepted narrative includes `no-refund-over-the-total@<n1>`, a person deprecates it, and `boom show` gives the narrative, and then with `--json`
+- **THEN** boom marks the include out of date and says that `no-refund-over-the-total` is deprecated, and the edge of the JSON gives `out_of_date` true, `accepted` null and `superseded_by` null
 
 #### Scenario: A link to a claim that came back
 

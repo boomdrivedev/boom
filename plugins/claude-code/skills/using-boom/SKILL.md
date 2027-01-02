@@ -124,6 +124,9 @@ written in the person's name:
 - `boom reject --send-back` and `boom reject --drop`: a person ends a
   round on a batch. A send back names each open note of the versions
   it rejects. A drop names no note.
+- `boom deprecate`: a person takes accepted claims out of force, with why
+  and with nothing in their place. Tell the person which claim ought to
+  leave, and why.
 - `boom note`: a person writes a note on one paragraph of a version of
   any claim, its statement or a paragraph of its body, and may give the
   words that the note is about with `--selected`. No key signs a note:

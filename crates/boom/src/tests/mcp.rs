@@ -166,6 +166,7 @@ fn no_persons_act_listed() {
                 "key_remove",
                 "accept",
                 "reject",
+                "deprecate",
                 "mcp"
             ]
             .contains(&name),

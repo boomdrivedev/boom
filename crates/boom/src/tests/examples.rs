@@ -1298,6 +1298,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "supersessions",
         description: "Versions that supersede several claims, each with its reason: one whose accept took two invariants and a decision out of force, one that supersedes an invariant and a decision and waits, and one whose accept counts for nothing, since a claim that it supersedes moved on.",
         run: supersessions,
+    },
+    Scenario {
+        name: "deprecations",
+        description: "Claims that a person took out of force with nothing in their place: an invariant and a decision in one act, where a narrative still includes the invariant and a version that amends it waits; a narrative alone; an act that counts for nothing, since one of its claims moved on; and an act of rule set 15, which counts for nothing.",
+        run: deprecations,
     }]
 }
 
@@ -2886,6 +2891,84 @@ fn supersessions(place: &Place) -> &'static str {
     );
     "ada"
 }
+/// The example `deprecations`: ada accepts three claims of `shop` and two
+/// narratives, one of which includes the first claim; a version that amends
+/// the first waits; she takes the first and the third out of force in one
+/// act, and then the narrative that includes nothing. Another program's act
+/// on an old version of the second claim and on an accepted claim counts for
+/// nothing, and so does one of rule set 15
+/// (boom-supersede-retires-an-accepted-claim).
+fn deprecations(place: &Place) -> &'static str {
+    let ada = place.made();
+    let three = place.three_of_shop(&ada);
+    let narrative = |name: &str, title: &str, extra: &[&str]| {
+        let given = place.narrative(name, title, super::support::NARRATIVE, extra);
+        let narrative = format!("{name}@{}", version(&given));
+        ran(place, &["accept", &narrative, "--key", &ada]);
+        narrative
+    };
+    narrative(
+        "refunds-end-to-end",
+        "Refunds, end to end",
+        &["--includes", &three[0]],
+    );
+    let alone = narrative("how-a-clerk-refunds", "How a clerk refunds", &[]);
+    let (name, first) = three[0].split_once('@').unwrap();
+    place.amended(name, "No refund is over what its order cost.", first);
+    let why = "The shop gives no refund by hand any more.";
+    ran(
+        place,
+        &[
+            "deprecate",
+            &three[0],
+            &three[2],
+            "--reason",
+            why,
+            "--key",
+            &ada,
+        ],
+    );
+    ran(
+        place,
+        &["deprecate", &alone, "--reason", why, "--key", &ada],
+    );
+    let kept = place.of_shop(
+        "invariant",
+        "a-price-holds-its-tax",
+        "A price holds its tax.",
+        &[],
+    );
+    ran(place, &["accept", &kept, "--key", &ada]);
+    let (name, second) = three[1].split_once('@').unwrap();
+    let newer = place.amended(
+        name,
+        "A refund names the payment that it gives back.",
+        second,
+    );
+    place.accepted(name, &newer, &ada);
+    for (claims, rules) in [
+        (vec![&kept, &three[1]], boom::judge::RULES),
+        (vec![&kept], 15),
+    ] {
+        let versions = claims
+            .into_iter()
+            .map(|claim| {
+                let (name, version) = claim.split_once('@').unwrap();
+                boom::entry::Named {
+                    name: name.to_owned(),
+                    version: version.to_owned(),
+                }
+            })
+            .collect();
+        let act = boom::entry::Act::Deprecated {
+            versions,
+            reason: why.to_owned(),
+        };
+        place.append_by_hand(&persons("ada", act, rules), Some(Path::new(&ada)));
+    }
+    "ada"
+}
+
 /// The example `sends`: chuck accepts an agent's invariant and an agent's
 /// narrative, writes a note on the invariant's statement with selected
 /// words and a note on a paragraph of the narrative, and sends both with
@@ -5212,7 +5295,7 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
-    assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
+    assert_eq!(boom::entry::EVENT_NAMES.len(), 24);
     assert_eq!(boom::judge::RULES, 16);
     let mut examples = examples();
     let missing = not_held(&examples);
@@ -5778,6 +5861,49 @@ fn supersessions_among_the_examples() {
         "no accept counts for nothing by a claim that moved on"
     );
     assert!(older, "no v1.Proposed holds one superseded claim");
+}
+
+/// Together, the examples hold a deprecation that counts and takes two
+/// claims out of force, which keep their accept, and one that counts for
+/// nothing, whose claims stay as they were.
+#[test]
+fn deprecations_among_the_examples() {
+    let (mut taken, mut refused) = (false, false);
+    for (_, example) in &examples() {
+        let counted = counted_of(example);
+        for event in example["events"].as_array().into_iter().flatten() {
+            let signed = signed_of(event);
+            if signed["act"] != "deprecated" {
+                continue;
+            }
+            assert_eq!(event["name"], "v8.Deprecated");
+            let rows: Vec<&Value> = signed["versions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|named| {
+                    example["tables"]["versions"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|row| {
+                            row["name"] == named["name"] && row["version"] == named["version"]
+                        })
+                        .unwrap()
+                })
+                .collect();
+            if counted.contains(&event["number"].as_u64().unwrap()) {
+                assert!(rows
+                    .iter()
+                    .all(|row| row["status"] == "deprecated" && row["decided_by"] == "ada"));
+                taken |= rows.len() == 2;
+            } else {
+                refused |= rows.iter().all(|row| row["status"] != "deprecated");
+            }
+        }
+    }
+    assert!(taken, "no deprecation takes two claims out of force");
+    assert!(refused, "no deprecation counts for nothing");
 }
 
 /// With the `others` of each page emptied in every example, the check of
