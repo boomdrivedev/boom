@@ -14,8 +14,9 @@
 use crate::db::Db;
 use std::fmt::Write as _;
 
-use super::{actor_words, escape, shell, Context, Shell, WAITING};
-use crate::batch::{self, Batch, Named, Shape};
+use super::{actor_words, escape, made_in, segment, shell, Context, Shell, WAITING};
+use crate::batch::{self, Batch, Beside, Named, Shape, Waiting};
+use crate::notes::Shown;
 use crate::settings::Signing;
 use crate::store;
 use crate::Failure;
@@ -28,14 +29,34 @@ pub const ACT: &str = "waiting/act";
 /// person, once for each.
 pub const NOTE: &str = "note";
 
+/// The field of an elaboration's form that names a version that its act
+/// takes, once for each: a later version of the elaboration joins the batch
+/// while the person reads it, and no key signs one that they did not see.
+pub const VERSION: &str = "version";
+
+/// The field of an elaboration's form that names a narrative that its accept
+/// leaves waiting, once for each: no key signs an accept that leaves one that
+/// they did not read of.
+pub const REMAINS: &str = "remains";
+
+/// The field of a batch's form that names a narrative of another batch that
+/// its send back takes, once for each: no key signs a send back that takes one
+/// that they did not read of.
+pub const GOES_BACK: &str = "goes-back";
+
 /// The form the person picks batches with: its `id`, which each box
 /// names.
 const PICK: &str = "pick";
 
-/// The words of a batch's head, as its anchor on the page and its value
-/// in the form.
+/// The words that name a batch, as its anchor on the page and its value in
+/// the form: its shape with its head's claim, or with an elaboration's
+/// correlation id, whose head can change while it waits.
 pub fn anchor(batch: &Batch) -> String {
-    format!("{}-{}", batch.shape.as_str(), batch.head.name)
+    format!(
+        "{}-{}",
+        batch.shape.as_str(),
+        batch.elaboration().unwrap_or(&batch.head.name)
+    )
 }
 
 /// The link that reads a version: a narrative's page, else the claim's.
@@ -52,14 +73,19 @@ fn read_link(base: &str, named: &Named) -> String {
 }
 
 /// Each version that a batch takes, folded: its kind and a link to it,
-/// for a revision with its old words and its new.
+/// for a revision and an elaboration with its old words and its new.
 fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Failure> {
     let mut html = format!(
-        "<details class=\"takes\"><summary>The {} that this sign takes</summary>\n<ul class=\"edges\">\n",
+        "<details class=\"takes\"><summary>The {} {}</summary>\n<ul class=\"edges\">\n",
         if batch.takes.versions.len() == 1 {
             "1 version".to_owned()
         } else {
             format!("{} versions", batch.takes.versions.len())
+        },
+        if batch.remains().is_empty() {
+            "that this sign takes"
+        } else {
+            "that wait together"
         }
     );
     for named in &batch.takes.versions {
@@ -70,7 +96,7 @@ fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Fai
             read_link(base, named)
         );
         let before = match (&batch.shape, &named.base) {
-            (Shape::Revision, Some(base_version)) => {
+            (Shape::Revision | Shape::Elaboration, Some(base_version)) => {
                 store::meant(conn, &named.name, base_version)?.map(|(statement, _)| statement)
             }
             _ => None,
@@ -94,19 +120,35 @@ fn versions_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Fai
     Ok(html)
 }
 
-/// The notes that a send back of `batch` names, as the judge's batch gives
+/// The narratives of other batches that a send back takes too, since each
+/// includes a version that goes back, for the person to read before the key
+/// signs (the-book-and-the-drawer-take-notes-and-send-them).
+fn goes_back_html(narratives: &[Beside], base: &str) -> String {
+    narratives
+        .iter()
+        .map(|with| {
+            format!(
+                "<p class=\"unheld\">A send back takes the narrative {} too, as {}.</p>\n",
+                read_link(base, &with.named),
+                escape(&with.why)
+            )
+        })
+        .collect()
+}
+
+/// `notes`, those that a send back of a batch names, as the judge gives
 /// them, for the batch's form: each with its claim and version, its
 /// paragraph, its person and its words, and the field that names it to the
 /// page, which signs no send back with a note that the form did not give
 /// (a-note-takes-no-touch-and-the-end-of-a-round-takes-one); nothing where
-/// the batch has none.
-fn notes_html(batch: &Batch) -> String {
-    if batch.notes.is_empty() {
+/// there is none.
+fn notes_html(notes: &[Shown]) -> String {
+    if notes.is_empty() {
         return String::new();
     }
     let mut html =
         String::from("<p class=\"cmdl\">A send back carries:</p>\n<ul class=\"edges carried\">\n");
-    for shown in &batch.notes {
+    for shown in notes {
         let note = &shown.note;
         let _ = write!(
             html,
@@ -136,11 +178,68 @@ fn notes_html(batch: &Batch) -> String {
     html
 }
 
+/// What the person reads before they accept `batch`, where Boom takes its
+/// accept: each version that the accept leaves waiting, with why, and each
+/// closed version that one of its versions rests on
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+fn before_accept_html(conn: &dyn Db, batch: &Batch, base: &str) -> Result<String, Failure> {
+    let mut html = String::new();
+    if batch.refused() {
+        return Ok(html);
+    }
+    for left in batch.remains() {
+        let _ = writeln!(
+            html,
+            "<p class=\"unheld\">An accept leaves the {} {} waiting, as {}{}.</p>",
+            left.named.kind.as_str(),
+            read_link(base, &left.named),
+            escape(&left.why),
+            // Any other version waits for the narrative that brought it.
+            if left.named.kind == crate::claim::Kind::Narrative {
+                ": send it back or drop it"
+            } else {
+                ""
+            }
+        );
+    }
+    let accepts: Vec<_> = batch
+        .takes
+        .accepts()
+        .into_iter()
+        .map(Named::entry)
+        .collect();
+    for on in batch::rests_on_closed(conn, &accepts)? {
+        let _ = writeln!(html, "<p class=\"unheld\">{}.</p>", escape(&on.words()));
+    }
+    Ok(html)
+}
+
+/// The fields that name to the page each version that the act of an
+/// elaboration's form takes, and each version that its accept leaves
+/// waiting, and, for a batch of any shape, each of `narratives`, those of
+/// other batches that its send back takes.
+fn versions_fields(batch: &Batch, narratives: &[Beside]) -> String {
+    let versions = batch.takes.versions.iter().map(|named| (VERSION, named));
+    let remains = batch.remains().iter().map(|left| (REMAINS, &left.named));
+    versions
+        .chain(remains)
+        .filter(|_| batch.elaboration().is_some())
+        .chain(narratives.iter().map(|with| (GOES_BACK, &with.named)))
+        .map(|(field, named)| {
+            format!(
+                "<input type=\"hidden\" name=\"{field}\" value=\"{}\">\n",
+                escape(&named.target())
+            )
+        })
+        .collect()
+}
+
 /// The acts that end the round on `batch`: where `context` signs with
 /// the key of Boom's settings, a form that sends `POST` to the page with
 /// Accept, where Boom takes the batch, Send back with the count of the
-/// notes that the judge's batch gives, and Drop, each of those notes above
-/// the buttons ([`notes_html`]), and the page that it is on. It follows the
+/// notes that it names, and Drop, each of those notes above
+/// the buttons ([`notes_html`]), after each narrative of another batch that
+/// the send back takes ([`goes_back_html`]), and the page that it is on. It follows the
 /// box of an act on the batch whose key waits, or that was not written, and
 /// its reason holds the words that the person had given it where the page
 /// keeps them (no-page-loses-what-a-person-has-typed). Otherwise the
@@ -148,11 +247,13 @@ fn notes_html(batch: &Batch) -> String {
 /// the batch
 /// (boom-page-signs-the-acts-that-end-a-round-with-the-key-of-booms-settings,
 /// booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
-pub fn acts_html(batch: &Batch, context: &Context) -> String {
+pub fn acts_html(batch: &Batch, waiting: &Waiting, context: &Context) -> String {
     let versions = batch.proposed();
+    let (narratives, notes) = waiting.sent_back_with(batch);
+    let goes_back = goes_back_html(&narratives, &context.base);
     match &context.signing {
         Signing::Settings { .. } => {
-            let open = batch.notes.len();
+            let open = notes.len();
             let accept = if batch.refused() {
                 ""
             } else {
@@ -160,9 +261,10 @@ pub fn acts_html(batch: &Batch, context: &Context) -> String {
             };
             let at = anchor(batch);
             format!(
-                "{asking}<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\" data-at=\"{batch}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<input type=\"hidden\" name=\"back\" value=\"{back}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\">{reason}</textarea></label>\n{carried}{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n<span class=\"hint touch\">Your security key will ask for a touch.</span>\n</form>\n",
+                "{asking}<form class=\"round\" method=\"post\" action=\"{base}/{ACT}\" data-at=\"{batch}\">\n<input type=\"hidden\" name=\"batch\" value=\"{batch}\">\n<input type=\"hidden\" name=\"back\" value=\"{back}\">\n<label>Why, for a send back with no open note or a drop <textarea name=\"reason\">{reason}</textarea></label>\n{versions}{goes_back}{carried}{accept}<button name=\"act\" value=\"send-back\">Send back, {open} open {notes}</button>\n<button name=\"act\" value=\"drop\">Drop</button>\n<span class=\"hint touch\">Your security key will ask for a touch.</span>\n</form>\n",
                 asking = context.asking_at(&at),
-                carried = notes_html(batch),
+                versions = versions_fields(batch, &narratives),
+                carried = notes_html(&notes),
                 base = context.base,
                 batch = escape(&at),
                 back = escape(&context.back),
@@ -178,7 +280,7 @@ pub fn acts_html(batch: &Batch, context: &Context) -> String {
                 .join(" ");
             let key = context.signing.key_words();
             format!(
-                "<p class=\"cmdl\">To send it back with its open notes, or to drop it:</p>\n<pre class=\"command\">{}</pre>\n<pre class=\"command\">{}</pre>\n",
+                "{goes_back}<p class=\"cmdl\">To send it back with its open notes, or to drop it:</p>\n<pre class=\"command\">{}</pre>\n<pre class=\"command\">{}</pre>\n",
                 escape(&format!("boom reject {targets} --send-back{key}")),
                 escape(&format!("boom reject {targets} --drop{key}")),
             )
@@ -186,13 +288,15 @@ pub fn acts_html(batch: &Batch, context: &Context) -> String {
     }
 }
 
-/// One batch on the page, its box checked where `picked`, with the acts
-/// that end its round.
-fn batch_html(
+/// One batch on the page, with the acts that end its round and, on the view
+/// "Waiting on you", its box, checked where `picked` says so; no box where
+/// `picked` is none.
+pub fn batch_html(
     conn: &dyn Db,
     batch: &Batch,
+    waiting: &Waiting,
     context: &Context,
-    picked: bool,
+    picked: Option<bool>,
 ) -> Result<String, Failure> {
     let base = &context.base;
     let shape = batch.shape.as_str();
@@ -205,6 +309,11 @@ fn batch_html(
         title = escape(&batch.title),
     );
     let why = match batch.shape {
+        Shape::Elaboration => format!(
+            "Each proposed version of <a href=\"{base}{}\">one elaboration</a>, <code>{}</code>, and each proposed claim that a narrative among them includes.",
+            made_in::path(batch.elaboration().unwrap_or_default()),
+            escape(batch.elaboration().unwrap_or_default())
+        ),
         Shape::Narrative => format!(
             "The narrative {}, with each proposed claim it includes, each at its paragraph.",
             read_link(base, &batch.head)
@@ -230,15 +339,22 @@ fn batch_html(
         escape(&batch.counts())
     );
     html.push_str(&versions_html(conn, batch, base)?);
+    html.push_str(&before_accept_html(conn, batch, base)?);
     match batch::command(batch, &context.signing) {
         Some(command) => {
             let _ = writeln!(
                 html,
-                "<p class=\"cmdl\">In your terminal, with your key: Boom lists each version before the key signs.</p>\n<pre class=\"command\">{}</pre>\n<label class=\"pick\"><input type=\"checkbox\" form=\"{PICK}\" name=\"{PICK}\" value=\"{}\"{}> Pick this batch</label>",
-                escape(&command),
-                escape(&anchor(batch)),
-                if picked { " checked" } else { "" }
+                "<p class=\"cmdl\">In your terminal, with your key: Boom lists each version before the key signs.</p>\n<pre class=\"command\">{}</pre>",
+                escape(&command)
             );
+            if let Some(picked) = picked {
+                let _ = writeln!(
+                    html,
+                    "<label class=\"pick\"><input type=\"checkbox\" form=\"{PICK}\" name=\"{PICK}\" value=\"{}\"{}> Pick this batch</label>",
+                    escape(&anchor(batch)),
+                    if picked { " checked" } else { "" }
+                );
+            }
         }
         None => {
             let _ = writeln!(
@@ -248,7 +364,7 @@ fn batch_html(
             );
         }
     }
-    html.push_str(&acts_html(batch, context));
+    html.push_str(&acts_html(batch, waiting, context));
     html.push_str("</section>\n");
     Ok(html)
 }
@@ -263,7 +379,7 @@ fn left_out_html(left_out: &[(&Batch, String)]) -> String {
             html,
             "<p class=\"unheld\">Left out of this sign: the {} <code>{}</code>, as Boom refuses it with the batches before it: {}. Accept it in a sign of its own.</p>",
             batch.shape.as_str(),
-            escape(&batch.head.target()),
+            escape(&batch.name()),
             escape(why)
         );
     }
@@ -277,7 +393,7 @@ fn side(batches: &[Batch]) -> String {
         let _ = writeln!(
             html,
             "<li><a href=\"#{}\">{}<span class=\"n\">{}</span></a></li>",
-            escape(&anchor(batch)),
+            segment(&anchor(batch)),
             escape(&batch.head.name),
             batch.takes.versions.len()
         );
@@ -338,7 +454,7 @@ pub fn waiting_page(
             versions.len(),
             if versions.len() == 1 { "version" } else { "versions" },
         );
-        main.push_str("<div class=\"how\"><p>Boom computes each batch from the log's links, and no agent makes one:</p><ul><li>a narrative: it and the proposed versions it includes</li><li>a revision: the proposed versions that name one cause, and the cause</li><li>a ruling: one proposed version that no waiting narrative includes and that names no cause</li></ul></div>\n");
+        main.push_str("<div class=\"how\"><p>Boom computes each batch from the log's links, and no agent makes one:</p><ul><li>an elaboration: the proposed versions of one correlation id, two or more, and the proposed versions that a narrative among them includes</li><li>a narrative: it and the proposed versions it includes</li><li>a revision: the proposed versions that name one cause, and the cause</li><li>a ruling: one proposed version that no waiting narrative includes and that names no cause</li></ul></div>\n");
         main.push_str(&signing_html(context));
         if let Some(command) =
             batch::accept_command(together.taken.iter().copied(), &context.signing)
@@ -376,7 +492,7 @@ pub fn waiting_page(
         );
         for batch in batches {
             let picked = picked.iter().any(|one| std::ptr::eq(*one, batch));
-            main.push_str(&batch_html(conn, batch, context, picked)?);
+            main.push_str(&batch_html(conn, batch, &waiting, context, Some(picked))?);
         }
         let _ = writeln!(
             main,

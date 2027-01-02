@@ -2,7 +2,8 @@
 //! in one entry: their accept, their send back with the notes that it
 //! leaves open, or their drop; and
 //! of a person's act on an intent: their accept, reject or split of a
-//! version that waits, or their mark done, reopen or cancel. Each is
+//! version that waits, their mark done, reopen or cancel, or a new intent
+//! of their own (what-a-member-makes-is-approved-by-their-act). Each is
 //! written from the store's tables alone, judged as the act of a key that
 //! the person holds, with the bytes that their signature signs over it.
 //! It writes too the signed part of a person's note on a paragraph, which
@@ -19,13 +20,14 @@
 //! proposal with no copy of the judge
 //! (a-boom-record-is-accepted-only-by-a-member-who-may-accept-it).
 
-use crate::batch::{self, Batch, Named, Shape, Together, Waiting};
+use crate::batch::{self, Batch, Beside, Named, RestsOnClosed, Shape, Together, Waiting};
 use crate::binds;
 use crate::db::Db;
 use crate::entry::{self, Act, Actor, Entry, IntentAnswer, IntentVersion, Round};
 use crate::intent;
 use crate::judge::{self, Note, Proof, State, Status, Verdict};
 use crate::narrative;
+use crate::notes::Shown;
 use crate::sign;
 use crate::tables::{self, Scope};
 use crate::Failure;
@@ -53,26 +55,81 @@ impl Ending {
     }
 }
 
-/// A batch that a person's act names, by its head.
+/// What a person's act names: a batch by its head, or an elaboration's by
+/// its correlation id, since its head can change while it waits; or one
+/// version that waits, alone, whatever batch it waits in, since a batch
+/// groups the answers and never binds them together
+/// (the-book-and-the-drawer-take-notes-and-send-them).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Head {
-    /// The claim of the batch's head, as the batches that wait give it.
-    pub claim: String,
-    /// The version of the batch's head.
-    pub version: String,
-    /// The batch's shape, which tells apart the two batches that one
-    /// version heads as a narrative and as a cause; with none, the first
-    /// that waits.
-    pub shape: Option<Shape>,
+pub enum Head {
+    /// The batch that a version heads.
+    Version {
+        /// The claim of the batch's head, as the batches that wait give it.
+        claim: String,
+        /// The version of the batch's head.
+        version: String,
+        /// The batch's shape, which tells apart the two batches that one
+        /// version heads as a narrative and as a cause; with none, the first
+        /// that waits.
+        shape: Option<Shape>,
+    },
+    /// The elaboration's batch of a correlation id, or the one version of
+    /// the id that still waits, with what goes with it alone
+    /// ([`Waiting::left_of`]).
+    Correlation(String),
+    /// One version that waits, with what goes with it alone
+    /// ([`Waiting::alone`]); the others of its batch go on waiting.
+    Alone {
+        /// The version's claim.
+        claim: String,
+        /// The version.
+        version: String,
+    },
 }
 
 impl Head {
     /// The first batch that waits headed by `claim@version`.
     pub fn of(claim: impl Into<String>, version: impl Into<String>) -> Head {
-        Head {
+        Head::Version {
             claim: claim.into(),
             version: version.into(),
             shape: None,
+        }
+    }
+
+    /// The version `claim@version` alone.
+    pub fn alone(claim: impl Into<String>, version: impl Into<String>) -> Head {
+        Head::Alone {
+            claim: claim.into(),
+            version: version.into(),
+        }
+    }
+
+    /// Whether it names `batch`, one of those that wait; a version alone
+    /// names none.
+    pub(crate) fn names(&self, batch: &Batch) -> bool {
+        match self {
+            Head::Version {
+                claim,
+                version,
+                shape,
+            } => {
+                batch.head.name == *claim
+                    && batch.head.version == *version
+                    && shape.is_none_or(|shape| batch.shape == shape)
+            }
+            Head::Correlation(id) => batch.elaboration() == Some(id),
+            Head::Alone { .. } => false,
+        }
+    }
+
+    /// The batch in the words of a refusal.
+    fn words(&self) -> String {
+        match self {
+            Head::Version { claim, version, .. } | Head::Alone { claim, version } => {
+                format!("{claim}@{version}")
+            }
+            Head::Correlation(id) => id.clone(),
         }
     }
 }
@@ -82,8 +139,9 @@ impl Head {
 pub struct Asked {
     /// How it ends the round.
     pub ending: Ending,
-    /// Each batch that it answers, in the order that its entry names their
-    /// versions: all of them in one entry, or none.
+    /// Each batch, and each version alone, that it answers, in the order
+    /// that its entry names their versions: all of them in one entry, or
+    /// none.
     pub batches: Vec<Head>,
     /// The person who acts.
     pub person: String,
@@ -97,8 +155,11 @@ pub struct Asked {
 }
 
 /// The act written: its entry, its signed part as written, the bytes that
-/// a signature signs over it, the versions that it takes and the notes
-/// that a send back names.
+/// a signature signs over it, the versions that it takes, the notes that a
+/// send back names, and what its person reads before their key signs: what
+/// goes with the versions that they named, what goes on waiting, and what
+/// an accepted version rests on that is closed, each with why
+/// (the-book-and-the-drawer-take-notes-and-send-them).
 #[derive(Debug, Clone)]
 pub struct Written {
     /// The entry.
@@ -110,9 +171,40 @@ pub struct Written {
     pub signed_data: Vec<u8>,
     /// Each proposed version that the act takes, in its order.
     pub takes: Vec<Named>,
+    /// Of `takes`, each version that the act's batches do not name
+    /// themselves, with why the act takes it.
+    pub goes_with: Vec<Beside>,
+    /// Each version that goes on waiting though the act touches it: a
+    /// narrative that an accept leaves out, since it includes a closed
+    /// version, a version that only that narrative brought into the batch, or
+    /// a narrative that includes a version that a reject takes.
+    pub remains: Vec<Beside>,
+    /// Each source or cause of an accepted version that is closed.
+    pub rests_on_closed: Vec<RestsOnClosed>,
     /// The notes that a send back names, in the order written; none for
     /// an accept or a drop.
-    pub notes: Vec<Note>,
+    pub notes: Vec<Shown>,
+}
+
+impl Written {
+    /// The notes that the act names on the version `taken` of `takes`, so
+    /// that a page shows them before the key signs: each note of its claim,
+    /// also one on another version of the claim. Where the act takes several
+    /// versions of one claim, each note is given one time, at its own version,
+    /// else at the first.
+    pub fn notes_at(&self, taken: &Named) -> Vec<&Shown> {
+        let holds = |note: &Note| {
+            let mut of_claim = self.takes.iter().filter(|named| named.name == note.claim);
+            of_claim
+                .clone()
+                .find(|named| named.version == note.version)
+                .or_else(|| of_claim.next())
+        };
+        self.notes
+            .iter()
+            .filter(|shown| holds(&shown.note) == Some(taken))
+            .collect()
+    }
 }
 
 /// The act `asked` of its person on each batch that waits that it names,
@@ -121,19 +213,31 @@ pub struct Written {
 /// The entry names each version of the batches one time, in their order,
 /// and a send back each note that it leaves open. Refused, saying why,
 /// where the store registers no such person, it names no batch or one
-/// twice, no batch that waits is headed by a version that it names, Boom
+/// twice, no batch that waits is headed by a version that it names, no
+/// version that waits carries a correlation id that it names, Boom
 /// refuses the accept of the batches, the store's tree holds no head at
-/// `fixed`, the judge refuses the entry, or the person had not read a
+/// `fixed`, the judge refuses the entry, an accept takes a version alone
+/// and not one that it rests on and that waits ([`Waiting::rests_on`]), or the person had not read a
 /// version that it takes ([`had_read`]). An act on several batches writes
 /// nothing where one of them is refused, and the refusal starts with that
-/// batch, `the batch of <claim>@<version>`. Not run where the tables
+/// batch, `the batch of <claim>@<version>`, or of an elaboration's
+/// correlation id. Not run where the tables
 /// stopped.
 pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     goes_on(db)?;
     let person = asked.person.as_str();
     registered(db, person)?;
     let waiting = batch::waiting(db, Some(person))?;
-    let picked = picked(db, &waiting, &asked.batches)?;
+    let alone: Vec<Option<Batch>> = asked
+        .batches
+        .iter()
+        .map(|head| match head {
+            Head::Alone { claim, version } => waiting.alone(claim, version, asked.ending),
+            Head::Correlation(id) => waiting.left_of(id, asked.ending),
+            Head::Version { .. } => None,
+        })
+        .collect();
+    let picked = picked(db, &waiting, &asked.batches, &alone)?;
     if asked.ending == Ending::Accept {
         accepted_whole(&waiting, &picked)?;
     }
@@ -141,30 +245,49 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
         taken: picked,
         left_out: Vec::new(),
     };
-    let takes: Vec<Named> = together.versions().into_iter().cloned().collect();
+    let takes: Vec<Named> = match asked.ending {
+        Ending::Accept => together.versions().into_iter().cloned().collect(),
+        Ending::SendBack => sent_back(&waiting, &together.taken),
+        Ending::Drop => every(&together.taken),
+    };
     let read = read_up_to(db, person, asked.fixed)?;
     let mut state = tables::load_state_for(
         db,
         &Scope::names(takes.iter().map(|named| named.name.clone())),
     )?;
     tables::held_to(&mut state, person, &read);
-    let versions: Vec<entry::Named> = takes
-        .iter()
-        .map(|named| entry::Named {
-            name: named.name.clone(),
-            version: named.version.clone(),
-        })
-        .collect();
-    let mut notes: Vec<Note> = Vec::new();
+    let versions: Vec<entry::Named> = takes.iter().map(Named::entry).collect();
+    let (remains, rests_on_closed) = if asked.ending == Ending::Accept {
+        // What is left of an elaboration is judged as a batch named whole.
+        let one_by_one: Vec<&Batch> = asked
+            .batches
+            .iter()
+            .zip(&together.taken)
+            .filter(|(head, _)| matches!(head, Head::Alone { .. }))
+            .map(|(_, batch)| *batch)
+            .collect();
+        with_what_it_rests_on(&waiting, &one_by_one, asked.batches.len() > 1, &versions)?;
+        let left = together.taken.iter().flat_map(|batch| batch.remains());
+        let remains = batch::still_waiting(left, &versions);
+        (remains, batch::rests_on_closed(db, &versions)?)
+    } else {
+        (waiting.left_by_reject(&versions), Vec::new())
+    };
+    let goes_with = waiting.goes_with(&asked.batches, asked.ending, &takes);
+    let mut notes: Vec<Shown> = Vec::new();
     let act = match asked.ending {
         Ending::Accept => Act::Accepted { versions },
         Ending::SendBack => {
-            notes = state.left_open(&versions).into_iter().cloned().collect();
+            notes = state
+                .left_open(&versions)
+                .into_iter()
+                .map(|note| Shown::of(&state, note))
+                .collect();
             Act::Rejected {
                 versions,
                 reason: asked.reason.clone(),
                 round: Some(Round::SendBack {
-                    notes: notes.iter().map(|note| note.name.clone()).collect(),
+                    notes: notes.iter().map(|shown| shown.note.name.clone()).collect(),
                 }),
             }
         }
@@ -185,18 +308,47 @@ pub fn written(db: &dyn Db, asked: &Asked) -> Result<Written, Failure> {
     if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
         return Err(repeated(seq));
     }
-    had_read_each(&state, &entry, &together.taken)?;
+    had_read_each(&state, &entry, &waiting, asked.ending, &together.taken)?;
     let signed_data = sign::signed_data(signed.as_bytes());
     Ok(Written {
         entry,
         signed,
         signed_data,
         takes,
+        goes_with,
+        remains,
+        rests_on_closed,
         notes,
     })
 }
 
-/// The batches of `waiting` that `heads` name, in their order. Refused
+/// What a send back of `batches` takes: each proposed version of them, then
+/// each other waiting narrative that includes one, in the order proposed, as
+/// `boom reject --send-back` takes them
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+fn sent_back(waiting: &Waiting, batches: &[&Batch]) -> Vec<Named> {
+    let mut takes = every(batches);
+    let versions: Vec<entry::Named> = takes.iter().map(Named::entry).collect();
+    let narratives = waiting.left_by_reject(&versions);
+    takes.extend(narratives.into_iter().map(|narrative| narrative.named));
+    takes
+}
+
+/// Each proposed version of `batches`, one time, in their order: what a
+/// drop of them takes.
+fn every(batches: &[&Batch]) -> Vec<Named> {
+    let mut every: Vec<Named> = Vec::new();
+    for named in batches.iter().flat_map(|batch| &batch.takes.versions) {
+        if !every.contains(named) {
+            every.push(named.clone());
+        }
+    }
+    every
+}
+
+/// The batches that `heads` name, in their order: one of `waiting`, or, for
+/// a version alone and for the one version left of a correlation id, the
+/// one of `alone` at its place. Refused
 /// where `heads` is empty, names a batch twice, or names one that waits no
 /// more; where it names several, that refusal says what became of the
 /// version.
@@ -204,6 +356,7 @@ fn picked<'a>(
     db: &dyn Db,
     waiting: &'a Waiting,
     heads: &[Head],
+    alone: &'a [Option<Batch>],
 ) -> Result<Vec<&'a Batch>, Failure> {
     if heads.is_empty() {
         return Err(Failure::refused(
@@ -211,29 +364,33 @@ fn picked<'a>(
         ));
     }
     let mut picked: Vec<&Batch> = Vec::with_capacity(heads.len());
-    for head in heads {
-        let Head {
-            claim,
-            version,
-            shape,
-        } = head;
-        let Some(batch) = waiting.batches.iter().find(|batch| {
-            batch.head.name == *claim
-                && batch.head.version == *version
-                && shape.is_none_or(|shape| batch.shape == shape)
-        }) else {
-            let became = if heads.len() > 1 {
-                became(db, claim, version)?
-            } else {
-                String::new()
-            };
-            return Err(Failure::refused(format!(
-                "the batch of {claim}@{version} waits no more{became}"
-            )));
+    for (at, head) in heads.iter().enumerate() {
+        let found = alone[at]
+            .as_ref()
+            .or_else(|| waiting.batches.iter().find(|batch| head.names(batch)));
+        let Some(batch) = found else {
+            return Err(Failure::refused(match head {
+                Head::Version { claim, version, .. } => {
+                    let became = if heads.len() > 1 {
+                        became(db, claim, version)?
+                    } else {
+                        String::new()
+                    };
+                    format!("the batch of {claim}@{version} waits no more{became}")
+                }
+                Head::Alone { claim, version } => format!(
+                    "the batch of {claim}@{version} waits no more{}",
+                    became(db, claim, version)?
+                ),
+                Head::Correlation(id) => format!(
+                    "the batch of {id} does not wait: no proposed version carries that correlation id"
+                ),
+            }));
         };
-        if picked.iter().any(|before| std::ptr::eq(*before, batch)) {
+        if heads[..at].contains(head) || picked.iter().any(|before| std::ptr::eq(*before, batch)) {
             return Err(Failure::refused(format!(
-                "the batch of {claim}@{version} is named twice: an act names each batch one time"
+                "the batch of {} is named twice: an act names each batch one time",
+                head.words()
             )));
         }
         picked.push(batch);
@@ -272,23 +429,57 @@ fn accepted_whole(waiting: &Waiting, picked: &[&Batch]) -> Result<(), Failure> {
     }
 }
 
-/// The refusal `why` of an act on several batches, for its batch `batch`.
-fn of_batch(batch: &Batch, why: &str) -> Failure {
-    Failure::refused(format!("the batch of {}: {why}", batch.head.target()))
+/// Refuses the accept of `taken` where one of `alone`, the versions that it
+/// takes alone, rests on a version that waits and that it lacks: the
+/// refusal names each to take with it, and no accept takes one in silence.
+/// Where the act answers `several`, it starts with the first that lacks one.
+fn with_what_it_rests_on(
+    waiting: &Waiting,
+    alone: &[&Batch],
+    several: bool,
+    taken: &[entry::Named],
+) -> Result<(), Failure> {
+    let resting: Vec<entry::Named> = alone.iter().flat_map(|batch| batch.proposed()).collect();
+    let Some(why) = waiting.rests_on(&resting, taken) else {
+        return Ok(());
+    };
+    let why = format!("Boom refuses this accept: {why}");
+    let first = alone
+        .iter()
+        .find(|batch| waiting.rests_on(&batch.proposed(), taken).is_some());
+    Err(match first {
+        Some(batch) if several => of_batch(batch, &why),
+        _ => Failure::refused(why),
+    })
 }
 
-/// [`had_read`] of `entry`, an act on the batches `picked`, its refusal
-/// naming the batch where they are several.
-fn had_read_each(state: &State, entry: &Entry, picked: &[&Batch]) -> Result<(), Failure> {
+/// The refusal `why` of an act on several batches, for its batch `batch`.
+fn of_batch(batch: &Batch, why: &str) -> Failure {
+    Failure::refused(format!("the batch of {}: {why}", batch.name()))
+}
+
+/// [`had_read`] of `entry`, an act on the batches `picked` of `waiting` that
+/// ends as `ending`, its refusal naming the batch where they are several.
+fn had_read_each(
+    state: &State,
+    entry: &Entry,
+    waiting: &Waiting,
+    ending: Ending,
+    picked: &[&Batch],
+) -> Result<(), Failure> {
     let Err(why) = had_read(state, entry) else {
         return Ok(());
     };
     if picked.len() > 1 {
         for batch in picked {
+            let versions = if ending == Ending::SendBack {
+                let takes = sent_back(waiting, &[batch]);
+                takes.iter().map(Named::entry).collect()
+            } else {
+                batch.proposed()
+            };
             let alone = Entry {
-                act: Act::Accepted {
-                    versions: batch.proposed(),
-                },
+                act: Act::Accepted { versions },
                 ..entry.clone()
             };
             if let Err(why) = had_read(state, &alone) {
@@ -608,7 +799,12 @@ pub struct Made {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IntentMove {
     /// The accept of a version that waits.
-    Accept,
+    Accept {
+        /// The digest of what the accept starts, which the page made of
+        /// what it shows, where it starts work. One press that accepts
+        /// several intents gives each accept the same digest.
+        starts: Option<String>,
+    },
     /// The reject of a version that waits.
     Reject,
     /// The split of a proposed intent into the intents given, which the
@@ -626,7 +822,7 @@ impl IntentMove {
     /// The act in the word of its command, `boom intent <word>`.
     pub fn as_str(&self) -> &'static str {
         match self {
-            IntentMove::Accept => "accept",
+            IntentMove::Accept { .. } => "accept",
             IntentMove::Reject => "reject",
             IntentMove::Split(_) => "split",
             IntentMove::Done => "done",
@@ -640,7 +836,7 @@ impl IntentMove {
     pub fn answers(&self) -> bool {
         matches!(
             self,
-            IntentMove::Accept | IntentMove::Reject | IntentMove::Split(_)
+            IntentMove::Accept { .. } | IntentMove::Reject | IntentMove::Split(_)
         )
     }
 }
@@ -696,12 +892,114 @@ pub struct IntentToSign {
     pub words: IntentVersion,
 }
 
+/// A new intent that a person writes down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AskedOfNewIntent {
+    /// Its name; with none, the judge makes one from the subject
+    /// ([`intent::free_name`]).
+    pub name: Option<String>,
+    /// Its subject, one line.
+    pub subject: String,
+    /// The rest of its words, as the event carries them.
+    pub body: Option<String>,
+    /// The person whose intent it is.
+    pub person: String,
+    /// When they write it down, in seconds since the Unix epoch.
+    pub at: u64,
+    /// The number of the newest event that the host's store had fixed,
+    /// which the act names as how far its person had read.
+    pub fixed: u64,
+}
+
+/// A person's new intent, as the judge gives it.
+#[derive(Debug, Clone)]
+pub enum WrittenOfNewIntent {
+    /// The act, which their key signs next.
+    ToSign {
+        /// The entry's signed part, as written.
+        signed: String,
+        /// The bytes that a person's signature signs over `signed`
+        /// ([`sign::signed_data`]).
+        signed_data: Vec<u8>,
+        /// The intent's first version, which the act proposes.
+        intent: IntentVersion,
+    },
+    /// An intent that is proposed or in progress holds the same words
+    /// ([`intent::standing`]), so there is nothing to sign.
+    Stands(intent::Standing),
+}
+
+/// The first version of the new intent `asked` of its person, written from
+/// the tables on `db` as the entry that `boom intent propose --key` writes,
+/// and judged as the act of a key that the person holds, before any key
+/// signs it. It is their accept, so the intent is in progress once they sign
+/// (what-a-member-makes-is-approved-by-their-act). Refused, saying why,
+/// where the store registers no such person, the subject is no line of
+/// words, the body is larger than a body holds, the store's tree holds no
+/// head at `fixed`, or the judge refuses the entry, as where an intent holds
+/// the name with other words. Not run where the tables stopped.
+pub fn written_of_new_intent(
+    db: &dyn Db,
+    asked: &AskedOfNewIntent,
+) -> Result<WrittenOfNewIntent, Failure> {
+    goes_on(db)?;
+    let person = asked.person.as_str();
+    registered(db, person)?;
+    let subject = asked.subject.as_str();
+    intent::check_subject(subject).map_err(Failure::Refused)?;
+    if let Some(name) = &asked.name {
+        intent::check_name(name).map_err(Failure::Refused)?;
+    }
+    let body = asked.body.as_deref().map(str::as_bytes);
+    if let Some(body) = body {
+        entry::body_fits(body).map_err(Failure::Refused)?;
+    }
+    if let Some(stands) = intent::standing(db, subject)? {
+        return Ok(WrittenOfNewIntent::Stands(stands));
+    }
+    let name = match &asked.name {
+        Some(name) => name.clone(),
+        None => intent::free_name(db, subject)?,
+    };
+    let proposed = intent::version(&name, None, subject, body.map(crate::sha256_hex), None);
+    let read = read_up_to(db, person, asked.fixed)?;
+    let mut state = tables::load_state_for(
+        db,
+        &Scope {
+            intents: std::iter::once(name).collect(),
+            ..Scope::default()
+        },
+    )?;
+    tables::held_to(&mut state, person, &read);
+    let entry = Entry {
+        at: asked.at,
+        rules: judge::RULES,
+        actor: Actor::Person(person.to_owned()),
+        read: Some(read),
+        act: Act::IntentProposed {
+            intent: Box::new(proposed.clone()),
+        },
+    };
+    let signed = entry.signed_part();
+    if let Verdict::Repeats(seq) = judged(&state, &entry, &signed, person)? {
+        return Err(repeated(seq));
+    }
+    let signed_data = sign::signed_data(signed.as_bytes());
+    Ok(WrittenOfNewIntent::ToSign {
+        signed,
+        signed_data,
+        intent: proposed,
+    })
+}
+
 /// The act `asked` of its person on an intent, written from the tables on
 /// `db` and judged as the act of a key that the person holds, before any
 /// key signs it: `boom intent accept` and its siblings write through it,
 /// and so does the page, so both sign one signed part for one act. A
 /// split's intents are each a first version with no body, split from the
-/// version answered (a-split-intent-reads-split). Refused, saying why,
+/// version answered (a-split-intent-reads-split). An accept holds what it
+/// starts as `asked` gives it, so the person signs what the page shows.
+/// Refused, saying why, where what an accept starts is no digest,
 /// where the store registers no such person, the store's tree holds no
 /// head at `fixed`, the judge refuses the entry, or the person had not read
 /// what it acts on ([`had_read`]). Not run where the tables stopped.
@@ -712,17 +1010,24 @@ pub fn written_of_intent(db: &dyn Db, asked: &AskedOfIntent) -> Result<WrittenOf
     let read = read_up_to(db, person, asked.fixed)?;
     let name = asked.intent.clone();
     let version = asked.version.clone();
-    let answered = |answer, into| Act::IntentAnswered {
+    let answered = |answer, starts, into| Act::IntentAnswered {
         name: name.clone(),
         version: version.clone(),
         answer,
+        starts,
         into,
     };
     let act = match &asked.act {
-        IntentMove::Accept => answered(IntentAnswer::Accept, Vec::new()),
-        IntentMove::Reject => answered(IntentAnswer::Reject, Vec::new()),
+        IntentMove::Accept { starts } => {
+            if let Some(starts) = starts {
+                intent::check_starts(starts).map_err(Failure::Refused)?;
+            }
+            answered(IntentAnswer::Accept, starts.clone(), Vec::new())
+        }
+        IntentMove::Reject => answered(IntentAnswer::Reject, None, Vec::new()),
         IntentMove::Split(into) => answered(
             IntentAnswer::Split,
+            None,
             into.iter()
                 .map(|made| {
                     let from = entry::Named {

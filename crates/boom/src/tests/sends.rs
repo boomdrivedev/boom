@@ -72,6 +72,7 @@ pub(super) fn listing(name: &str, files: &[Vec<u8>]) -> (String, Value) {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let event = boom::entry::Event::of(&entry.signed_part(), None, &[]).listing(&listed);
@@ -183,10 +184,10 @@ mod at_a_commit {
 
     /// Starts `boom host` on a thread of the test, with its keys in memory,
     /// as `boom host` runs.
-    fn start(folder: &Path, accounts: Option<&Path>) -> Result<(), boom::Failure> {
+    fn start(folder: &Path, accounts: Option<&Path>) -> Result<host::Woken, boom::Failure> {
         let (at, accounts) = (folder.to_path_buf(), accounts.map(cloud::accounts));
         std::thread::spawn(move || host::run(&at, accounts));
-        host::answers(folder)
+        host::answers(folder).map(|()| host::Woken::Answers(None))
     }
 
     /// The last event of the drive `d-1`'s store, as the `boom host` of
@@ -429,10 +430,10 @@ mod a_failed_send {
 
     /// Starts `boom host` on a thread of the test, with its keys in
     /// memory and the waits of [`BRIEF`].
-    fn start_briefly(folder: &Path, accounts: Option<&Path>) -> Result<(), boom::Failure> {
+    fn start_briefly(folder: &Path, accounts: Option<&Path>) -> Result<host::Woken, boom::Failure> {
         let (at, accounts) = (folder.to_path_buf(), accounts.map(cloud::accounts));
         std::thread::spawn(move || host::run_with_waits(&at, accounts, BRIEF));
-        host::answers(folder)
+        host::answers(folder).map(|()| host::Woken::Answers(None))
     }
 
     /// `boom propose --drive d-1` of a narrative with an image, where the

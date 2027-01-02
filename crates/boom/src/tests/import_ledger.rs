@@ -136,6 +136,7 @@ fn proposal(name: &str, statement: &str, body: Option<&str>) -> Act {
         )),
         imported: None,
         attach: None,
+        correlation: None,
     }
 }
 
@@ -502,6 +503,7 @@ fn a_large_file_moved_beside_the_store() {
                 claim: Box::new(claim),
                 imported: None,
                 attach: None,
+                correlation: None,
             },
         ),
         None,

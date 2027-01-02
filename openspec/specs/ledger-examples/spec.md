@@ -48,12 +48,12 @@ An example's `waiting` SHALL list the batches that wait on a person after its ev
 
 ### Requirement: The examples hold each event, rule set, table and shape of batch
 
-Together, Boom's examples SHALL hold each event that boom reads, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent.
+Together, Boom's examples SHALL hold each event that boom reads, an entry of each rule set from 0 to the newest, an entry that counts for nothing, a row of each table of the store, a batch of each shape, an elaboration, a narrative, a revision and a ruling, with a batch whose accept Boom refuses, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent.
 
 #### Scenario: What the examples hold
 
 - **WHEN** boom's tests read every example
-- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 13, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
+- **THEN** they find each event that boom reads, an entry of each rule set from 0 to 15, an entry that counts for nothing, a row of each table, a batch of each shape, with a refused batch, a closed batch of each shape, with a batch that an accept closed and a batch that a reject closed, a send back that names a note and a drop, and a send and a note not yet sent
 
 #### Scenario: A table that no example fills
 
@@ -296,6 +296,15 @@ Together, the levels of Boom's examples SHALL hold the whole system, a repositor
 - **WHEN** the check of what the examples hold reads every example with each claim kept at the first level that gives it alone
 - **THEN** it fails, naming a claim at two levels
 
+### Requirement: An example holds what a yes starts
+
+Boom's example `starts` SHALL hold a person's accepts of two intents by one yes, each a `v7.IntentAnswered` event that counts and whose signed part holds the same `starts`, and an intent that waits, whose accept among the example's `acts` holds `starts`.
+
+#### Scenario: What a yes starts among the examples
+
+- **WHEN** boom's tests read the example `starts`
+- **THEN** the `starts` of both accepts is the digest of one elaboration that covers both intents
+
 ### Requirement: The examples hold each state of an intent
 
 Together, Boom's examples SHALL hold an intent in each state, `proposed`, `in_progress`, `done`, `canceled`, `rejected` and `split`, a person's own first version, an agent's version that a newer version supersedes, a reopen, a claim's version that names two intents, and an act on an intent that counts for nothing.
@@ -418,3 +427,26 @@ Boom SHALL give, beside its examples, a command that writes a made-up log of a g
 
 - **WHEN** boom's test makes a log of 200 entries twice
 - **THEN** both are the same, byte for byte
+
+### Requirement: The examples hold an outline with a layout
+
+Boom's examples SHALL hold an example, `layouts`, with an accepted outline whose text names a template for the drive and one for a repository, a page under a heading, one under none, one whose heading its level lacks and one that the outline does not hold, an outline of rule set 13 whose body is any text, and an outline whose text names an unregistered repository, which counts for nothing.
+
+#### Scenario: The rows of the example
+
+- **WHEN** boom's tests read the example `layouts`
+- **THEN** its tables hold rows of `book_headings`, and its `book` gives narratives with `heading` and one with `lacks`
+
+### Requirement: The examples hold versions with a correlation id
+
+Boom's examples SHALL hold an example, `correlation-ids`, with two versions of one correlation id that two agents proposed, one of them with an intent, a version of another id, a relationship with an id, a version with none, a version whose id counts for nothing, a note on a version of an id, an elaboration's batch that waits and one that an act closed.
+
+#### Scenario: The versions of the example
+
+- **WHEN** boom's tests read the example `correlation-ids`
+- **THEN** they find a counted `v7.Proposed` with an intent and an id, a second version of the same id by another agent, a version of another id, a counted `v8.Proposed` of a relationship with an id, a version with none, an entry of rule set 13 with an id that counts for nothing, and a batch of the shape `elaboration` in `waiting` and in `closed`
+
+#### Scenario: An id that no example holds
+
+- **WHEN** the check of what the examples hold reads every example with each `correlation` of a counted entry taken out
+- **THEN** it fails, naming a version with a correlation id

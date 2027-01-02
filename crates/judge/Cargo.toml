@@ -29,12 +29,20 @@ serde_json.workspace = true
 serde_json_canonicalizer.workspace = true
 sha2.workspace = true
 ssh-key.workspace = true
+# The text of an outline, read with where each key stands. boom takes the
+# same release.
+toml = { version = "1.2.3", default-features = false, features = [
+  "parse",
+  "std",
+] }
 # The check of an event against its version, which the generated events
 # call.
 weir-instance.workspace = true
 # The check of a security key's signature, in the namespace boom, and the
 # names that show a key to a person.
 weir-sign.workspace = true
+# The forms of a secret, which no new words hold.
+weir-words.workspace = true
 
 # The store's tables in SQLite in memory, for the tests that write rows and
 # read them back: boom's release of rusqlite. A test's dependency alone,

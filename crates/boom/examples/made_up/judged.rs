@@ -98,7 +98,7 @@ impl<'a> Counting<'a> {
     ) -> Result<T, Failure> {
         let steps = || {
             let statement = self.tables.prepare_cached(sql).map_err(boom::db::sqlite)?;
-            Ok(statement.reset_status(StatementStatus::VmStep))
+            Ok::<_, Failure>(statement.reset_status(StatementStatus::VmStep))
         };
         steps()?;
         let done = work()?;
@@ -232,6 +232,7 @@ impl Probe<'_> {
             claim: Box::new(proposal),
             imported: None,
             attach,
+            correlation: None,
         };
         self.making.append(agent(), act, &blobs);
         self.count(kind);
@@ -564,6 +565,7 @@ impl Probe<'_> {
                 drafted: false,
             })),
             attach: of_the_repository(),
+            correlation: None,
         };
         self.making.append(agent(), act, &[body]);
         self.count("a decision that an import brings");
@@ -620,6 +622,7 @@ impl Probe<'_> {
                 name: name.clone(),
                 version: version.clone(),
                 answer: IntentAnswer::Accept,
+                starts: None,
                 into: Vec::new(),
             },
         );

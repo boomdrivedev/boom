@@ -255,6 +255,20 @@ It SHALL give no claim's statement, and name no rule, decision or assumption.
 - **WHEN** no context is accepted for `sluice`, and a session starts there
 - **THEN** the text gives no line for contexts
 
+### Requirement: Session start says where a drive's claims are proposed
+
+Where the file `signed-elsewhere/<drive>` stands, the text SHALL say in one line, in place of how to propose, that the drive's rules are signed on the place that the file names, and to propose a claim there. Where the file does not read, that line SHALL say that boom takes no claim here, and why. It SHALL give the first 1,000 characters of the name or the cause at most. Each other line SHALL stay as it is.
+
+#### Scenario: A drive whose rules are signed elsewhere
+
+- **WHEN** the file of the drive names `the shop's own drive`, and a session starts in a worktree of `sluice`
+- **THEN** the text has the line `This drive's rules are signed on the shop's own drive. Propose a claim there: boom refuses it here.`, and does not name `boom propose`
+
+#### Scenario: A file that names no place
+
+- **WHEN** the file of the drive is empty, and a session starts there
+- **THEN** the text says that boom takes no claim here, since the file names no place, and does not name `boom propose`
+
 ### Requirement: Session start gives the numbers of boom rules
 
 The text SHALL give how many rules bind the repository, then how many of them are of the whole system, of the repository and of its contexts: the numbers that `boom rules` gives in its line of the repository. A rule is an invariant or a term, and each SHALL count one time. Where no rule binds only contexts of the repository, the text SHALL leave the third number out.

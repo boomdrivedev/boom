@@ -117,6 +117,28 @@ fn a_second_boom_host_exits_3() {
     assert!(host::lock(&place.store).is_ok());
 }
 
+/// A command that looks whether the folder is free holds its lock for an
+/// instant: a boom host that starts in that instant asks for the lock
+/// again, and runs once the command lets it go.
+#[test]
+fn a_boom_host_that_starts_while_a_command_looks_at_the_lock() {
+    let place = Place::new();
+    let look = host::lock(&place.store).unwrap();
+    let folder = place.store.clone();
+    let starting = std::thread::spawn(move || host::run(&folder, None));
+    // Long enough for the host to find the lock held, and far less than it
+    // asks for the lock.
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    let refused = starting.is_finished();
+    look.unlock().unwrap();
+    if refused {
+        panic!("boom host ended at the look: {:?}", starting.join());
+    }
+    host::answers(&place.store).unwrap();
+    assert!(super::support::end_any_host(&place.store));
+    starting.join().unwrap().unwrap();
+}
+
 /// boom host leads the store of a drive that an account's `host.toml`
 /// names, with the cloud as its backend, and the stores of a drive that
 /// no account holds and of the drive `local`, with none.
@@ -621,11 +643,14 @@ fn a_store_held_past_the_limit() {
 }
 
 /// Starts `boom host` on a thread of the test, with its keys in memory.
-fn start_in_thread(folder: &Path, accounts_folder: Option<&Path>) -> Result<(), boom::Failure> {
+fn start_in_thread(
+    folder: &Path,
+    accounts_folder: Option<&Path>,
+) -> Result<host::Woken, boom::Failure> {
     let at = folder.to_path_buf();
     let attached = accounts_folder.map(accounts);
     std::thread::spawn(move || host::run(&at, attached));
-    host::answers(folder)
+    host::answers(folder).map(|()| host::Woken::Answers(None))
 }
 
 /// Attaches the place's host for `drives`, in the accounts folder of its
@@ -764,6 +789,7 @@ fn proposal(name: &str) -> (String, serde_json::Value) {
             )),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     let event = boom::entry::Event::of(&entry.signed_part(), None, &[]);
@@ -786,6 +812,7 @@ fn boom_host_ends_when_idle() {
         let run = host::Resident {
             identity: host::Identity::own(),
             log: host::Log::to(lines.clone()),
+            managed: false,
         }
         .start(&folder)
         .unwrap();
@@ -1285,6 +1312,7 @@ fn an_event_whose_file_the_machine_does_not_keep_through_boom_host() {
             claim,
             imported: None,
             attach: None,
+            correlation: None,
         },
         ..entry
     };

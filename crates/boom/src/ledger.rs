@@ -125,6 +125,7 @@ raw_event!(Approved, v1::Approved);
 raw_event!(Recorded, v1::Recorded);
 raw_event!(Appended, v1::Appended);
 raw_event!(V5Proposed, v5::Proposed);
+raw_event!(V7Proposed, v7::Proposed);
 raw_event!(V8Proposed, v8::Proposed);
 raw_event!(IntentProposed, v6::IntentProposed);
 raw_event!(IntentAnswered, v7::IntentAnswered);
@@ -154,6 +155,7 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
         <Recorded as livestore_schema::Event>::NAME => Recorded(args).into(),
         <Appended as livestore_schema::Event>::NAME => Appended(args).into(),
         <V5Proposed as livestore_schema::Event>::NAME => V5Proposed(args).into(),
+        <V7Proposed as livestore_schema::Event>::NAME => V7Proposed(args).into(),
         <V8Proposed as livestore_schema::Event>::NAME => V8Proposed(args).into(),
         <IntentProposed as livestore_schema::Event>::NAME => IntentProposed(args).into(),
         <IntentAnswered as livestore_schema::Event>::NAME => IntentAnswered(args).into(),
@@ -167,9 +169,8 @@ pub fn raw(name: &str, args: Value) -> Option<livestore_schema::EventInput> {
 /// boom's store as the cloud speaks it, which each opening of the store
 /// gives beside [`schema`], so that weir checks each event of a commit as
 /// the cloud would check its push. Its events are each event of the pinned
-/// set, by the list that weir generates, since a set of the stable branch
-/// holds only what production speaks
-/// (each-tool-offers-only-schema-versions-the-cloud-speaks), and the
+/// set, by the list that weir generates, since the cloud publishes the set
+/// (a-tool-builds-each-schema-only-from-its-pinned-set), and the
 /// builder of its checkers is the one that weir writes with it. No event
 /// of boom's names its maker, as the cloud's definition of boom's store
 /// names none: a person's authority is the signature in `signed`.
@@ -331,6 +332,7 @@ pub fn schema() -> SchemaBuilder {
         .materialize::<Recorded, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<Appended, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V5Proposed, _>(|raw, context| materialize_in(raw.0, context))
+        .materialize::<V7Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<V8Proposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentProposed, _>(|raw, context| materialize_in(raw.0, context))
         .materialize::<IntentAnswered, _>(|raw, context| materialize_in(raw.0, context))

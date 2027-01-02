@@ -243,6 +243,114 @@ pub fn check_name(name: &str) -> Result<(), String> {
     })
 }
 
+/// The most words of a subject that a name made from it takes.
+const NAME_WORDS: usize = 8;
+
+/// The most characters of a name made from a subject, but for the number
+/// that tells it from another intent's.
+const NAME_LENGTH: usize = 60;
+
+/// The name that `subject` gives an intent: its first words, eight at most
+/// and 60 characters at most, in kebab case. An apostrophe goes, and each
+/// other character that a name does not hold ends a word. `intent` where
+/// the subject has no word that a name holds.
+fn name_from(subject: &str) -> String {
+    let words = subject.to_lowercase().replace(['\'', '\u{2019}'], "");
+    let words = words
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty());
+    let mut name = String::new();
+    for word in words.take(NAME_WORDS) {
+        if name.is_empty() {
+            name.extend(word.chars().take(NAME_LENGTH));
+        } else if name.len() + 1 + word.len() > NAME_LENGTH {
+            break;
+        } else {
+            name.push('-');
+            name.push_str(word);
+        }
+    }
+    if name.is_empty() {
+        "intent".to_owned()
+    } else {
+        name
+    }
+}
+
+/// A name for a new intent of `subject` that no intent of the tables on
+/// `db` holds, whatever its state: the one that [`name_from`] gives, else
+/// the same with the first number from 2 that is free, `<name>-2`.
+pub fn free_name(db: &dyn Db, subject: &str) -> Result<String, Failure> {
+    let made = name_from(subject);
+    let mut name = made.clone();
+    let mut number = 1_u64;
+    while db
+        .row(
+            "SELECT name FROM intents WHERE name = ?",
+            &crate::binds![&name],
+        )?
+        .is_some()
+    {
+        number += 1;
+        name = format!("{made}-{number}");
+    }
+    Ok(name)
+}
+
+/// `subject` with one space between its words and no capitals, by which two
+/// subjects are the same words.
+fn same_words(subject: &str) -> String {
+    subject
+        .split_whitespace()
+        .map(str::to_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// An intent that is proposed or in progress and stands with a subject that
+/// a person writes down again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Standing {
+    /// Its name.
+    pub name: String,
+    /// The version with that subject: its words, or the one that waits.
+    pub version: String,
+    /// Its state, `proposed` or `in_progress`.
+    pub state: IntentState,
+}
+
+/// The first intent of the tables on `db` that is proposed or in progress
+/// and whose words, or whose version that waits, have the subject
+/// `subject`, spaces and case apart. The body is not read: a version of the
+/// log is the same only by its name and its body too ([`fingerprint`]),
+/// which tells nothing of two intents.
+pub fn standing(db: &dyn Db, subject: &str) -> Result<Option<Standing>, Failure> {
+    let words = same_words(subject);
+    for row in db.rows(
+        "SELECT intents.name, intent_versions.version, intents.state, intent_versions.subject \
+         FROM intents JOIN intent_versions ON intent_versions.name = intents.name \
+         WHERE intents.state IN ('proposed', 'in_progress') \
+         AND (intent_versions.status = 'proposed' OR intent_versions.version = intents.words) \
+         ORDER BY intents.first_in, intents.name, intent_versions.proposed_in",
+        &[],
+    )? {
+        if same_words(&row.get::<String>(3)?) != words {
+            continue;
+        }
+        let state: String = row.get(2)?;
+        return Ok(Some(Standing {
+            name: row.get(0)?,
+            version: row.get(1)?,
+            state: IntentState::from_name(&state).ok_or_else(|| {
+                Failure::not_run(format!(
+                    "a view could not be read: no intent's state {state}"
+                ))
+            })?,
+        }));
+    }
+    Ok(None)
+}
+
 /// An intent's subject: one line of words, as a claim's statement is.
 pub fn check_subject(subject: &str) -> Result<(), String> {
     if subject.contains(['\n', '\r']) {
@@ -328,6 +436,8 @@ pub fn check_form(act: &Act) -> Result<(), String> {
             version,
             answer,
             into,
+            // What an accept starts changes no judgment ([`check_new`]).
+            starts: _,
         } => {
             check_named(name, version)?;
             if *answer != IntentAnswer::Split {
@@ -377,6 +487,41 @@ pub fn check_form(act: &Act) -> Result<(), String> {
         | Act::IntentCanceled { name, version } => check_named(name, version),
         _ => Ok(()),
     }
+}
+
+/// The form of what an accept starts: a SHA-256, 64 lowercase hexadecimal
+/// characters. The refusal gives no part of `starts`.
+pub fn check_starts(starts: &str) -> Result<(), String> {
+    if hexadecimal(starts, 64) {
+        Ok(())
+    } else {
+        Err(
+            "an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not"
+                .to_owned(),
+        )
+    }
+}
+
+/// Holds `signed`, the signed part of a new entry, to the form of `starts`:
+/// only an accept of an intent's version holds it, as a digest
+/// ([`check_starts`]). It holds an entry where it is written, and is no
+/// rule of the judge: a boom that does not know the field counts an entry of
+/// the log whatever its `starts` holds, so a refusal by the judge would take
+/// a new rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
+pub fn check_new(signed: &str) -> Result<(), String> {
+    let Ok(entry) = serde_json::from_str::<serde_json::Value>(signed) else {
+        return Ok(());
+    };
+    if entry["act"] != "intent_answered" {
+        return Ok(());
+    }
+    let Some(starts) = entry.get("starts") else {
+        return Ok(());
+    };
+    if entry["answer"] != IntentAnswer::Accept.as_str() {
+        return Err("only an accept names what it starts: this answer is no accept".to_owned());
+    }
+    check_starts(starts.as_str().unwrap_or_default())
 }
 
 /// The form of the intents that a version of a claim names: each
@@ -459,6 +604,7 @@ pub fn check(state: &State, entry: &Entry) -> Result<Verdict, String> {
             version,
             answer,
             into,
+            starts: _,
         } => check_answered(state, name, version, *answer, into, person),
         Act::IntentMarkedDone { name, version }
         | Act::IntentReopened { name, version }
@@ -682,6 +828,7 @@ pub fn apply(state: &mut State, seq: u64, entry: &Entry) {
             version,
             answer,
             into,
+            starts: _,
         } => {
             let Some(intent) = state.intents.get_mut(name) else {
                 return;
@@ -1186,6 +1333,7 @@ mod tests {
                     name: name.to_owned(),
                     version: version.to_owned(),
                     answer,
+                    starts: None,
                     into: Vec::new(),
                 },
             )
@@ -1213,6 +1361,7 @@ mod tests {
                     name: name.to_owned(),
                     version: version.to_owned(),
                     answer: IntentAnswer::Split,
+                    starts: None,
                     into,
                 },
             )
@@ -1269,6 +1418,37 @@ mod tests {
     }
 
     // Each row of the table of an intent's states
+
+    /// A name made from a subject is its first words in kebab case, and is
+    /// in the form that a name has, whatever the subject holds.
+    #[test]
+    fn a_name_made_from_a_subject() {
+        let long = "a".repeat(NAME_LENGTH + 1);
+        let cases = [
+            (
+                "Each order ships within a day.",
+                "each-order-ships-within-a-day",
+            ),
+            (
+                "One two three four five six seven eight nine",
+                "one-two-three-four-five-six-seven-eight",
+            ),
+            (
+                "  A buyer\u{2019}s 2nd order --  isn't lost ",
+                "a-buyers-2nd-order-isnt-lost",
+            ),
+            (
+                "Reconciliation notwithstanding misunderstandings everywhere simultaneously",
+                "reconciliation-notwithstanding-misunderstandings-everywhere",
+            ),
+            (long.as_str(), &long[1..]),
+            ("\u{6ce8}\u{6587}", "intent"),
+        ];
+        for (subject, name) in cases {
+            assert_eq!(name_from(subject), name, "{subject}");
+            assert_eq!(check_name(name), Ok(()));
+        }
+    }
 
     #[test]
     fn an_agents_first_version_waits() {
@@ -1612,6 +1792,7 @@ mod tests {
             name: CHECKOUT.to_owned(),
             version: waits.clone(),
             answer: IntentAnswer::Accept,
+            starts: None,
             into: Vec::new(),
         };
         assert_eq!(
@@ -1736,6 +1917,40 @@ mod tests {
         );
     }
 
+    /// An accept that names what it starts counts as one that names nothing,
+    /// and the person's accept again repeats it, whatever that one starts.
+    #[test]
+    fn an_accept_that_names_what_it_starts() {
+        let mut log = Log::new();
+        let v = log.proposed(
+            None,
+            CHECKOUT,
+            None,
+            "Users complete checkout in under a minute.",
+        );
+        let accept = |starts| Act::IntentAnswered {
+            name: CHECKOUT.to_owned(),
+            version: v.clone(),
+            answer: IntentAnswer::Accept,
+            starts,
+            into: Vec::new(),
+        };
+        assert_eq!(
+            log.act(Some("ada"), accept(Some("9a".repeat(32)))),
+            Ok(Verdict::Counts)
+        );
+        let intent = log.intent(CHECKOUT);
+        assert_eq!(intent.state, IntentState::InProgress);
+        assert_eq!(intent.words.as_ref(), Some(&v));
+        let entry = intent.changed_in;
+        for starts in [None, Some("9a".repeat(32)), Some("37".repeat(32))] {
+            assert_eq!(
+                log.act(Some("ada"), accept(starts)),
+                Ok(Verdict::Repeats(entry))
+            );
+        }
+    }
+
     #[test]
     fn an_answer_to_a_version_that_does_not_wait() {
         let mut log = Log::new();
@@ -1808,6 +2023,7 @@ mod tests {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
                 answer: IntentAnswer::Split,
+                starts: None,
                 into: vec![
                     version("a-one", None, "One.", None, Some(from.clone())),
                     version("a-two", None, "Two.", None, Some(from)),
@@ -1824,6 +2040,7 @@ mod tests {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
                 answer: IntentAnswer::Accept,
+                starts: None,
                 into: vec![version("a-one", None, "One.", None, None)],
             },
         );
@@ -1911,6 +2128,7 @@ mod tests {
                 name: CHECKOUT.to_owned(),
                 version: v.clone(),
                 answer: IntentAnswer::Accept,
+                starts: None,
                 into: Vec::new(),
             },
         );
@@ -2007,6 +2225,7 @@ mod tests {
                 claim: Box::new(proposal),
                 imported: None,
                 attach: None,
+                correlation: None,
             }
         };
         assert_eq!(

@@ -13,6 +13,7 @@
       "examples/**",
       "crates/boom/assets/page/**",
       "crates/boom/tests/browser/**",
+      "crates/judge/answers.json",
       "crates/judge/tests/wasm/**",
       "crates/judge/measure/**",
       "site/**",

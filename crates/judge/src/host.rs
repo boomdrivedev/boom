@@ -26,12 +26,15 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::act::{
-    self, Asked, AskedOfIntent, AskedOfNote, Ending, Head, IntentMove, Made, WrittenOfIntent,
+    self, Asked, AskedOfIntent, AskedOfNewIntent, AskedOfNote, Ending, Head, IntentMove, Made,
+    WrittenOfIntent, WrittenOfNewIntent,
 };
-use crate::batch::{self, Batch, Closed, Shape};
+use crate::batch::{self, Batch, Beside, Closed, RestsOnClosed, Shape};
 use crate::db::{Db, Row, SqlStatement, SqlValue, Stopped};
 use crate::ledger::{self, Logged, TABLES};
+use crate::notes::Shown;
 use crate::page::{self, Page};
+use crate::secret::{self, Found, Passes};
 use crate::sends::{self, Send, SentNote};
 use crate::view;
 use crate::Failure;
@@ -291,6 +294,10 @@ pub fn levels(db: &dyn Db) -> Result<String, Failure> {
 /// looks for them; `reason` may be left out.
 const ACT_FIELDS: [&str; 6] = ["act", "claim", "version", "person", "at", "fixed"];
 
+/// The same of an act on an elaboration's batch, which its correlation id
+/// names.
+const ELABORATION_FIELDS: [&str; 5] = ["act", "correlation", "person", "at", "fixed"];
+
 /// The greatest whole number that a JavaScript number holds exactly,
 /// 2^53 - 1.
 const SAFE: f64 = 9_007_199_254_740_991.0;
@@ -300,8 +307,14 @@ const SAFE: f64 = 9_007_199_254_740_991.0;
 #[serde(deny_unknown_fields)]
 struct ActFields {
     act: String,
-    claim: String,
-    version: String,
+    #[serde(default)]
+    claim: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+    #[serde(default)]
+    alone: bool,
+    #[serde(default)]
+    correlation: Option<String>,
     person: String,
     #[serde(rename = "at")]
     _at: Value,
@@ -331,38 +344,66 @@ struct SeveralFields {
     reason: Option<String>,
 }
 
-/// A batch of an act on several, by its head; `shape` may be left out.
+/// A batch of an act: by its head, whose `shape` may be left out, or an
+/// elaboration's by its correlation id alone; or, with `alone` true, the
+/// one version that `claim` and `version` name, whatever batch it waits in.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HeadFields {
-    claim: String,
-    version: String,
+    #[serde(default)]
+    claim: Option<String>,
+    #[serde(default)]
+    version: Option<String>,
+    #[serde(default)]
+    alone: bool,
     #[serde(default)]
     shape: Option<String>,
+    #[serde(default)]
+    correlation: Option<String>,
 }
 
 impl HeadFields {
     /// The batch that it names, refused where its shape is none of a
-    /// batch's.
+    /// batch's, or where it names a batch in both ways or in neither.
     fn head(self) -> Result<Head, String> {
+        if self.alone {
+            return match (self.claim, self.version, self.shape, self.correlation) {
+                (Some(claim), Some(version), None, None) => Ok(Head::alone(claim, version)),
+                _ => Err(
+                    "a version alone is named by its claim and version, with no shape and no correlation"
+                        .to_owned(),
+                ),
+            };
+        }
+        let (claim, version) =
+            match (self.claim, self.version, self.correlation) {
+                (Some(claim), Some(version), None) => (claim, version),
+                (None, None, Some(id)) if self.shape.is_none() => return Ok(Head::Correlation(id)),
+                _ => return Err(
+                    "a batch is named by its head's claim and version, or by its correlation alone"
+                        .to_owned(),
+                ),
+            };
         let shape = self
             .shape
             .map(|name| {
                 Shape::from_name(&name).ok_or_else(|| {
-                    format!("a batch's shape is narrative, revision or ruling: {name} is not")
+                    format!(
+                        "a batch's shape is elaboration, narrative, revision or ruling: {name} is not"
+                    )
                 })
             })
             .transpose()?;
-        Ok(Head {
-            claim: self.claim,
-            version: self.version,
+        Ok(Head::Version {
+            claim,
+            version,
             shape,
         })
     }
 }
 
 /// The fields that an act on an intent takes, in the order a refusal looks
-/// for them; `into` may be left out.
+/// for them; `into` and `starts` may be left out.
 const INTENT_ACT_FIELDS: [&str; 6] = ["act", "intent", "version", "person", "at", "fixed"];
 
 /// An act on an intent as `act` reads it, its numbers read apart
@@ -380,6 +421,31 @@ struct IntentActFields {
     _fixed: Value,
     #[serde(default)]
     into: Vec<MadeFields>,
+    #[serde(default)]
+    starts: Option<String>,
+}
+
+/// The fields that a person's new intent takes, in the order a refusal
+/// looks for them; `intent` and `body` may be left out.
+const NEW_INTENT_FIELDS: [&str; 5] = ["act", "subject", "person", "at", "fixed"];
+
+/// A person's new intent as `act` reads it, its numbers read apart
+/// ([`whole`]).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NewIntentFields {
+    #[serde(rename = "act")]
+    _act: Value,
+    #[serde(default)]
+    intent: Option<String>,
+    subject: String,
+    #[serde(default)]
+    body: Option<String>,
+    person: String,
+    #[serde(rename = "at")]
+    _at: Value,
+    #[serde(rename = "fixed")]
+    _fixed: Value,
 }
 
 /// An intent that a split makes, as `act` reads it.
@@ -421,6 +487,52 @@ fn whole(value: &Value) -> Option<u64> {
     Some(number as u64)
 }
 
+/// Why [`act`] or [`note`] gives no signed part.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    /// What was asked holds a secret's form, so no key signs it and no log
+    /// keeps it: a refusal of its own form, for a page to mark the place in
+    /// the field.
+    Secret {
+        /// What was asked, `act` or `note`.
+        what: &'static str,
+        /// Where it holds it.
+        found: Found,
+    },
+    /// Any other refusal, or a call that could not run.
+    Failure(Failure),
+}
+
+impl From<Failure> for Refusal {
+    fn from(failure: Failure) -> Refusal {
+        Refusal::Failure(failure)
+    }
+}
+
+impl From<Refusal> for Failure {
+    fn from(refusal: Refusal) -> Failure {
+        match refusal {
+            Refusal::Failure(failure) => failure,
+            Refusal::Secret { what, found } => Failure::Refused(format!(
+                "the {what} holds a secret in the field `{}`, on line {}: {}. Take it out, and replace the secret where it is in use",
+                found.field, found.line, found.form
+            )),
+        }
+    }
+}
+
+/// `found` as JSON text of `field`, `line`, `from`, `to` and `form`.
+pub fn secret_json(found: &Found) -> String {
+    json!({
+        "field": found.field,
+        "line": found.line,
+        "from": found.letters.start,
+        "to": found.letters.end,
+        "form": found.form.to_string(),
+    })
+    .to_string()
+}
+
 /// The ending that `word`, the words of a reject's `round`, names.
 fn ending_of(word: &str) -> Result<Ending, String> {
     match word {
@@ -434,28 +546,34 @@ fn ending_of(word: &str) -> Result<Ending, String> {
 }
 
 /// The act on an intent that `word`, the word of its command, names, a
-/// split into `into`; refused where another act names intents to make.
-fn move_of(word: &str, into: Vec<Made>) -> Result<IntentMove, String> {
+/// split into `into`, an accept with what it `starts`; refused where
+/// another act names intents to make or what it starts.
+fn move_of(word: &str, into: Vec<Made>, starts: Option<String>) -> Result<IntentMove, String> {
+    let starts_work = starts.is_some();
     let named = match word {
-        "accept" => IntentMove::Accept,
+        "accept" => IntentMove::Accept { starts },
         "reject" => IntentMove::Reject,
-        "split" => return Ok(IntentMove::Split(into)),
+        "split" => IntentMove::Split(into.clone()),
         "done" => IntentMove::Done,
         "reopen" => IntentMove::Reopen,
         "cancel" => IntentMove::Cancel,
         other => {
             return Err(format!(
-            "an act on an intent is accept, reject, split, done, reopen or cancel: {other} is not"
+            "an act on an intent is propose, accept, reject, split, done, reopen or cancel: {other} is not"
         ))
         }
     };
-    if into.is_empty() {
-        Ok(named)
-    } else {
-        Err(format!(
-            "only a split names the intents it makes: this act is {word}"
-        ))
+    if starts_work && word != "accept" {
+        return Err(format!(
+            "only an accept names what it starts: this act is {word}"
+        ));
     }
+    if !into.is_empty() && word != "split" {
+        return Err(format!(
+            "only a split names the intents it makes: this act is {word}"
+        ));
+    }
+    Ok(named)
 }
 
 /// The time `at` of `fields`, refused where it is not a whole number of 0
@@ -491,16 +609,52 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// `fixed`, the newest event that the host's store had fixed, and the act.
 /// An act on a batch gives `act`, `accept`, `send_back` or `drop`, `claim`
 /// and `version` of the batch's head, and `reason`, which may be left out.
+/// An act on an elaboration's batch may give `correlation`, its correlation
+/// id, in place of the two, also where one version of the id is left.
 /// An act on several batches gives, in place of `claim` and `version`,
 /// `batches`, a JSON array of the head of each batch that it answers, its
-/// `claim`, its `version` and its `shape`, which may be left out: one
+/// `claim`, its `version` and its `shape`, which may be left out, or the
+/// `correlation` alone of an elaboration's batch: one
 /// signed part takes all of them, or the act is refused and names the batch
-/// that refuses it, in words that start `the batch of <claim>@<version>`.
+/// that refuses it, in words that start `the batch of <claim>@<version>`,
+/// or `the batch of <correlation>`.
+/// Beside a `claim` and a `version`, in either form, `alone` true names
+/// that one version, whatever batch it waits in: an accept of a narrative
+/// takes each waiting version that it includes, and an accept that lacks a waiting
+/// source or cause of a version named alone is refused, naming it.
+/// A send back, of a batch or of a version alone, takes too each waiting
+/// narrative that includes a version that it takes, as `boom reject
+/// --send-back` does.
+/// An act on a batch gives too what its person reads before they sign
+/// (the-book-and-the-drawer-take-notes-and-send-them), each an array:
+/// `takes`, each version of the act in its order, its `claim`, `version` and
+/// `kind`, with `why` the act takes it where `text` does not name it, else
+/// null, and `notes`, the notes of its claim that a send back names, each as
+/// a batch that waits gives a note; `remains`, each version that goes on waiting though the act
+/// touches it, with `why`; and `rests_on_closed`, each source or cause of an
+/// accepted version that is rejected, withdrawn or a replaced draft, the
+/// accepted `claim` and `version`, `on`, that source with its `status`,
+/// `now`, the `version` and `status` of its claim that counts now or null,
+/// and the same in `words`.
 /// An act on an intent gives `intent`, its name, in place of `claim`:
 /// `act`, `accept`, `reject`, `split`, `done`, `reopen` or `cancel`,
 /// `version`, the version that waits for an answer and the intent's words
 /// for the other three, and, for a split, `into`, the two intents that it
-/// makes, each its `name` and its `subject`. Either may give `stopped`, the
+/// makes, each its `name` and its `subject`. An accept may give `starts`,
+/// the digest of what it starts, 64 lowercase hexadecimal characters, which
+/// the signed part then holds as given; where one press accepts several
+/// intents, the host asks for each accept with the same digest.
+/// A person's new intent gives `act` `propose`, `subject`, one line, and,
+/// where it has them, `intent`, its name, and `body`, the rest of its words
+/// as text; it gives no `version`, which the judge computes. With no name,
+/// the judge makes one from the subject that no intent holds. Its answer
+/// gives, beside `signed` and `signed_data`, `intent`, the name, `version`,
+/// and `body`, the fingerprint by which the event names the body that it
+/// carries, or null. Where an intent that is proposed or in progress has the
+/// same subject, spaces and case apart, there is nothing to sign, and the
+/// answer is `stands` alone: that intent's name as `intent`, its `version`
+/// with the subject and its `state`.
+/// An act on a batch or on an intent may give `stopped`, the
 /// event that stopped the host's tables as [`stopped`] gives it, its
 /// `number`, its `event` and its `rules`, or null: the judge reads the
 /// tables and no log, so only the host knows it, and it gives no bytes to
@@ -508,28 +662,100 @@ fn at_and_fixed(fields: &Map<String, Value>) -> Result<(u64, u64), String> {
 /// JSON, is not an object, lacks a field, names another act,
 /// gives a time or an entry that is not a whole number from 0 to
 /// 2^53 - 1, holds a field of another form or one that it does not read,
-/// gives a reason with an accept or `into` with an act that is no split,
+/// gives a reason with an accept, `into` with an act that is no split or
+/// `starts` with an act on an intent that is no accept,
 /// or repeats an act that the log holds from the person, and with the
 /// judge's words where the judge refuses the act ([`act::written`],
-/// [`act::written_of_intent`]).
-pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
+/// [`act::written_of_intent`], [`act::written_of_new_intent`]). Before any
+/// of these it is refused where it holds a secret ([`Refusal::Secret`]).
+pub fn act(text: &str, db: &dyn Db) -> Result<String, Refusal> {
     let fields = &fields_of(text, "act")?;
-    let (signed, signed_data) = if fields.contains_key("intent") {
+    if fields.get("act").and_then(Value::as_str) == Some("propose") {
+        return Ok(new_intent(fields, db)?);
+    }
+    if fields.contains_key("intent") {
         let asked = asked_of_intent(fields).map_err(Failure::Refused)?;
-        match act::written_of_intent(db, &asked)? {
-            WrittenOfIntent::ToSign(written) => (written.signed, written.signed_data),
-            WrittenOfIntent::Repeats { seq, .. } => return Err(act::repeated(seq)),
-        }
-    } else {
-        let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
-        let written = act::written(db, &asked)?;
-        (written.signed, written.signed_data)
-    };
+        return match act::written_of_intent(db, &asked)? {
+            WrittenOfIntent::ToSign(written) => Ok(json!({
+                "signed": written.signed,
+                "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
+            })
+            .to_string()),
+            WrittenOfIntent::Repeats { seq, .. } => Err(act::repeated(seq).into()),
+        };
+    }
+    let asked = asked_of_batch(fields).map_err(Failure::Refused)?;
+    let written = act::written(db, &asked)?;
+    let takes: Vec<Value> = written
+        .takes
+        .iter()
+        .map(|named| {
+            let with = written.goes_with.iter().find(|with| with.named == *named);
+            json!({
+                "claim": named.name,
+                "version": named.version,
+                "kind": named.kind.as_str(),
+                "why": with.map(|with| &with.why),
+                "notes": written.notes_at(named).into_iter().map(Shown::json).collect::<Vec<_>>(),
+            })
+        })
+        .collect();
+    let remains: Vec<Value> = written.remains.iter().map(Beside::json).collect();
+    let rests_on_closed: Vec<Value> = written
+        .rests_on_closed
+        .iter()
+        .map(RestsOnClosed::json)
+        .collect();
     Ok(json!({
-        "signed": signed,
-        "signed_data": URL_SAFE_NO_PAD.encode(&signed_data),
+        "signed": written.signed,
+        "signed_data": URL_SAFE_NO_PAD.encode(&written.signed_data),
+        "takes": takes,
+        "remains": remains,
+        "rests_on_closed": rests_on_closed,
     })
     .to_string())
+}
+
+/// The signed part of the new intent that `fields` ask for, or the intent
+/// that stands with the same words, as [`act`] gives them.
+fn new_intent(fields: &Map<String, Value>, db: &dyn Db) -> Result<String, Failure> {
+    let asked = asked_of_new_intent(fields).map_err(Failure::Refused)?;
+    let given = match act::written_of_new_intent(db, &asked)? {
+        WrittenOfNewIntent::ToSign {
+            signed,
+            signed_data,
+            intent,
+        } => json!({
+            "signed": signed,
+            "signed_data": URL_SAFE_NO_PAD.encode(&signed_data),
+            "intent": intent.name,
+            "version": intent.version,
+            "body": intent.body,
+        }),
+        WrittenOfNewIntent::Stands(stands) => json!({
+            "stands": {
+                "intent": stands.name,
+                "version": stands.version,
+                "state": stands.state.as_str(),
+            },
+        }),
+    };
+    Ok(given.to_string())
+}
+
+/// The new intent that `fields` ask for.
+fn asked_of_new_intent(fields: &Map<String, Value>) -> Result<AskedOfNewIntent, String> {
+    holds_each(fields, "act", &NEW_INTENT_FIELDS)?;
+    let (at, fixed) = at_and_fixed(fields)?;
+    let read: NewIntentFields = as_read(fields, "act")?;
+    Ok(AskedOfNewIntent {
+        name: read.intent,
+        subject: read.subject,
+        body: read.body,
+        person: read.person,
+        at,
+        fixed,
+    })
 }
 
 /// The signed part of the note that `text` asks for, read through `db`, as
@@ -544,14 +770,16 @@ pub fn act(text: &str, db: &dyn Db) -> Result<String, Failure> {
 /// that is not a whole number from 0 to 2^53 - 1, holds a field of another
 /// form or one that it does not read, or asks for a note that the log holds,
 /// and with the judge's words where the judge refuses it ([`act::noted`]).
-pub fn note(text: &str, db: &dyn Db) -> Result<String, Failure> {
+/// Before any of these it is refused where it holds a secret
+/// ([`Refusal::Secret`]).
+pub fn note(text: &str, db: &dyn Db) -> Result<String, Refusal> {
     let fields = fields_of(text, "note")?;
     let asked = asked_of_note(&fields).map_err(Failure::Refused)?;
     let prepared = act::noted(db, &asked)?;
     if let Some(seq) = prepared.repeats {
-        return Err(Failure::refused(format!(
-            "the note repeats entry {seq}, and adds nothing"
-        )));
+        return Err(
+            Failure::refused(format!("the note repeats entry {seq}, and adds nothing")).into(),
+        );
     }
     Ok(json!({ "note": prepared.note, "signed": prepared.signed }).to_string())
 }
@@ -579,15 +807,24 @@ fn asked_of_note(fields: &Map<String, Value>) -> Result<AskedOfNote, String> {
 }
 
 /// The fields of `text`, the JSON object of `what`, an act or a note, less
-/// `stopped`. Refused where the text is no JSON object, and not run where
-/// `stopped` names the event that stopped the host's tables.
-fn fields_of(text: &str, what: &str) -> Result<Map<String, Value>, Failure> {
+/// `stopped`. Refused where the text is no JSON object or holds a secret,
+/// and not run where `stopped` names the event that stopped the host's
+/// tables. The look for a secret comes first, since a later refusal can
+/// repeat a value that it does not read.
+fn fields_of(text: &str, what: &'static str) -> Result<Map<String, Value>, Refusal> {
     let value: Value = serde_json::from_str(text)
         .map_err(|error| Failure::Refused(format!("the {what} is not JSON: {error}")))?;
+    // A correlation id names a batch and is in no signed part, so the
+    // machine holds it to nothing here either.
+    let passes = Passes {
+        runs: false,
+        field: Some("correlation"),
+    };
+    if let Some(found) = secret::first_in(&value, passes) {
+        return Err(Refusal::Secret { what, found });
+    }
     let Value::Object(mut fields) = value else {
-        return Err(Failure::Refused(format!(
-            "the {what} is not a JSON object: {value}"
-        )));
+        return Err(Failure::Refused(format!("the {what} is not a JSON object: {value}")).into());
     };
     if let Some(stopped) = fields.remove("stopped") {
         let stopped: Option<Stopped> = serde_json::from_value(stopped.clone()).map_err(|_| {
@@ -596,7 +833,7 @@ fn fields_of(text: &str, what: &str) -> Result<Map<String, Value>, Failure> {
             ))
         })?;
         if let Some(stopped) = stopped {
-            return Err(Failure::not_run(stopped.words()));
+            return Err(Failure::not_run(stopped.words()).into());
         }
     }
     Ok(fields)
@@ -625,6 +862,8 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
     let several = fields.contains_key("batches");
     let needed: &[&str] = if several {
         &SEVERAL_FIELDS
+    } else if fields.contains_key("correlation") {
+        &ELABORATION_FIELDS
     } else {
         &ACT_FIELDS
     };
@@ -641,7 +880,14 @@ fn asked_of_batch(fields: &Map<String, Value>) -> Result<Asked, String> {
         (read.act, heads, read.person, read.reason)
     } else {
         let read: ActFields = as_read(fields, "act")?;
-        let head = Head::of(read.claim, read.version);
+        let head = HeadFields {
+            claim: read.claim,
+            version: read.version,
+            alone: read.alone,
+            shape: None,
+            correlation: read.correlation,
+        }
+        .head()?;
         (read.act, vec![head], read.person, read.reason)
     };
     let ending = ending_of(&act)?;
@@ -664,7 +910,7 @@ fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String>
     holds_each(fields, "act", &INTENT_ACT_FIELDS)?;
     // An act of another form is refused with the other fields' forms.
     if let Some(word) = fields["act"].as_str() {
-        move_of(word, Vec::new())?;
+        move_of(word, Vec::new(), None)?;
     }
     let (at, fixed) = at_and_fixed(fields)?;
     let read: IntentActFields = as_read(fields, "act")?;
@@ -677,7 +923,7 @@ fn asked_of_intent(fields: &Map<String, Value>) -> Result<AskedOfIntent, String>
         })
         .collect();
     Ok(AskedOfIntent {
-        act: move_of(&read.act, into)?,
+        act: move_of(&read.act, into, read.starts)?,
         intent: read.intent,
         version: read.version,
         person: read.person,
@@ -812,7 +1058,8 @@ mod tests {
                         "counts",
                         "proposer",
                         "repositories",
-                        "refused"
+                        "refused",
+                        "correlation"
                     ],
                     &json!(["batch", "shape"]),
                 ),
@@ -840,8 +1087,18 @@ mod tests {
                 (
                     "closed_batches",
                     vec![
-                        "number", "position", "shape", "claim", "version", "kind", "title", "act",
-                        "person", "at", "reason"
+                        "number",
+                        "position",
+                        "shape",
+                        "claim",
+                        "version",
+                        "kind",
+                        "title",
+                        "act",
+                        "person",
+                        "at",
+                        "reason",
+                        "correlation"
                     ],
                     &json!(["number", "position"]),
                 ),

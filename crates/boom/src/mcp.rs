@@ -34,6 +34,7 @@ pub(crate) const SERVED: &[&str] = &[
     "lineage",
     "query",
     "rules",
+    "outline",
     "search",
     "import adr",
     "import rules",
@@ -80,6 +81,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
     (
         "verify",
         "it checks the whole log and builds the views again, a check a person or a host's schedule runs",
+    ),
+    (
+        "status",
+        "the tool that runs the work asks it before it starts an agent, and each tool that writes says itself where the drive's rules are signed",
     ),
     (
         "repo add",
@@ -232,6 +237,7 @@ const READ_ONLY: &[&str] = &[
     "lineage",
     "query",
     "rules",
+    "outline",
     "search",
     "intents",
     "intent show",

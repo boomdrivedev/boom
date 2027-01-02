@@ -860,6 +860,7 @@ fn two_elaborations_appended_by_hand_count_for_nothing() {
             claim: Box::new(claim),
             imported: None,
             attach: None,
+            correlation: None,
         },
     };
     place.append_by_hand(&entry, None);
@@ -1029,6 +1030,265 @@ fn a_supersession_from_an_intent() {
         last_claim(&place)["intents"],
         json!([format!("{ORDERS}@{v1}")])
     );
+}
+
+// A next version serves the intents of the version before it
+
+/// The version that an answer of boom gives.
+fn version_in(answer: &Value) -> String {
+    answer["version"].as_str().unwrap().to_owned()
+}
+
+/// A next version of `each-order-ships-in-a-day` that amends `base`, by
+/// an agent, with `extra`, giving its answer.
+fn next_version(place: &Place, base: &str, extra: &[&str]) -> Value {
+    let mut args = vec![
+        "propose",
+        "invariant",
+        SHIPS,
+        "Each order ships within a day of its payment, weekends too.",
+        "--amends",
+        base,
+        "--provenance",
+        "run-2",
+    ];
+    args.extend(extra);
+    place.json(&args)
+}
+
+/// An accepted version serves an intent in progress, and a next version
+/// that names no intent serves it too, at its newest version, stored as if
+/// the proposal had named it. The answer says where it came from, and the
+/// intent has the next version among its claims.
+#[test]
+fn a_next_version_serves_the_intents_of_the_one_before() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let first = version_in(&from_intents(&place, &["--intent", ORDERS]));
+    place.accepted(SHIPS, &first, &ada);
+    let v2 = version_in(&place.json(&[
+        "intent",
+        "propose",
+        ORDERS,
+        "Each order ships within a day, weekends too.",
+        "--amends",
+        &v1,
+        "--key",
+        &ada,
+    ]));
+    let answer = next_version(&place, &first, &[]);
+    let carried = json!([format!("{ORDERS}@{v2}")]);
+    assert_eq!(answer["intents"], carried, "{answer}");
+    assert_eq!(answer["intents_from"], "base");
+    assert_eq!(answer["intents_left"], json!([]));
+    assert_eq!(
+        answer["serves"],
+        json!([format!(
+            "intent: {ORDERS}@{v2}, carried over from {SHIPS}@{first}, which serves {ORDERS}@{v1}"
+        )])
+    );
+    assert_eq!(last_claim(&place)["intents"], carried);
+    assert_eq!(place.event_names().last().unwrap(), "v5.Proposed");
+    let second = version_in(&answer);
+    let shown = place.json(&["intent", "show", ORDERS]);
+    assert!(
+        shown["claims"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|claim| claim["version"] == json!(second)),
+        "{shown}"
+    );
+    // The same version as a proposal that names the intent.
+    let named = next_version(&place, &first, &["--intent", ORDERS]);
+    assert_eq!(named["version"], json!(second));
+}
+
+/// A next version that names another intent serves that one alone, and the
+/// answer says that the proposal names it.
+#[test]
+fn a_next_version_that_names_other_intents() {
+    let place = Place::new();
+    let (ada, _) = an_intent(&place);
+    let first = version_in(&from_intents(&place, &["--intent", ORDERS]));
+    let tracked = version_in(&place.json(&[
+        "intent",
+        "propose",
+        "orders-are-tracked",
+        "Each order is tracked until it arrives.",
+        "--key",
+        &ada,
+    ]));
+    let answer = next_version(&place, &first, &["--intent", "orders-are-tracked"]);
+    let named = format!("orders-are-tracked@{tracked}");
+    assert_eq!(answer["intents"], json!([named]), "{answer}");
+    assert_eq!(answer["intents_from"], "proposal");
+    assert_eq!(
+        answer["serves"],
+        json!([format!("intent: {named}, which the proposal names")])
+    );
+    assert_eq!(last_claim(&place)["intents"], json!([named]));
+}
+
+/// `--no-intent` gives a next version that serves none, and the answer
+/// says that the proposal says so. With `--intent` too, it is refused.
+#[test]
+fn a_next_version_that_serves_no_intent() {
+    let place = Place::new();
+    an_intent(&place);
+    let first = version_in(&from_intents(&place, &["--intent", ORDERS]));
+    let entries = place.log().len();
+    let both = place.run(&[
+        "propose",
+        "invariant",
+        SHIPS,
+        "Each order ships within a day of its payment, weekends too.",
+        "--amends",
+        &first,
+        "--intent",
+        ORDERS,
+        "--no-intent",
+        "--provenance",
+        "run-2",
+    ]);
+    assert_eq!(both.code, 2, "{both:?}");
+    assert_eq!(place.log().len(), entries);
+    let answer = next_version(&place, &first, &["--no-intent"]);
+    assert_eq!(answer["intents"], json!([]), "{answer}");
+    assert_eq!(answer["intents_from"], "proposal");
+    assert_eq!(
+        answer["serves"],
+        json!(["it serves no intent: the proposal says so"])
+    );
+    assert_eq!(last_claim(&place).get("intents"), None);
+}
+
+/// Of a version that serves a done intent, a canceled one and one in
+/// progress, a next version serves the last alone, and the answer names
+/// the two others with their states.
+#[test]
+fn a_next_version_leaves_an_intent_that_ended() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let intent = |name: &str, subject: &str| {
+        version_in(&place.json(&["intent", "propose", name, subject, "--key", &ada]))
+    };
+    let tracked = intent(
+        "orders-are-tracked",
+        "Each order is tracked until it arrives.",
+    );
+    let wrapped = intent("gifts-are-wrapped", "Each gift is wrapped.");
+    let first = version_in(&from_intents(
+        &place,
+        &[
+            "--intent",
+            ORDERS,
+            "--intent",
+            "gifts-are-wrapped",
+            "--intent",
+            "orders-are-tracked",
+        ],
+    ));
+    place.json(&["intent", "done", ORDERS, "--key", &ada]);
+    place.json(&["intent", "cancel", "gifts-are-wrapped", "--key", &ada]);
+    let answer = next_version(&place, &first, &[]);
+    assert_eq!(
+        answer["intents"],
+        json!([format!("orders-are-tracked@{tracked}")]),
+        "{answer}"
+    );
+    assert_eq!(
+        answer["intents_left"],
+        json!([
+            {"intent": format!("{ORDERS}@{v1}"), "state": "done"},
+            {"intent": format!("gifts-are-wrapped@{wrapped}"), "state": "canceled"},
+        ])
+    );
+    assert_eq!(
+        answer["serves"][0],
+        json!(format!(
+            "not carried over from {SHIPS}@{first}: {ORDERS}@{v1}, whose intent is done"
+        ))
+    );
+}
+
+/// Where the one intent of the version before is done, the next version
+/// serves none, and the answer names the intent and says so.
+#[test]
+fn a_next_version_whose_every_intent_ended() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let first = version_in(&from_intents(&place, &["--intent", ORDERS]));
+    place.json(&["intent", "done", ORDERS, "--key", &ada]);
+    let answer = next_version(&place, &first, &[]);
+    assert_eq!(answer["intents"], json!([]), "{answer}");
+    assert_eq!(
+        answer["intents_left"],
+        json!([{"intent": format!("{ORDERS}@{v1}"), "state": "done"}])
+    );
+    assert_eq!(
+        answer["serves"][1],
+        json!(format!(
+            "it serves no intent: each one of the version before it, {SHIPS}@{first}, has ended; --intent names one"
+        ))
+    );
+    assert_eq!(last_claim(&place).get("intents"), None);
+}
+
+/// A first version that names no intent, and a next version of it, serve
+/// none, and each answer says so, in its words too.
+#[test]
+fn a_version_that_serves_no_intent_says_so() {
+    let place = Place::new();
+    place.made();
+    let answer = from_intents(&place, &[]);
+    assert_eq!(answer["intents_from"], Value::Null, "{answer}");
+    assert_eq!(
+        answer["serves"],
+        json!(["it serves no intent: it is a first version, and the proposal names none; --intent names one"])
+    );
+    let first = version_in(&answer);
+    let outcome = place.run(&[
+        "propose",
+        "invariant",
+        SHIPS,
+        "Each order ships within a day of its payment, weekends too.",
+        "--amends",
+        &first,
+        "--provenance",
+        "run-2",
+    ]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert!(
+        outcome.stdout.contains(&format!(
+            "\nit serves no intent: the version before it, {SHIPS}@{first}, serves none; --intent names one\n"
+        )),
+        "{outcome:?}"
+    );
+}
+
+/// `boom supersede` with an accepted claim to keep proposes that claim's
+/// next version, which serves the intents of its accepted version.
+#[test]
+fn a_supersession_that_keeps_a_claim_keeps_its_intents() {
+    let place = Place::new();
+    let (ada, v1) = an_intent(&place);
+    let kept = version_in(&from_intents(&place, &["--intent", ORDERS]));
+    place.accepted(SHIPS, &kept, &ada);
+    let twin = "orders-ship-within-a-day";
+    let retired = place.proposed(twin, "Orders ship within a day.");
+    place.accepted(twin, &retired, &ada);
+    let answer = place.json(&[
+        "supersede",
+        twin,
+        SHIPS,
+        "--reason",
+        "a duplicate",
+        "--provenance",
+        "run-2",
+    ]);
+    assert_eq!(answer["intents"], json!([format!("{ORDERS}@{v1}")]));
+    assert_eq!(answer["intents_from"], "base", "{answer}");
 }
 
 // A version's intents are part of its content

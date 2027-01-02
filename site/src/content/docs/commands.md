@@ -59,6 +59,8 @@ the event fills the tables from the whole log and goes on.
 | [`boom show`](#boom-show) | Gives a claim and its versions, or one version with its paragraphs and the notes on it. |
 | [`boom query`](#boom-query) | Lists what applies to a path, a context or a name. |
 | [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
+| [`boom outline`](#boom-outline) | Prints the headings of the design book for a repository, with the pages and the sections that each has, for an agent that writes a page. |
+| [`boom status`](#boom-status) | Says whether a drive takes entries on this computer, or where its rules are signed. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
 | [`boom render`](#boom-render) | Computes a view: the design book, the rules, the ADRs or the map. |
 | [`boom sync`](#boom-sync) | Writes each repository's slice, rules and ADRs, on one pull request. |
@@ -97,6 +99,27 @@ recorded in shop-ledger at 2f6d9b1
   "status": "proposed",
   "commit": "2f6d9b1"
 }
+```
+
+A launcher sets `BOOM_CORRELATION` to say which elaboration, or which
+place that no elaboration started, a session runs. Each version that the
+session proposes then carries that value, its correlation id, also from
+`boom supersede`, the imports and `boom mcp`. No argument gives it. An id
+has 1 to 128 characters, and Boom compares it and reads nothing else from
+it. Beside the variable, Boom refuses `--origin
+elaboration:<repository>/<name>`, since the id names the elaboration.
+
+```console
+$ export BOOM_CORRELATION=5e0c3b1f9a2d47c8b6e1d0a4f7c92b35
+$ boom propose invariant refunds-name-an-order "A refund names its order." --provenance run-2
+invariant refunds-name-an-order@83cecde8685e is proposed, by entry 3
+it binds the whole system
+it serves no intent: it is a first version, and the proposal names none; --intent names one
+a person accepts it with: boom accept refunds-name-an-order@83cecde8685e --key <key>
+$ boom show refunds-name-an-order@83cecde8685e
+invariant refunds-name-an-order@83cecde8685e proposed, proposed by an agent (run-2) in entry 3 with the correlation id 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35
+A refund names its order.
+binds: the whole system
 ```
 
 A term is a word and its meaning, and it binds the one context that
@@ -166,10 +189,53 @@ catalog -> checkout: open host service; catalog offers a published language; che
 one line each, and so does the stop of a session's first edit in that
 context.
 
+An outline holds the narratives of the design book in order, and its body
+is one TOML text that lays them out under headings:
+
+```text
+boom propose outline <name> <title> --view book [--body <file>]
+             [--narrative <name>]... [--amends <version>]
+             (--provenance <text> | --key <key>)
+```
+
+```toml
+template = "house"
+instructions = "Name each price."
+
+[repositories]
+till = { template = "command-line", instructions = "Show the till." }
+
+[[templates.house.headings]]
+title = "Overview"
+description = "What it is, and who uses it"
+
+[templates.command-line]
+instructions = "Show each command with what it prints."
+
+[[templates.command-line.headings]]
+title = "Commands"
+description = "What a person types"
+sections = ["Every command", "When it says no"]
+
+[pages]
+Overview = ["what-the-shop-sells"]
+Commands = ["selling-a-thing"]
+```
+
+A template is a named list of headings, each with a title and a
+description, and with the sections that its pages cover together. A
+repository's chapter takes the template that `[repositories]` names for it,
+else the drive's, `template`, else Boom's own, `boom`, whose headings are
+Overview, Conceptual design, Logical design and Physical design. `[pages]`
+lists each narrative by its name under a heading's title. A narrative given
+with `--narrative` stands under no heading, before the first one. Boom
+refuses a fault in the text and names its line.
+
 ## `boom accept`
 
 ```text
-boom accept <name>@<version>... [--cause <name>@<version>]... [--key <key>]
+boom accept [<name>@<version>]... [--cause <name>@<version>]...
+            [--correlation <id>]... [--key <key>]
 boom accept --waiting [--key <key>]
 ```
 
@@ -178,11 +244,36 @@ signs one time: every version, or none. Only a person accepts. A
 narrative takes each proposed version that it includes, and boom refuses
 it while it includes a rejected or superseded version. `--cause` takes a
 cause and each proposed version that names it with `boom propose
---cause`. Before the key signs, boom lists each version that the entry
+--cause`. `--correlation` takes each proposed version that carries the
+correlation id, and what each narrative among them includes, and Boom
+refuses an id that no proposed version carries. Before the key signs, boom lists each version that the entry
 takes.
 
+The versions of an elaboration are accepted together or one at a time:
+name some of them, and the others go on waiting. Where one of those named
+rests, by its source or its cause, on a version that still waits, boom
+refuses the accept and names the version to accept with it:
+
+```console
+$ boom accept prices-in-cents@404333dfae74
+boom: refused: boom refuses the accept: prices-in-cents@404333dfae74 rests on money-has-currency@c9eb54c4520d, which still waits: accept money-has-currency@c9eb54c4520d with it
+```
+
+Where boom refuses to accept that version too, such as your own proposal,
+it says why, and that the accept goes through once that version is
+accepted, sent back or dropped. Where a source was sent back, dropped,
+withdrawn or replaced by a newer draft, the accept goes through, and boom
+says so before the key signs.
+
+Once a rule of a narrative was sent back or dropped, `--correlation` and
+`--waiting` leave that narrative waiting and take the other versions of
+its elaboration. A version of another elaboration that only that narrative
+includes goes on waiting with it. Boom names each before the key signs, and
+in `remains` of the JSON answer. Send the narrative back, or drop it.
+
 `--waiting` lists what waits on a person, as the page "Waiting on you"
-gives it: each narrative with the claims that it includes, each
+gives it: each elaboration, two proposed versions or more of one
+correlation id, each narrative with the claims that it includes, each
 revision with its cause, and each other proposed claim alone, a ruling,
 each with the one command that accepts it, and one command for every
 batch. With `--key`, it accepts each of them in one sign.
@@ -208,6 +299,25 @@ boom-end-to-end@a541548cc582 is accepted, accepted by ada, by entry 12
 status-read-from-events@914dd32ed8dd is accepted, accepted by ada, by entry 12
 ```
 
+```console
+$ boom accept --waiting
+1 batch wait on a person, 2 versions.
+Each one that Boom does not refuse, in one sign: boom accept --correlation 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35 --key <key>
+elaboration 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35: A refund names its order.
+  2 invariants
+  boom accept --correlation 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35 --key <key>
+```
+
+`boom page --correlation <id>` opens the page of the id: each version that
+carries it, with its status, and the acts on those that wait together. It
+takes no claim and no `--view`, and an id that no version carries is
+refused:
+
+```console
+$ boom page --correlation run-z
+boom: refused: no version carries the correlation id run-z
+```
+
 ## `boom reject`
 
 ```text
@@ -225,7 +335,9 @@ answers once the reject counts, and Boom lists each note before the key
 signs. A note whose answer it rejects is open again, and the next
 version answers it. A drop names no note. A send back that names a note,
 and a drop, need no `--reason`; a send back that names no note gives
-one. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
+one. A send back takes too each waiting narrative that includes one of
+the versions, and a drop leaves it waiting; Boom names it before the key
+signs. Boom refuses `--send-back` with `--drop`. The page "Waiting on you"
 of `boom page` gives the same acts under each batch, as Accept, Send back
 and Drop, and signs each with the key of Boom's settings.
 
@@ -258,6 +370,7 @@ With `--json`, the answer is `boom-reject/4`: the versions under
 ```text
 boom wait <name>@<version> [--timeout <time>]
 boom wait --origin <origin> [--timeout <time>]
+boom wait --correlation <id> [--timeout <time>]
 ```
 
 Reads the log until the person's round ends, and gives each act that
@@ -266,7 +379,9 @@ its line, and it ends when a person accepts, sends back or drops the
 newest draft, or its author withdraws it. On an origin,
 `elaboration:<repository>/<name>` or `git:<repository>@<commit>:<path>`,
 the round starts when one of its versions is proposed while none waits,
-and ends when none waits. Boom gives the last round that ended. The
+and ends when none waits. On a correlation id, the round is that of the
+versions that carry the id, in the same way. Boom takes one of the three. It
+gives the last round that ended. The
 round ended in a send back where one of its acts sends back, else in an
 accept where one accepts, else in a drop.
 
@@ -290,6 +405,10 @@ sent back by ada in entry 16: boom-end-to-end@a541548cc582
   note 0f0f0f0f0f0f on boom-end-to-end@a541548cc582, paragraph 3: Say what a drive is.
 $ echo $?
 3
+$ boom wait --correlation 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35 --timeout 1s
+Boom: the time ended, and the round on 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35 goes on: prices-in-cents@404333dfae74 waits.
+$ echo $?
+5
 ```
 
 ```json
@@ -297,6 +416,7 @@ $ echo $?
   "format": "boom-wait/1",
   "version": "boom-end-to-end@a541548cc582",
   "origin": null,
+  "correlation": null,
   "ended": "sent_back",
   "acts": [{
     "act": "sent_back", "entry": 16, "person": "ada",
@@ -304,9 +424,9 @@ $ echo $?
     "versions": ["boom-end-to-end@a541548cc582"],
     "notes": [
       {"note": "1a2b3c4d5e6f", "claim": "boom-end-to-end", "version": "a541548cc582",
-       "paragraph": 2, "selected": null, "words": "Name the claim."},
+       "correlation": null, "paragraph": 2, "selected": null, "words": "Name the claim."},
       {"note": "0f0f0f0f0f0f", "claim": "boom-end-to-end", "version": "a541548cc582",
-       "paragraph": 3, "selected": null, "words": "Say what a drive is."}
+       "correlation": null, "paragraph": 3, "selected": null, "words": "Say what a drive is."}
     ]
   }],
   "waiting": []
@@ -323,6 +443,7 @@ the versions of the round and the notes on their claims. At the timeout, `ended`
 
 ```text
 boom acts --origin <origin> [--after <entry>]
+boom acts --correlation <id> [--after <entry>]
 ```
 
 A reader, such as the tool that runs the work, reads the acts on an
@@ -341,7 +462,8 @@ comes once it is settled.
 
 Boom keeps nothing of any reader, writes nothing and waits for nothing.
 An origin that no version names gives no act, and a position after
-`head` is refused.
+`head` is refused. `--correlation` in place of `--origin` gives the same
+for the versions that carry a correlation id.
 
 ```console
 $ boom acts --origin elaboration:boom/the-round --after 9
@@ -349,6 +471,11 @@ sent back by ada in entry 16: boom-end-to-end@a541548cc582
   note 1a2b3c4d5e6f on boom-end-to-end@a541548cc582, paragraph 2: Name the claim.
 waits: money-has-currency@0c9d8e7f6a5b
 head: 19
+$ boom acts --correlation 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35 --after 4
+sent back by ada in entry 7: refunds-name-an-order@83cecde8685e
+  note ff8a60dc79d4 on refunds-name-an-order@83cecde8685e, paragraph 0: Say which order.
+waits: prices-in-cents@404333dfae74
+head: 7
 ```
 
 With `--json`, the answer is `boom-acts/1`. `acts` and `waits` are empty
@@ -358,6 +485,7 @@ where there is none:
 {
   "format": "boom-acts/1",
   "origin": "elaboration:boom/the-round",
+  "correlation": null,
   "after": 9,
   "head": 19,
   "stopped": null,
@@ -365,7 +493,7 @@ where there is none:
     "act": "sent_back", "entry": 16, "person": "ada", "at": 1765184400, "reason": null,
     "versions": ["boom-end-to-end@a541548cc582"],
     "notes": [{"note": "1a2b3c4d5e6f", "claim": "boom-end-to-end", "version": "a541548cc582",
-               "paragraph": 2, "selected": null, "words": "Name the claim."}]
+               "correlation": null, "paragraph": 2, "selected": null, "words": "Name the claim."}]
   }],
   "waits": ["money-has-currency@0c9d8e7f6a5b"]
 }
@@ -397,6 +525,7 @@ withdrawn by its author: a duplicate, by entry 15
 ```text
 boom supersede <name> <new-name> [<statement>] [--kind <kind>] [--body <file>]
                [--reason <text>] [--answers <note>=<words>]...
+               [--intent <intent>... | --no-intent]
                (--provenance <text> | --key <key>)
 ```
 
@@ -442,6 +571,7 @@ $ boom supersede billing-owns-invoices invoice-writers \
     --reason "Refunds issue their own credit notes." --provenance run-2
 invariant invoice-writers@6f5583f4232b is proposed, by entry 4
 it binds shop
+it serves no intent: it is a first version, and the proposal names none; --intent names one
 supersedes: billing-owns-invoices@8b4f037293f0
 reason: Refunds issue their own credit notes.
 a person accepts it with: boom accept invoice-writers@6f5583f4232b --key <key>
@@ -463,6 +593,10 @@ supersedes and the reason.
   "repositories": ["shop"],
   "contexts": [],
   "source": [],
+  "intents": [],
+  "intents_from": null,
+  "intents_left": [],
+  "serves": ["it serves no intent: it is a first version, and the proposal names none; --intent names one"],
   "supersedes": "billing-owns-invoices",
   "supersedes_version": "8b4f037293f0",
   "reason": "Refunds issue their own credit notes.",
@@ -581,11 +715,13 @@ appended nothing:
     {"note": "6a7b8c9d0e1f", "claim": "status-read-from-events", "version": "febbd1c3e80e",
      "paragraph": 0,
      "selected": {"words": "its status", "before": "A record never holds ", "after": "."},
-     "words": "Say which record.", "person": "ada", "elaboration": null},
+     "words": "Say which record.", "person": "ada", "elaboration": null,
+     "correlation": null},
     {"note": "2b3c4d5e6f7a", "claim": "boom-end-to-end", "version": "a541548cc582",
      "paragraph": 3, "selected": null, "words": "Say what a drive is.", "person": "ada",
      "elaboration": {"repository": "boom", "name": "notes-reach-the-work",
-                     "reference": "elaboration:boom/notes-reach-the-work"}}
+                     "reference": "elaboration:boom/notes-reach-the-work"},
+     "correlation": null}
   ]
 }
 ```
@@ -790,6 +926,26 @@ that the claim came from. A name stores the intent's words, or its
 newest version where none is accepted. A version that names its
 intents is a `v5.Proposed`, and `boom show <name>@<version>` gives each
 intent with its subject and its state now.
+
+A next version that names no intent serves those of the version that it
+amends, each at its newest version. An intent that a person ended, such
+as a done or a canceled one, is not carried over. `--no-intent` proposes
+a version that serves none. The answer says which intents the version
+serves and where they came from, or that it serves none:
+
+```console
+$ boom propose invariant each-order-ships-in-a-day "Each order ships within a day, weekends too." \
+    --amends 2b7e90c4d1f5 --provenance run-3
+invariant each-order-ships-in-a-day@9d3c51a7e048 is proposed, by entry 9
+it binds shop
+intent: orders-ship-in-a-day@51f7d3e8a2c6, carried over from each-order-ships-in-a-day@2b7e90c4d1f5, which serves orders-ship-in-a-day@0c96b2f1d7e4
+a person accepts it with: boom accept each-order-ships-in-a-day@9d3c51a7e048 --key <key>
+```
+
+With `--json`, `serves` gives the same lines and `intents` the intent
+versions. `intents_from` is `proposal`, `base` for the version that it
+amends, or null for a first version that names none, and `intents_left`
+gives each intent that was not carried over, with its state.
 
 ## `boom intent accept`
 
@@ -1056,6 +1212,7 @@ null. Each answer gives `stopped`.
 
 ```text
 boom query [<path>|<part>|<name>]... [--status <status>] [--kind <kind>]
+boom query --correlation <id> [--after <entry>]
 ```
 
 Lists the records that apply to a file or a directory, through the
@@ -1093,6 +1250,47 @@ $ boom query --status proposed --json
     { "name": "refund-within-payment", "version": "5e8c210", "kind": "invariant", "status": "proposed", "proposed_by": "agent", "attach": ["shop"] },
     { "name": "card-payments-only", "version": "0b77e3d", "kind": "assumption", "status": "proposed", "proposed_by": "agent", "attach": ["shop"] }
   ]
+}
+```
+
+`--correlation` gives each version that carries a correlation id and is not
+withdrawn, in the order proposed, and the open notes on the versions of
+that id. `--after` gives the versions that a later entry proposed, and
+leaves out no note. Boom refuses `--correlation` beside `--elaboration`,
+`--repository`, `--path` or `--if-declared`.
+
+```console
+$ boom query --correlation 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35
+Boom: 3 versions and 1 open note of the correlation id 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35, at entry 6
+invariant refund-within-payment@1c678531acaf accepted, proposed in entry 2: A refund never exceeds the payment.
+invariant refunds-name-an-order@83cecde8685e proposed, proposed in entry 3: A refund names its order.
+invariant prices-in-cents@404333dfae74 proposed, proposed in entry 5: A price is kept in cents.
+note ff8a60dc79d4 on paragraph 0 of refunds-name-an-order@83cecde8685e, by ada: Say which order.
+  correlation: 5e0c3b1f9a2d47c8b6e1d0a4f7c92b35
+  open
+```
+
+With `--after 4 --json`, `versions` gives the last of the three alone:
+
+```json
+{
+  "format": "boom-query/3",
+  "repository": null,
+  "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35",
+  "after": 4,
+  "head": {"number": 6, "hash": "17f67e97f7217948a4750d27e0b1daae56efb46e76252b0d0536a18aac347a63"},
+  "stopped": null,
+  "claims": [],
+  "versions": [{
+    "name": "prices-in-cents", "version": "404333dfae74", "kind": "invariant",
+    "statement": "A price is kept in cents.", "status": "proposed", "entry": 5
+  }],
+  "notes": [{
+    "note": "ff8a60dc79d4", "claim": "refunds-name-an-order", "version": "83cecde8685e",
+    "paragraph": 0, "fingerprint": "9e287d9b062c", "selected": null, "person": "ada",
+    "words": "Say which order.", "at": 1763424000, "entry": 6, "elaboration": null,
+    "correlation": "5e0c3b1f9a2d47c8b6e1d0a4f7c92b35", "status": "open", "answer": null
+  }]
 }
 ```
 
@@ -1158,6 +1356,96 @@ last, by its name alone. With `--json`, the answer is `boom-work-rules/1`.
 ```console
 $ echo '{"entry": {"of": "work", "kinds": ["invariant"]}, "rules": ["refund-within-payment@5e8c210"]}' | boom rules
 ```
+
+## `boom outline`
+
+```text
+boom outline [--repository <name>]
+```
+
+Prints what an agent reads before it writes a page of the design book: the
+headings of the repository's template, each with what belongs under it, the
+accepted pages of the repository there, and its sections. It marks each
+heading with no accepted page, and each section that no page has as a
+heading of the same words. The instructions come first: Boom's own, then
+those of the outline, the template and the repository. With no
+`--repository`, it answers for the whole system. Where the store has no
+outline, it gives Boom's own template.
+
+Boom's own instructions are these, in every store:
+
+> Write for a reader who opens the book at your page.
+> In the first two sentences, say what the thing is and what it does for them.
+> Before you write a new page, look for the page that has the subject already, and amend that one.
+> Put the page under the heading whose description fits it.
+> Cover a section with a Markdown heading of the same words.
+> Show a design with a diagram, and a setting or a command with a real example.
+> The skill writing-narratives says the rest.
+
+```console
+$ boom outline --repository till
+```
+
+With `--json`, the answer is `boom-outline/1`:
+
+```json
+{
+  "format": "boom-outline/1",
+  "outline": "the-design-book@83cecde8685e",
+  "level": { "repository": "till" },
+  "template": "command-line",
+  "instructions": ["…", "Name each price.", "Show each command with what it prints.", "Show the till."],
+  "headings": [
+    {
+      "title": "Commands",
+      "description": "What a person types",
+      "sections": [
+        { "title": "Every command", "covered": true },
+        { "title": "When it says no", "covered": false }
+      ],
+      "pages": ["selling-a-thing@5e8c2107b1d4"]
+    }
+  ],
+  "stopped": null
+}
+```
+
+## `boom status`
+
+```text
+boom status [--drive <id>]
+```
+
+Says whether the drive takes entries on this computer, and whether the
+computer holds a store of it. It opens no store and writes nothing, so a
+program can ask before it starts an agent.
+
+A computer can hold a copy of a drive's log that is only read, while its
+rules are signed in another place. A person then writes that place's name,
+in one line, into the file `signed-elsewhere/<drive>` of the folder of
+boom's stores. While the file stands, `boom` refuses each write to the drive
+with `This drive's rules are signed on <place>. Propose it there.` and exits
+2, and each read answers as before. Whoever lays the file down first proves
+that one `boom propose` for that drive is refused.
+
+With `--json`, the answer is `boom-status/1`:
+
+```json
+{
+  "format": "boom-status/1",
+  "drive": "shop",
+  "store_made": true,
+  "signed_elsewhere": {
+    "state": "stands",
+    "place": "the shop's own drive",
+    "reason": null,
+    "file": "/home/ada/.local/share/boom/signed-elsewhere/shop"
+  }
+}
+```
+
+`state` is `stands`, `absent` where there is no file, or `unreadable`, with
+why in `reason`. With an unreadable file, each write exits 3.
 
 ## `boom check`
 

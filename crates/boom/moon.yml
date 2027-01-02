@@ -20,13 +20,18 @@ tasks:
   # No browser test: program:test runs tests/browser.
   test:
     script: 'cargo test --locked -p boom'
-    inputs: ['/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/.config/sluice.toml', '/.config/headwater.toml', '/moon.yml']
+    inputs: ['/crates/boom/**/*', '!/crates/boom/tests/browser/**/*', '/crates/judge/**/*', '!/crates/judge/tests/**/*', '!/crates/judge/measure/**/*', '/nix/tests/versions.toml', '/examples/**/*', '/answers/**/*', '!/answers/README.md', '/Cargo.toml', '/Cargo.lock', '/devenv.nix', '/devenv.yaml', '/devenv.lock', '/.prototools', '/rust-toolchain.toml', '/.config/sluice.toml', '/.config/headwater.toml', '/moon.yml']
     tags: [check-fast]
     options: {runFromWorkspaceRoot: true}
   # No check: it runs the tests named after `--`, as
   # `moon run boom:test-files -- tests::page::`.
   test-files:
     command: 'cargo test --locked -p boom'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
+  # No check: it makes each file of answers/ again from what boom answers,
+  # as `moon run boom:answers`. boom:test holds the files to the same.
+  answers:
+    command: 'cargo run --locked -p boom --example answers'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
   # No check: it writes a made-up log of a whole drive, one event on each
   # line, as `moon run boom:made-up-log -- <entries> <file>`.

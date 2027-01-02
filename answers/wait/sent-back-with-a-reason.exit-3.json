@@ -1,0 +1,1 @@
+{"format":"boom-wait/1","version":"amounts-are-floats@179cd6126557","origin":null,"correlation":null,"ended":"sent_back","acts":[{"act":"sent_back","entry":11,"person":"ada","at":1763424000,"reason":"Say why a float rounds.","versions":["amounts-are-floats@179cd6126557"],"notes":[]}],"waiting":[]}

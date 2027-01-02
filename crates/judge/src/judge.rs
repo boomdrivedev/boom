@@ -24,6 +24,7 @@ use ssh_key::PublicKey;
 
 use crate::claim::{self, Binding, Kind, Proposal};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round, Selected};
+use crate::layout::Layout;
 use crate::relationship::Relationship;
 use crate::{repository, sign};
 
@@ -31,7 +32,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 13;
+pub const RULES: u32 = 15;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -124,6 +125,36 @@ pub const RELATIONSHIPS: u32 = 12;
 /// are a new rule set
 /// (an-entry-is-judged-by-the-rules-it-was-written-under).
 pub const CONTEXT_TERMS: u32 = 13;
+
+/// The rule set from which the body of an outline is its layout, one TOML
+/// text that [`Layout`] reads, and from which an outline with a body may
+/// hold no narrative
+/// (a-views-outline-is-a-claim-and-its-levels-come-from-the-view). Before
+/// it, an outline's body was any text, so its rules are a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under).
+pub const LAYOUTS: u32 = 15;
+
+/// The rule set from which a proposal names the correlation id of the run
+/// of work that made it
+/// (a-version-carries-the-correlation-id-of-the-place-that-proposed-it). An
+/// entry of an earlier rule set that names one counts for nothing.
+pub const CORRELATIONS: u32 = 14;
+
+/// The most characters that a correlation id has.
+pub const LONGEST_CORRELATION: usize = 128;
+
+/// The form of a correlation id: 1 to [`LONGEST_CORRELATION`] characters,
+/// and no other, since boom reads nothing from it.
+pub fn check_correlation(id: &str) -> Result<(), String> {
+    let characters = id.chars().count();
+    if (1..=LONGEST_CORRELATION).contains(&characters) {
+        Ok(())
+    } else {
+        Err(format!(
+            "a correlation id has 1 to {LONGEST_CORRELATION} characters: this one has {characters}"
+        ))
+    }
+}
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -286,6 +317,9 @@ pub struct Version {
     pub reason: Option<String>,
     /// Where it came in from, for a version an import proposed.
     pub imported: Option<Imported>,
+    /// The correlation id of the entry that proposed it, where it names
+    /// one: the run of work that made the version.
+    pub correlation: Option<String>,
 }
 
 /// A claim: its kind, its standing version, and its versions in the
@@ -532,6 +566,11 @@ pub struct State {
     /// claim, by the fingerprint of the body: what the store read from
     /// its blobs, for the judge to check a note against.
     pub paragraphs: BTreeMap<String, Vec<crate::narrative::Held>>,
+    /// The layout that the body of an outline's version says, or why it
+    /// says none, by the fingerprint of the body: of each body that the
+    /// judge or a view is given. A replay with no bodies has none, and the
+    /// judge then checks what the entry alone holds.
+    pub layouts: BTreeMap<String, Result<Layout, String>>,
     /// The counted entries, by their act hash: the first counted entry
     /// of each act hash.
     pub acts: BTreeMap<String, Acted>,
@@ -556,6 +595,35 @@ pub struct State {
 }
 
 impl State {
+    /// Reads the layout of `entry`, the proposal of an outline, from
+    /// `bodies`, the bytes given with it, where one of them is its body.
+    pub fn read_layout(&mut self, entry: &Entry, bodies: &[&[u8]]) {
+        let Some(body) = body_of_outline(entry) else {
+            return;
+        };
+        if let Some(bytes) = bodies.iter().find(|bytes| crate::sha256_hex(bytes) == body) {
+            self.keep_layout(body, bytes);
+        }
+    }
+
+    /// Keeps the layout that `bytes`, the body `fingerprint` of an outline,
+    /// say.
+    pub fn keep_layout(&mut self, fingerprint: &str, bytes: &[u8]) {
+        let layout = std::str::from_utf8(bytes)
+            .map_err(|_| "the outline's text is not UTF-8".to_owned())
+            .and_then(Layout::read);
+        self.layouts.insert(fingerprint.to_owned(), layout);
+    }
+
+    /// The layout of `version`, of an outline. None where it has no body, or
+    /// a body of an earlier rule set that says no layout.
+    pub fn layout(&self, version: &Version) -> Option<&Layout> {
+        self.layouts
+            .get(version.proposal.body.as_ref()?)?
+            .as_ref()
+            .ok()
+    }
+
     /// The notes on the versions of the claim `name`, in the order
     /// written.
     pub fn notes_of(&self, name: &str) -> Vec<&Note> {
@@ -607,6 +675,14 @@ impl State {
         self.holding(&note.claim, &note.version)
             .and_then(|claim| claim.version(&note.version))
             .and_then(|version| version.proposal.elaboration())
+    }
+
+    /// The correlation id of the version that `note` is on; None where that
+    /// version has none.
+    pub fn correlation_of(&self, note: &Note) -> Option<&str> {
+        self.holding(&note.claim, &note.version)
+            .and_then(|claim| claim.version(&note.version))
+            .and_then(|version| version.correlation.as_deref())
     }
 
     /// The notes on the versions of the claim `name` that no version
@@ -985,7 +1061,9 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
     check_intents_rule_set(entry)?;
     check_relationships_rule_set(entry)?;
     check_context_terms_rule_set(entry)?;
+    check_correlation_of(entry)?;
     check_form(&entry.act)?;
+    check_outline_holds(entry)?;
     if let Act::Other { act, .. } = &entry.act {
         // Only a person's accept, reject, registration and setting carry
         // a signature; another tool's entry is judged by its form, its
@@ -1079,6 +1157,56 @@ fn check_context_terms_rule_set(entry: &Entry) -> Result<(), String> {
         }
         _ => Ok(()),
     }
+}
+
+/// The body of the version that `entry` proposes, where it is an outline's.
+pub(crate) fn body_of_outline(entry: &Entry) -> Option<&str> {
+    match &entry.act {
+        Act::Proposed { claim, .. } if claim.kind == Kind::Outline => claim.body.as_deref(),
+        _ => None,
+    }
+}
+
+/// An outline holds one narrative at least, or, from rule set [`LAYOUTS`],
+/// a body, which says its templates.
+fn check_outline_holds(entry: &Entry) -> Result<(), String> {
+    let Act::Proposed { claim, .. } = &entry.act else {
+        return Ok(());
+    };
+    if claim.kind != Kind::Outline || !claim.narratives.is_empty() {
+        return Ok(());
+    }
+    if entry.rules < LAYOUTS {
+        return Err(format!(
+            "an outline holds one narrative at least, with --narrative: {} holds none",
+            claim.name
+        ));
+    }
+    if claim.body.is_none() {
+        return Err(format!(
+            "an outline holds one narrative at least, with --narrative, or a text that says its layout, with --body: {} has neither",
+            claim.name
+        ));
+    }
+    Ok(())
+}
+
+/// A correlation id comes with rule set [`CORRELATIONS`], and has its form.
+fn check_correlation_of(entry: &Entry) -> Result<(), String> {
+    let Act::Proposed {
+        correlation: Some(id),
+        ..
+    } = &entry.act
+    else {
+        return Ok(());
+    };
+    if entry.rules < CORRELATIONS {
+        return Err(format!(
+            "a correlation id comes with rule set {CORRELATIONS}: this one is of rule set {}",
+            entry.rules
+        ));
+    }
+    check_correlation(id)
 }
 
 /// What a signed act of rule set 2 links holds: its `read_up_to` names an
@@ -1692,6 +1820,7 @@ fn check_act(state: &State, entry: &Entry) -> Result<Verdict, String> {
             claim,
             imported,
             attach,
+            ..
         } => {
             if let Some(imported) = imported {
                 check_imported(state, claim, imported)?;
@@ -2491,7 +2620,7 @@ fn check_proposal(
         ));
     }
     if proposal.kind == Kind::Outline {
-        check_outline(state, proposal, attach)?;
+        check_outline(state, proposal, attach, rules)?;
     }
     if let Some(relationship) = &proposal.relationship {
         check_relationship(state, name, relationship, attach, rules)?;
@@ -2706,11 +2835,13 @@ fn check_level(proposal: &Proposal, attach: Option<&Attach>) -> Result<(), Strin
 /// An outline: it binds the whole system, each narrative it holds is a
 /// narrative of the store, and a first version of a book's outline waits
 /// until no other outline of the view `book` has a version that is not
-/// rejected, so a store has one book.
+/// rejected, so a store has one book. From rule set [`LAYOUTS`] its body is
+/// its layout, which the judge checks where it is given the body.
 fn check_outline(
     state: &State,
     proposal: &Proposal,
     attach: Option<&Attach>,
+    rules: u32,
 ) -> Result<(), String> {
     if let Some(attach) = attach {
         return Err(format!(
@@ -2745,6 +2876,18 @@ fn check_outline(
                 other.name
             ));
         }
+    }
+    let layout = proposal
+        .body
+        .as_ref()
+        .and_then(|body| state.layouts.get(body));
+    if let (Some(layout), true) = (layout, rules >= LAYOUTS) {
+        layout
+            .as_ref()
+            .map_err(Clone::clone)?
+            .check(&proposal.narratives, |name| {
+                state.repositories.contains_key(name)
+            })?;
     }
     Ok(())
 }
@@ -3415,6 +3558,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
             claim,
             imported,
             attach,
+            correlation,
         } => {
             let binding = if claim.kind == Kind::Term {
                 Binding::of_term(
@@ -3448,6 +3592,7 @@ pub fn apply(state: &mut State, seq: u64, signed: &str, entry: &Entry) {
                 decided_in: None,
                 reason: None,
                 imported: imported.as_deref().cloned(),
+                correlation: correlation.clone(),
             });
             // A new draft supersedes the draft it amends: this entry is
             // the event, and the old draft's entry stays as it is
@@ -3760,6 +3905,7 @@ mod tests {
                 claim: Box::new(claim.clone()),
                 imported: None,
                 attach: None,
+                correlation: None,
             },
         };
         let entry = proposed(&first);
@@ -3804,6 +3950,7 @@ mod tests {
                 decided_in: (status == Status::Accepted).then_some(3),
                 reason: None,
                 imported: None,
+                correlation: None,
             }
         };
         let mut insert = |kind, name: &str, repositories: &[&str], status| {
@@ -3942,6 +4089,7 @@ mod tests {
                     claim: Box::new(proposal),
                     imported: None,
                     attach: None,
+                    correlation: None,
                 },
             }
         };
@@ -4051,6 +4199,7 @@ mod tests {
             decided_in: (status == ACCEPTED).then_some(3),
             reason: None,
             imported: None,
+            correlation: None,
         });
     }
 
@@ -4136,6 +4285,7 @@ mod tests {
                     repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
                     contexts: Vec::new(),
                 }),
+                correlation: None,
             },
         };
         judge(state, &entry, &entry.signed_part(), Proof::Unsigned)
@@ -4451,6 +4601,7 @@ mod tests {
                     repositories: repositories.iter().map(|&name| name.to_owned()).collect(),
                     contexts: contexts.iter().map(|name| at(state, name)).collect(),
                 }),
+                correlation: None,
             },
         };
         judge(state, &entry, &entry.signed_part(), Proof::Unsigned)
@@ -4923,5 +5074,71 @@ mod tests {
         }
         assert_eq!(names(&state.language("checkout")), ["cart", "order-placed"]);
         assert!(state.language("catalog").is_empty());
+    }
+
+    /// The judge's verdict on an invariant of the rule set `rules` with the
+    /// correlation id `id`.
+    fn correlated(rules: u32, id: &str) -> Verdict {
+        let entry = Entry {
+            at: 1,
+            rules,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(Proposal::new(
+                    Kind::Invariant,
+                    "money-has-currency",
+                    "Every amount names its currency.",
+                    Vec::new(),
+                    None,
+                    None,
+                    None,
+                )),
+                imported: None,
+                attach: None,
+                correlation: Some(id.to_owned()),
+            },
+        };
+        judge(&shop(), &entry, &entry.signed_part(), Proof::Unsigned)
+    }
+
+    #[test]
+    fn a_correlation_id_of_an_earlier_rule_set_counts_for_nothing() {
+        assert_eq!(correlated(14, "run-a"), Verdict::Counts);
+        assert_eq!(
+            correlated(13, "run-a"),
+            Verdict::Refused(
+                "a correlation id comes with rule set 14: this one is of rule set 13".to_owned()
+            )
+        );
+    }
+
+    /// The length is of characters, whatever bytes each one takes.
+    #[test]
+    fn a_correlation_id_of_1_to_128_characters_counts() {
+        for id in [
+            "r",
+            "é",
+            " ",
+            "Refunds, round 2",
+            &"r".repeat(128),
+            &"é".repeat(128),
+        ] {
+            assert_eq!(correlated(14, id), Verdict::Counts, "{id}");
+        }
+        for (id, characters) in [
+            (String::new(), 0),
+            ("r".repeat(129), 129),
+            ("é".repeat(129), 129),
+        ] {
+            assert_eq!(
+                correlated(14, &id),
+                Verdict::Refused(format!(
+                    "a correlation id has 1 to 128 characters: this one has {characters}"
+                ))
+            );
+        }
     }
 }

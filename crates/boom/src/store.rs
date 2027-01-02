@@ -42,8 +42,8 @@ pub use boom_judge::context::accepted_globs;
 pub use boom_judge::tables::{
     blob, count_read, count_rows, entries_read, from_json, head_at, head_entry, held_blob, held_to,
     last_signed, load_change, load_claims, load_state, load_state_for, named_file, notes_scope,
-    notes_state, proposed_names, read_body_of, record_of, repositories, rows_read, versions_read,
-    view_state, Scope,
+    notes_state, proposed_names, read_body_of, read_layout, record_of, repositories, rows_read,
+    versions_read, view_state, Scope,
 };
 
 use crate::arrival::{Arrived, Lacks};
@@ -135,10 +135,11 @@ pub fn waits_on(location: &Location) -> u64 {
 }
 
 /// What starts `boom host` for a folder of boom's stores, given the
-/// accounts folder of the host's attachments, and returns once it
-/// answers: by default this program, as its own process.
+/// accounts folder of the host's attachments, and returns once it answers,
+/// or with why none started: by default weir-resident's wake of this program
+/// ([`crate::host::start_process`]).
 #[derive(Clone, Copy)]
-pub struct Starter(pub fn(&Path, Option<&Path>) -> Result<(), Failure>);
+pub struct Starter(pub fn(&Path, Option<&Path>) -> Result<crate::host::Woken, Failure>);
 
 impl Default for Starter {
     fn default() -> Starter {
@@ -152,9 +153,10 @@ impl fmt::Debug for Starter {
     }
 }
 
-/// Starts `boom host` as its own process: the program of this process.
-pub fn start_host(folder: &Path, _accounts: Option<&Path>) -> Result<(), Failure> {
-    crate::host::start_process(folder)
+/// Wakes `boom host`, the program of this process, for the folder `folder`
+/// and the accounts folder that this command reads.
+pub fn start_host(folder: &Path, accounts: Option<&Path>) -> Result<crate::host::Woken, Failure> {
+    crate::host::start_process(folder, accounts)
 }
 
 /// The events of boom's store that each store opens offering, against
@@ -335,19 +337,34 @@ impl Location {
     /// or what stops it where it is neither.
     fn arrive(&self) -> Result<Arrived, Failure> {
         let host = crate::host::socket(&self.folder);
-        let mut client = match crate::host::Client::connect(&host, &self.identity) {
-            Some(client) => client,
-            None => {
+        let mut client = match crate::host::Client::find(&host, &self.identity) {
+            crate::host::Found::Answers(client, _) => client,
+            crate::host::Found::StartsNone(words) | crate::host::Found::ShutOff(words) => {
+                return Err(self.brought_by_none(&words))
+            }
+            crate::host::Found::Silent | crate::host::Found::Ended => {
                 if let Some(refused) = starts_none(self) {
                     return Err(Failure::not_run(format!(
                         "the Boom of the drive {} is not whole on this computer yet, and boom starts no boom host to bring it: {refused}",
                         self.drive
                     )));
                 }
-                started(self)?
+                match started(self)? {
+                    Started::Answers(client) => client,
+                    Started::None(words) => return Err(self.brought_by_none(&words)),
+                }
             }
         };
         client.arrive(&self.drive, self.arrival_wait.0)
+    }
+
+    /// The failure of a command that waits for the drive's Boom, where no
+    /// `boom host` answers and boom starts none, as `words` say.
+    fn brought_by_none(&self, words: &str) -> Failure {
+        Failure::not_run(format!(
+            "the Boom of the drive {} is not whole on this computer yet, and no boom host brings it: {words}",
+            self.drive
+        ))
     }
 
     /// Returns once the drive's store, which holds no entry or whose Boom
@@ -383,8 +400,10 @@ impl Location {
     /// store from the cloud first, and lets a first entry be written only
     /// where the cloud says that the log is empty, since a second one would
     /// begin another log
-    /// (a-drives-boom-begins-once).
+    /// (a-drives-boom-begins-once). Refused first where the drive's rules
+    /// are signed in another place ([`crate::elsewhere`]).
     pub fn may_begin(&self, command: &str) -> Result<(), Failure> {
+        crate::elsewhere::takes_a_write(self)?;
         let refused = |why: Failure| {
             let (Failure::Refused(why) | Failure::NotRun(why)) = why;
             Failure::refused(format!(
@@ -726,6 +745,11 @@ impl Alone {
                             crate::host::Greeted::Another(..) => ask_holder = false,
                             crate::host::Greeted::Silent => {}
                         }
+                    }
+                    if let Some(why) =
+                        crate::host::held_out_of_reach(&location.folder, &location.store())
+                    {
+                        return Err(Failure::not_run(why));
                     }
                     waited_on(location);
                     std::thread::sleep(LOOK_EVERY);
@@ -1196,31 +1220,75 @@ fn kept(location: &Location) -> Option<Access> {
 /// the one that `boom host` leads where it answers, else the store
 /// opened alone, or for a read, read through the command that holds it
 /// alone. For a write to a drive that an account's `host.toml` names,
-/// where no `boom host` answers, it starts one, unless weir-resident's
+/// where no `boom host` answers, and for a read of one that had an older `boom
+/// host` end, it starts one, unless weir-resident's
 /// reach says that this boom starts none, as one older than the newest
 /// version that has run as `boom host` in the folder, or of no version
 /// where that version is recorded: it then says why on the command's
 /// standard error and opens the store alone, so its events wait on the
 /// machine for the next `boom host` to send
-/// (an-older-client-never-ends-a-newer-resident). Besides such a write,
-/// only a command that waits for a drive's Boom to come from the cloud
-/// starts `boom host` ([`Location::arrive`]).
+/// (an-older-client-never-ends-a-newer-resident). It says why and goes on so
+/// too where the service manager started the one that ended at its ask
+/// (the-service-manager-starts-each-resident), where the command may not open
+/// the socket of `boom host`, and where the service manager starts none for
+/// it, as in a sandbox
+/// (a-resident-that-the-service-manager-runs-belongs-to-the-host). Where none
+/// runs then, its line says that the drive syncs nothing meanwhile. Besides
+/// the two, only a command that waits for a drive's Boom to come from the
+/// cloud starts `boom host` ([`Location::arrive`]).
 fn held(location: &Location, writes: bool) -> Result<Access, Failure> {
     if let Some(kept) = kept(location) {
         return Ok(kept);
     }
     let host = crate::host::socket(&location.folder);
-    if let Some(client) = crate::host::Client::connect(&host, &location.identity) {
-        return Ok(hosted(client, location));
-    }
-    if writes && location.attached() {
-        if let Some(refused) = starts_none(location) {
-            say(&format!("boom starts no boom host: {refused}"));
+    let ended = match crate::host::Client::find(&host, &location.identity) {
+        crate::host::Found::Answers(client, words) => {
+            if let Some(words) = words {
+                say_once(&words);
+            }
+            return Ok(hosted(client, location));
+        }
+        crate::host::Found::ShutOff(words) => {
+            if writes && location.attached() {
+                say_once(&words);
+            }
             return alone(location, writes);
         }
-        return Ok(hosted(started(location)?, location));
+        crate::host::Found::StartsNone(words) => {
+            if location.attached() {
+                say_once(&syncs_nothing(location, &words));
+            }
+            return alone(location, writes);
+        }
+        crate::host::Found::Ended => true,
+        crate::host::Found::Silent => false,
+    };
+    if (writes || ended) && location.attached() {
+        if let Some(refused) = starts_none(location) {
+            let words = format!("boom starts no boom host: {refused}");
+            say(&syncs_nothing(location, &words));
+            return alone(location, writes);
+        }
+        match started(location) {
+            Ok(Started::Answers(client)) => return Ok(hosted(client, location)),
+            Ok(Started::None(words)) => say_once(&syncs_nothing(location, &words)),
+            // A read needs no `boom host`: it says why none runs, and answers.
+            Err(Failure::NotRun(why) | Failure::Refused(why)) if !writes => {
+                say_once(&syncs_nothing(location, &why));
+            }
+            Err(failure) => return Err(failure),
+        }
     }
     alone(location, writes)
+}
+
+/// `words`, which say why no `boom host` runs for the drive at `location`,
+/// with what follows from it.
+fn syncs_nothing(location: &Location, words: &str) -> String {
+    format!(
+        "{words}; the drive {} sends and receives nothing until a boom host runs",
+        location.drive
+    )
 }
 
 /// Why this boom starts no `boom host` for the store at `location`, where
@@ -1232,22 +1300,43 @@ fn starts_none(location: &Location) -> Option<String> {
     }
 }
 
+/// What came of the start of a `boom host`.
+enum Started {
+    /// It answers, on this connection.
+    Answers(crate::host::Client),
+    /// None started, for the reason in these words.
+    None(String),
+}
+
 /// The `boom host` of the store at `location`, started now.
-fn started(location: &Location) -> Result<crate::host::Client, Failure> {
-    (location.start.0)(&location.folder, location.accounts.as_deref())?;
-    let host = crate::host::socket(&location.folder);
-    crate::host::Client::connect(&host, &location.identity).ok_or_else(|| {
-        Failure::not_run(format!(
+fn started(location: &Location) -> Result<Started, Failure> {
+    match (location.start.0)(&location.folder, location.accounts.as_deref())? {
+        crate::host::Woken::Answers(words) => {
+            if let Some(words) = words {
+                say_once(&words);
+            }
+        }
+        crate::host::Woken::StartsNone(words) => return Ok(Started::None(words)),
+    }
+    let Some((client, words)) = crate::host::Client::woken(&location.folder, &location.identity)
+    else {
+        return Err(Failure::not_run(format!(
             "boom host did not answer at {}",
             location.folder.display()
-        ))
-    })
+        )));
+    };
+    if let Some(words) = words {
+        say_once(&words);
+    }
+    Ok(Started::Answers(client))
 }
 
 fn hosted(client: crate::host::Client, location: &Location) -> Access {
-    Access::Host(std::rc::Rc::new(crate::host::Hosted::new(
+    Access::Host(std::rc::Rc::new(crate::host::Hosted::of_host(
         client,
         &location.drive,
+        &location.folder,
+        &location.identity,
     )))
 }
 
@@ -1631,12 +1720,21 @@ impl Store {
 
     /// Opens the drive's store at `location` to write it, making nothing:
     /// [`Store::open`], which starts `boom host` where no `boom host`
-    /// answers and an account's `host.toml` names the drive. Not run where
-    /// the store's tables stopped, so a write is refused before it asks for
-    /// a person's key.
+    /// answers and an account's `host.toml` names the drive. Refused where
+    /// the drive's rules are signed in another place, before anything is
+    /// opened ([`crate::elsewhere`]), and not run where the store's tables
+    /// stopped, so a write is refused before it asks for a person's key.
     pub fn open_to_write(location: &Location) -> Result<Store, Failure> {
+        crate::elsewhere::takes_a_write(location)?;
+        Store::open_unstopped(location)
+    }
+
+    /// Opens the drive's store as [`Store::open_to_write`] does, for an
+    /// answer that a person's act follows and that writes nothing itself: it
+    /// answers where the drive's rules are signed in another place too.
+    pub fn open_unstopped(location: &Location) -> Result<Store, Failure> {
         let store = Store::whole(location, true)?;
-        store.goes_on()?;
+        store.not_stopped()?;
         Ok(store)
     }
 
@@ -1855,9 +1953,17 @@ impl Store {
         self.goes_on()
     }
 
+    /// Whether the store takes a write now, which each write asks and no
+    /// read: refused where the drive's rules are signed in another place
+    /// ([`crate::elsewhere`]), and not run where the store's tables stopped.
+    fn goes_on(&self) -> Result<(), Failure> {
+        crate::elsewhere::takes_a_write(&self.location)?;
+        self.not_stopped()
+    }
+
     /// Not run where the store's tables stopped, naming the event that
     /// stopped them: each write is judged against the tables.
-    fn goes_on(&self) -> Result<(), Failure> {
+    fn not_stopped(&self) -> Result<(), Failure> {
         match self.stopped()? {
             Some(stopped) => Err(Failure::not_run(stopped.words())),
             None => Ok(()),
@@ -2141,6 +2247,7 @@ impl Store {
             state.next = seq + 1;
             let signer = judge::signed_by(&state, entry, append.signed, append.signature);
             let proof = to_sign.map_or(Proof::of(append.signature), Proof::ToBeSigned);
+            read_layout(&db, &mut state, entry, append.blobs);
             match judge::judge(&state, entry, append.signed, proof) {
                 Verdict::Counts => {
                     boom_judge::act::had_read(&state, entry).map_err(Failure::Refused)?;
@@ -2742,6 +2849,18 @@ pub fn contexts_of(db: &dyn Db, name: &str, version: &str) -> Result<Vec<String>
     contexts.as_deref().map_or(Ok(Vec::new()), from_json)
 }
 
+/// The names of the intents that the version `name@version` serves, in its
+/// order; none where the tables hold no such version.
+pub fn intents_of(db: &dyn Db, name: &str, version: &str) -> Result<Vec<String>, Failure> {
+    db.rows(
+        "SELECT intent FROM claim_intents WHERE name = ? AND version = ? ORDER BY position",
+        &binds![name, version],
+    )?
+    .into_iter()
+    .map(|row| row.get(0))
+    .collect()
+}
+
 /// The names of the contexts whose accepted version has a glob in
 /// `repository`, sorted.
 pub fn contexts_in(db: &dyn Db, repository: &str) -> Result<Vec<String>, Failure> {
@@ -3309,6 +3428,9 @@ pub struct VersionView {
     pub intents: Vec<String>,
     /// How the two contexts of a relationship relate.
     pub relationship: Option<Relationship>,
+    /// The correlation id of the entry that proposed it, where it names
+    /// one.
+    pub correlation: Option<String>,
     /// The repositories its proposal binds.
     pub repositories: Vec<String>,
     /// The contexts its proposal binds, each `<name>@<version>` of the
@@ -3355,7 +3477,8 @@ pub fn claim_views(db: &dyn Db, name: &str) -> Result<Vec<ClaimView>, Failure> {
 fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>, Failure> {
     let rows = db.rows(
         "SELECT version, base, statement, scenarios, body, proposer, proposed_in, status, \
-         decided_by, decided_in, reason, repositories, contexts, proposal FROM versions \
+         decided_by, decided_in, reason, repositories, contexts, proposal, correlation \
+         FROM versions \
          WHERE name = ? AND term = ? ORDER BY proposed_in",
         &binds![name, term],
     )?;
@@ -3387,6 +3510,7 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             supersedes: proposal.supersedes,
             intents: proposal.intents,
             relationship: proposal.relationship,
+            correlation: row.get(14)?,
             repositories: from_json(&repositories)?,
             contexts: from_json(&contexts)?,
             proposer: from_json(&proposer)?,
@@ -3398,6 +3522,53 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
         });
     }
     Ok(versions)
+}
+
+/// A version as the list of its correlation id gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Correlated {
+    /// Its claim's name.
+    pub name: String,
+    /// The version.
+    pub version: String,
+    /// Its claim's kind.
+    pub kind: Kind,
+    /// Its statement.
+    pub statement: String,
+    /// Its status.
+    pub status: String,
+    /// Who proposed it.
+    pub proposer: Actor,
+    /// The entry that proposed it.
+    pub proposed_in: u64,
+}
+
+/// Each version of the correlation id `id`, of every status, in the order
+/// proposed, read through the index of `versions`.
+pub fn versions_of_correlation(db: &dyn Db, id: &str) -> Result<Vec<Correlated>, Failure> {
+    db.rows(
+        "SELECT versions.name, versions.version, claims.kind, versions.statement, \
+         versions.status, versions.proposer, versions.proposed_in FROM versions \
+         JOIN claims ON claims.name = versions.name AND claims.term = versions.term \
+         WHERE versions.correlation = ? ORDER BY versions.proposed_in",
+        &binds![id],
+    )?
+    .into_iter()
+    .map(|row| {
+        let kind: String = row.get(2)?;
+        let proposer: String = row.get(5)?;
+        Ok(Correlated {
+            name: row.get(0)?,
+            version: row.get(1)?,
+            kind: serde_json::from_value(serde_json::Value::String(kind))
+                .map_err(|error| Failure::not_run(format!("a view could not be read: {error}")))?,
+            statement: row.get(3)?,
+            status: row.get(4)?,
+            proposer: from_json(&proposer)?,
+            proposed_in: row.get(6)?,
+        })
+    })
+    .collect()
 }
 
 /// The signed part of the entry numbered `seq`, where there is one.

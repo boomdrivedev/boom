@@ -21,7 +21,7 @@
 use js_sys::Function;
 use wasm_bindgen::prelude::*;
 
-use crate::host::{self, Reads};
+use crate::host::{self, Reads, Refusal};
 use crate::Failure;
 
 /// The store's tables as JSON text: each table's `name`, `columns`,
@@ -160,24 +160,46 @@ pub fn levels(read: &Function) -> Result<String, JsError> {
 /// gives, in place of `claim` and `version`, `batches`, an array of each
 /// batch's `claim`, `version` and `shape`, which may be left out: one
 /// signed part answers all of them, or the `Error`'s message starts with
-/// the batch that refuses it, `the batch of <claim>@<version>`. For an
+/// the batch that refuses it, `the batch of <claim>@<version>`. `alone`
+/// true beside a `claim` and a `version` names that one version, whatever
+/// batch it waits in, and the others of the batch go on waiting. An accept
+/// of a narrative takes each waiting version that it includes, and a send
+/// back, of a batch or of a version alone, each waiting narrative that
+/// includes a version that it takes. For an
 /// intent, it gives
 /// `intent`, the intent's name, in place of `claim`, no `reason`, and as
 /// `act` `accept`, `reject` or `split` of the `version` that waits, or
 /// `done`, `reopen` or `cancel` of the `version` that is the intent's
 /// words; a split gives `into`, the two intents that it makes, each its
-/// `name` and `subject`. Either gives `stopped`, the object that the
+/// `name` and `subject`. A person's new intent is `act` `propose` with its
+/// `subject` and, where it has them, `intent`, its name, and `body`, the
+/// rest of its words; the answer then gives too the name as `intent`, the
+/// `version` and the body's fingerprint as `body`, or, where an intent that
+/// is proposed or in progress has the same subject, `stands` alone, with
+/// that `intent`, its `version` and its `state`, and nothing to sign.
+/// Either gives `stopped`, the object that the
 /// function `stopped` gave of the event that stopped the host's tables,
 /// where one did, and the judge then gives nothing to sign. Gives JSON
 /// text of `signed`, the signed part as the person's key
 /// signs it, and `signed_data`, the base64url with no padding of the
 /// bytes that a signature signs over it, the challenge of a passkey's
-/// signature. Throws an `Error` that says why where it does not read
+/// signature. For an act on batches it gives too what the person reads
+/// before they sign: `takes`, each version that the act takes, its `claim`,
+/// `version` and `kind`, with `why` where `asked` does not name it, else
+/// null, and `notes`, those that a send back names on it; `remains`, each version that goes on waiting though the act
+/// touches it, with `why`; and `rests_on_closed`, each accepted `claim` and
+/// `version` with `on`, a source or cause of it that is rejected, withdrawn
+/// or a replaced draft, `now`, the version of that claim that counts, and
+/// the same in `words`. Throws an `Error` that says why where it does not read
 /// `asked`, where the judge refuses the act, or where `read` throws or
-/// gives no rows.
+/// gives no rows. Where a text of `asked` but a correlation id holds a
+/// secret's form, that `Error` alone has `secret`, the place and no part of
+/// the value: `field`, the JSON Pointer in `asked`, `line`, counted from 1,
+/// `from` and `to`, between which the field's text holds it as `slice`
+/// counts, and `form`, the form's name.
 #[wasm_bindgen]
-pub fn act(asked: &str, read: &Function) -> Result<String, JsError> {
-    host::act(asked, &reads(read)).map_err(thrown)
+pub fn act(asked: &str, read: &Function) -> Result<String, JsValue> {
+    host::act(asked, &reads(read)).map_err(refused)
 }
 
 /// The signed part of a person's note on a paragraph of a version of any
@@ -190,10 +212,11 @@ pub fn act(asked: &str, read: &Function) -> Result<String, JsError> {
 /// bytes to sign (a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
 /// Throws an `Error` that says why where it does not read `asked`, where the
 /// log holds the note already, naming its entry, where the judge refuses the
-/// note, or where `read` throws or gives no rows.
+/// note, or where `read` throws or gives no rows, and, where a text of
+/// `asked` holds a secret's form, one with `secret`, as `act` throws it.
 #[wasm_bindgen]
-pub fn note(asked: &str, read: &Function) -> Result<String, JsError> {
-    host::note(asked, &reads(read)).map_err(thrown)
+pub fn note(asked: &str, read: &Function) -> Result<String, JsValue> {
+    host::note(asked, &reads(read)).map_err(refused)
 }
 
 /// The authors of a person's accept or reject, read through `read`:
@@ -239,4 +262,19 @@ fn thrown(failure: Failure) -> JsError {
     match failure {
         Failure::Refused(why) | Failure::NotRun(why) => JsError::new(&why),
     }
+}
+
+/// The refusal of an act or a note as the `Error` that the host's call
+/// throws, with `secret`, the place, where it is for a secret.
+fn refused(refusal: Refusal) -> JsValue {
+    let place = match &refusal {
+        Refusal::Secret { found, .. } => js_sys::JSON::parse(&host::secret_json(found)).ok(),
+        Refusal::Failure(_) => None,
+    };
+    let error = JsValue::from(thrown(refusal.into()));
+    if let Some(place) = place {
+        // An `Error` just made takes a property.
+        let _ = js_sys::Reflect::set(&error, &JsValue::from_str("secret"), &place);
+    }
+    error
 }

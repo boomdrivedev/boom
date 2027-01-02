@@ -17,8 +17,10 @@ use serde_json::{json, Value};
 use crate::act::{self, IntentMove, WrittenOfIntent};
 use crate::claim::{Binding, History, Kind, Origin, Proposal};
 use crate::db::{Db, Stopped};
+use crate::elsewhere::Mark;
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named};
 use crate::import::{self, Read, Record};
+use crate::intent::{Intent, IntentState};
 use crate::judge::{self, Proof, State, Verdict};
 use crate::notes::{elaboration_json, selected_json, Shown};
 use crate::relationship::{
@@ -51,6 +53,10 @@ pub struct Env {
     /// `BOOM_DRIVE`, the drive a launcher names for the session, where it
     /// is set (boom-takes-its-drive-from-drive-boom-drive-or-local).
     pub boom_drive: Option<String>,
+    /// `BOOM_CORRELATION`, the correlation id that a launcher hands over
+    /// for each version that the session proposes, as the process holds it
+    /// (a-version-carries-the-correlation-id-of-the-place-that-proposed-it).
+    pub boom_correlation: Option<OsString>,
     /// What starts `boom host` for a write to a drive that a `host.toml`
     /// names: this program as its own process.
     pub start_host: store::Starter,
@@ -96,7 +102,34 @@ impl Clock {
     }
 }
 
+/// The variable that gives the correlation id of each version that a
+/// command proposes.
+const CORRELATION: &str = "BOOM_CORRELATION";
+
 impl Env {
+    /// The correlation id of each version that a command proposes: what
+    /// `BOOM_CORRELATION` holds; none where it is unset or empty. Text that
+    /// is no Unicode or too long is refused and never dropped, since a
+    /// version keeps for good the id that it was proposed with.
+    fn correlation(&self) -> Result<Option<String>, Failure> {
+        let Some(given) = self
+            .boom_correlation
+            .as_ref()
+            .filter(|given| !given.is_empty())
+        else {
+            return Ok(None);
+        };
+        let id = given.to_str().ok_or_else(|| {
+            Failure::refused(format!(
+                "{CORRELATION} is no Unicode text: a correlation id has 1 to {} characters",
+                judge::LONGEST_CORRELATION
+            ))
+        })?;
+        judge::check_correlation(id)
+            .map_err(|why| Failure::refused(format!("{CORRELATION}: {why}")))?;
+        Ok(Some(id.to_owned()))
+    }
+
     /// The process's own.
     pub fn from_process() -> Self {
         let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
@@ -108,6 +141,7 @@ impl Env {
             cwd: std::env::current_dir().ok(),
             boom_repository: var(repository::LAUNCHER).and_then(|value| value.into_string().ok()),
             boom_drive: var("BOOM_DRIVE").and_then(|value| value.into_string().ok()),
+            boom_correlation: var(CORRELATION),
             start_host: store::Starter::default(),
             store_wait: store::Wait::default(),
             push_wait: store::PushWait::default(),
@@ -275,12 +309,17 @@ enum Command {
         #[arg(long = "answers", value_name = "NOTE=WORDS")]
         answers: Vec<String>,
         /// For an outline, the view it computes: `book`, the design book.
+        /// Its `--body` is one TOML text that says its layout: the templates
+        /// of headings, the template of the drive and of a repository, and
+        /// the narratives under each heading.
         #[arg(long, value_name = "VIEW")]
         view: Option<String>,
         /// For an outline, a narrative it holds, `<name>` or
         /// `<name>@<version>` of a narrative of the store; any number of
         /// times, in the view's order. A name stores its accepted version,
-        /// or its newest where none is accepted.
+        /// or its newest where none is accepted. The narratives that
+        /// `[pages]` of `--body` lists come after these, and are not given
+        /// here again.
         #[arg(long = "narrative", value_name = "NARRATIVE")]
         narratives: Vec<String>,
         /// The claim whose change forced this version, `<name>` or
@@ -293,9 +332,15 @@ enum Command {
         /// An intent version that the version came from, `<name>` or
         /// `<name>@<version>` of an intent of the store; any number of
         /// times. A name stores the intent's words, or its newest version
-        /// where none of its versions is accepted.
+        /// where none of its versions is accepted. With none given, a
+        /// version that amends another serves the intents that the other
+        /// serves, each at its newest version, but one that a person ended.
         #[arg(long = "intent", value_name = "INTENT")]
         intents: Vec<String>,
+        /// The version serves no intent, whatever the version that it
+        /// amends serves.
+        #[arg(long, conflicts_with = "intents")]
+        no_intent: bool,
         #[command(flatten)]
         relating: Relating,
     },
@@ -385,7 +430,20 @@ enum Command {
     /// of it, from the folder that --store names, and sync each store
     /// whose drive a host.toml names: boom's resident. It ends once no
     /// command has asked for ten minutes and no event waits to sync.
-    Host,
+    Host {
+        /// The computer's service manager started this boom host, and starts
+        /// it again each time it ends. It takes the place of one that a
+        /// command started, and does not end for being idle. It exits 75 to
+        /// be started again, and 0 where a newer boom host is to run.
+        #[arg(long)]
+        managed: bool,
+        /// The accounts folder, whose accounts' host.toml files name the
+        /// drives that sync: by default `flume/accounts/` under
+        /// `$XDG_CONFIG_HOME`, or under `~/.config`. A command that starts
+        /// boom host names the one that it reads.
+        #[arg(long, value_name = "FOLDER")]
+        accounts: Option<PathBuf>,
+    },
     /// Serve the page of a narrative on 127.0.0.1, where a person reads it
     /// with the claims it includes and writes a note on a paragraph, and
     /// open it in the browser; with no name, the design book.
@@ -397,6 +455,11 @@ enum Command {
         /// place of a narrative.
         #[arg(long, value_name = "OUTLINE", conflicts_with = "target")]
         view: Option<String>,
+        /// The page of a correlation id, in place of a narrative: each
+        /// version that carries it, and the acts on those that wait
+        /// together.
+        #[arg(long, value_name = "ID", conflicts_with_all = ["target", "view"])]
+        correlation: Option<String>,
         /// The port; by default a free one.
         #[arg(long, value_name = "PORT", default_value_t = 0)]
         port: u16,
@@ -447,13 +510,14 @@ enum Command {
     /// Accept one or more versions, as a person, in one entry that their
     /// security key signs one time: every version, or none. A narrative
     /// takes each proposed version it includes; `--cause` takes a cause
-    /// and each version that names it; `--waiting` lists what waits on a
+    /// and each version that names it; `--correlation` takes each version
+    /// of an elaboration; `--waiting` lists what waits on a
     /// person, and with `--key` takes each of it.
     Accept {
         /// The versions, each `<name>@<version>`.
         #[arg(
             value_name = "TARGET",
-            required_unless_present_any = ["cause", "waiting"],
+            required_unless_present_any = ["cause", "correlation", "waiting"],
             conflicts_with = "waiting"
         )]
         targets: Vec<String>,
@@ -462,6 +526,11 @@ enum Command {
         /// times.
         #[arg(long, value_name = "CAUSE", conflicts_with = "waiting")]
         cause: Vec<String>,
+        /// A correlation id: accept each proposed version that carries it,
+        /// and what each narrative among them includes; any number of
+        /// times.
+        #[arg(long, value_name = "ID", conflicts_with = "waiting")]
+        correlation: Vec<String>,
         /// List each batch that waits on a person; with `--key`, accept
         /// each batch that Boom does not refuse, in one entry.
         #[arg(long)]
@@ -483,7 +552,8 @@ enum Command {
         #[arg(long)]
         reason: Option<String>,
         /// Send the versions back with each note of their claims that the
-        /// reject leaves open, which the reject names.
+        /// reject leaves open, which the reject names, and with each waiting
+        /// narrative that includes one of them.
         #[arg(long, conflicts_with = "drop")]
         send_back: bool,
         /// Drop the versions: the reject names no note.
@@ -494,7 +564,7 @@ enum Command {
         key: Option<PathBuf>,
     },
     /// Wait until the person's round on a version, or on each version of
-    /// one origin, ends, and give each act that ended it with each note
+    /// one origin or of one correlation id, ends, and give each act that ended it with each note
     /// that a send back names. Exit 0 on an accept, 3 on a send back, 4 on
     /// a drop, a reject or a withdrawal, and 5 where --timeout ends first.
     /// It writes nothing.
@@ -508,14 +578,18 @@ enum Command {
         /// `git:<repository>@<commit>:<path>`.
         #[arg(long, value_name = "ORIGIN")]
         origin: Option<String>,
+        /// The correlation id whose versions it waits on, in place of a
+        /// version.
+        #[arg(long, value_name = "ID")]
+        correlation: Option<String>,
         /// How long it waits: a whole number with `s`, `m` or `h`, as
         /// `30s`, `9m` or `1h`; by default until the round ends.
         #[arg(long, value_name = "TIME")]
         timeout: Option<String>,
     },
     /// Give each act after a reader's position that closed a version of an
-    /// origin, the oldest first, as `boom wait` gives an act, with its
-    /// notes whole; then the versions of the origin that wait now, and the
+    /// origin or of a correlation id, the oldest first, as `boom wait` gives
+    /// an act, with its notes whole; then the versions of it that wait now, and the
     /// log's last settled entry, which the reader saves as its next
     /// position. An act that the cloud does not hold yet comes once it does.
     /// It writes nothing and waits for nothing.
@@ -523,7 +597,10 @@ enum Command {
         /// The origin: `elaboration:<repository>/<name>` or
         /// `git:<repository>@<commit>:<path>`.
         #[arg(long, value_name = "ORIGIN")]
-        origin: String,
+        origin: Option<String>,
+        /// The correlation id, in place of an origin.
+        #[arg(long, value_name = "ID")]
+        correlation: Option<String>,
         /// The reader's position, the number of the last entry it read; 0
         /// by default, for every act.
         #[arg(long, value_name = "ENTRY", default_value_t = 0, value_parser = entry_number)]
@@ -618,9 +695,15 @@ enum Command {
         /// An intent version that the version came from, `<name>` or
         /// `<name>@<version>` of an intent of the store; any number of
         /// times. A name stores the intent's words, or its newest version
-        /// where none of its versions is accepted.
+        /// where none of its versions is accepted. With none given, a
+        /// version that amends another serves the intents that the other
+        /// serves, each at its newest version, but one that a person ended.
         #[arg(long = "intent", value_name = "INTENT")]
         intents: Vec<String>,
+        /// The version serves no intent, whatever the version that it
+        /// amends serves.
+        #[arg(long, conflicts_with = "intents")]
+        no_intent: bool,
         /// The agent's session or run.
         #[arg(long, value_name = "TEXT", conflicts_with = "key")]
         provenance: Option<String>,
@@ -651,6 +734,11 @@ enum Command {
     },
     /// Show the log's entries in order, each with whether it counts.
     Log,
+    /// Say whether this computer takes an entry for the drive: whether the
+    /// drive's rules are signed in another place, as the file
+    /// `signed-elsewhere/<drive>` in the folder of boom's stores says, and
+    /// whether the computer holds a store of the drive. It opens no store.
+    Status,
     /// Check each entry of the log against its leaf in the store's hash
     /// tree, and the tree's head that each signed act names, replay the
     /// whole log, and build the views again from it, naming each view
@@ -680,6 +768,14 @@ enum Command {
         /// the versions that came from it, in place of the claims.
         #[arg(long, value_name = "ELABORATION")]
         elaboration: Option<String>,
+        /// A correlation id, for each version that carries it and is not
+        /// withdrawn, with the open notes on them, in place of the claims.
+        #[arg(long, value_name = "ID")]
+        correlation: Option<String>,
+        /// With --correlation: the number of an entry, for the versions
+        /// that a later entry proposed.
+        #[arg(long, value_name = "ENTRY", value_parser = entry_number)]
+        after: Option<u64>,
     },
     /// Print each accepted rule that binds a repository, one line each
     /// with its name and what it says, for an agent to start with: the
@@ -693,6 +789,15 @@ enum Command {
         /// The repository; by default the repository of the session:
         /// the one `BOOM_REPOSITORY` names, else the registered one whose
         /// remote matches the working folder's git remote.
+        #[arg(long, value_name = "NAME")]
+        repository: Option<String>,
+    },
+    /// Print what an agent reads before it writes a page of the design
+    /// book: the headings of the whole system, or of a repository, with
+    /// their descriptions, the accepted pages under each, the sections that
+    /// no page covers, and the instructions.
+    Outline {
+        /// The repository; the whole system where none is named.
         #[arg(long, value_name = "NAME")]
         repository: Option<String>,
     },
@@ -1211,7 +1316,7 @@ where
         }
         return mcp(cli.json, cli.store.as_deref(), &served);
     }
-    if let Command::Host = &cli.command {
+    if let Command::Host { managed, accounts } = &cli.command {
         if cli.json {
             return failed(
                 false,
@@ -1227,18 +1332,26 @@ where
             );
         }
         let served = store::resolve(cli.store.as_deref(), None, env).and_then(|location| {
-            crate::host::run(
-                &location.folder,
-                location
-                    .accounts
-                    .as_deref()
-                    .map(|accounts| crate::host::Accounts::at(accounts, &location.folder)),
-            )
+            let accounts = accounts
+                .as_deref()
+                .or(location.accounts.as_deref())
+                .map(|accounts| crate::host::Accounts::at(accounts, &location.folder));
+            if *managed {
+                return crate::managed::run(
+                    &location.folder,
+                    accounts,
+                    crate::host::Waits::default(),
+                    crate::managed::Wait::default(),
+                    &crate::host::Resident::own(),
+                )
+                .map(crate::managed::Ended::code);
+            }
+            crate::host::run(&location.folder, accounts).map(|()| 0)
         });
         return match served {
-            Ok(()) => Outcome {
+            Ok(code) => Outcome {
                 bytes: None,
-                code: 0,
+                code,
                 stdout: String::new(),
                 stderr: String::new(),
             },
@@ -1274,6 +1387,7 @@ where
     if let Command::Page {
         target,
         view,
+        correlation,
         port,
         no_open,
         idle,
@@ -1299,6 +1413,7 @@ where
         let options = crate::page::Options {
             target: target.clone(),
             view: view.clone(),
+            correlation: correlation.clone(),
             port: *port,
             open: !*no_open,
             idle: *idle,
@@ -1352,17 +1467,17 @@ where
     if let Command::Wait {
         target,
         origin,
+        correlation,
         timeout,
     } = &cli.command
     {
-        return wait(
-            cli.json,
-            path,
+        let input = wait_input(
             target.as_deref(),
             origin.as_deref(),
+            correlation.as_deref(),
             timeout.as_deref(),
-            env,
         );
+        return wait(cli.json, path, input, env);
     }
     let answer = match cli.command {
         Command::Rules { repository } => {
@@ -1389,36 +1504,69 @@ where
     }
 }
 
+/// What `boom wait` waits on and the time it waits at most.
+type WaitInput = (crate::round::Target, Option<std::time::Duration>);
+
 /// What `boom wait` waits on, read from its arguments: one version, or
-/// the versions of one origin, and the time it waits at most.
+/// the versions of one origin or of one correlation id, and the time it
+/// waits at most.
 fn wait_input(
     target: Option<&str>,
     origin: Option<&str>,
+    correlation: Option<&str>,
     timeout: Option<&str>,
-) -> Result<(crate::round::Target, Option<std::time::Duration>), Failure> {
+) -> Result<WaitInput, Failure> {
     use crate::round::Target;
-    let target = match (target, origin) {
-        (Some(_), Some(_)) => {
+    let target = match (target, origin, correlation) {
+        (None, None, None) => {
             return Err(Failure::refused(
-                "boom wait waits on a version or on --origin, not both",
+                "boom wait names a version, <name>@<version>, --origin <origin> or --correlation <id>",
             ))
         }
-        (None, None) => {
-            return Err(Failure::refused(
-                "boom wait names a version, <name>@<version>, or --origin <origin>",
-            ))
-        }
-        (Some(target), None) => {
+        (Some(target), None, None) => {
             let (name, version) = version_target("wait", target)?;
             Target::Version(Named {
                 name: name.to_owned(),
                 version: version.to_owned(),
             })
         }
-        (None, Some(origin)) => Target::Origin(origin_input("wait", origin)?),
+        (None, Some(origin), None) => Target::Origin(origin_input("wait", origin)?),
+        (None, None, Some(id)) => Target::Correlation(correlation_input("wait", id)?),
+        _ => {
+            return Err(Failure::refused(
+                "boom wait waits on a version, on --origin or on --correlation: one, and not two of them",
+            ))
+        }
     };
     let timeout = timeout.map(wait_time).transpose()?;
     Ok((target, timeout))
+}
+
+/// What `boom acts` reads the acts on: the versions of one origin, or of one
+/// correlation id.
+fn acts_input(
+    origin: Option<&str>,
+    correlation: Option<&str>,
+) -> Result<crate::round::Target, Failure> {
+    use crate::round::Target;
+    match (origin, correlation) {
+        (Some(origin), None) => Ok(Target::Origin(origin_input("acts", origin)?)),
+        (None, Some(id)) => Ok(Target::Correlation(correlation_input("acts", id)?)),
+        (None, None) => Err(Failure::refused(
+            "boom acts names --origin <origin> or --correlation <id>",
+        )),
+        (Some(_), Some(_)) => Err(Failure::refused(
+            "boom acts takes --origin or --correlation, and not both",
+        )),
+    }
+}
+
+/// The correlation id `id` whose versions `boom <command> --correlation`
+/// reads.
+fn correlation_input(command: &str, id: &str) -> Result<String, Failure> {
+    judge::check_correlation(id)
+        .map_err(|why| Failure::refused(format!("boom {command} --correlation: {why}")))?;
+    Ok(id.to_owned())
 }
 
 /// The origin whose versions `boom <command> --origin` reads.
@@ -1460,11 +1608,13 @@ fn wait_time(given: &str) -> Result<std::time::Duration, Failure> {
         .ok_or_else(refused)
 }
 
-/// The target of a round in words: `<name>@<version>` or the origin's.
+/// The target of a round in words: `<name>@<version>`, the origin's or the
+/// correlation id.
 fn round_target_words(target: &crate::round::Target) -> String {
     match target {
         crate::round::Target::Version(named) => format!("{}@{}", named.name, named.version),
         crate::round::Target::Origin(origin) => origin.words(),
+        crate::round::Target::Correlation(id) => id.clone(),
     }
 }
 
@@ -1489,7 +1639,7 @@ fn round_act_words(act: &crate::round::RoundAct) -> String {
     for note in &act.notes {
         words.push_str(&format!(
             "  note {} on {}@{}, paragraph {}: {}\n",
-            note.name, note.claim, note.version, note.paragraph, note.words
+            note.note, note.claim, note.version, note.paragraph, note.words
         ));
         if let Some(selected) = &note.selected {
             words.push_str(&format!("  {}", selected_line(selected)));
@@ -1524,11 +1674,11 @@ fn named_words(versions: &[Named]) -> Vec<String> {
 /// or 4 from the end of the round, or 5 where it waits still.
 fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::Round) -> Outcome {
     use crate::round::{End, Round, Target};
-    let (version, origin) = match target {
-        Target::Version(_) => (Some(round_target_words(target)), None),
-        Target::Origin(_) => (None, Some(round_target_words(target))),
-    };
     let target_words = round_target_words(target);
+    let named = |is: bool| is.then_some(target_words.as_str());
+    let version = named(matches!(target, Target::Version(_)));
+    let origin = named(matches!(target, Target::Origin(_)));
+    let correlation = named(matches!(target, Target::Correlation(_)));
     let (code, ended, acts, waiting, words) = match round {
         Round::Ended { ended, acts } => {
             let code = match ended {
@@ -1565,6 +1715,7 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
         "format": "boom-wait/1",
         "version": version,
         "origin": origin,
+        "correlation": correlation,
         "ended": ended,
         "acts": acts,
         "waiting": waiting,
@@ -1587,7 +1738,8 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
 }
 
 /// `boom wait`: reads the store until the person's round on a version,
-/// or on each version of an origin, ends, and gives what ended it
+/// or on each version of an origin or of a correlation id, ends, and gives
+/// what ended it
 /// (boom-wait-returns-when-the-persons-round-ends@c621cf291eae). It holds the store
 /// only while it reads, and computes the round again only where the log
 /// moved; a read that cannot run, after its first, is tried again at the
@@ -1595,12 +1747,10 @@ fn wait_answer(json: bool, target: &crate::round::Target, round: &crate::round::
 fn wait(
     json: bool,
     path: Result<Location, Failure>,
-    target: Option<&str>,
-    origin: Option<&str>,
-    timeout: Option<&str>,
+    input: Result<WaitInput, Failure>,
     env: &Env,
 ) -> Outcome {
-    let (target, timeout) = match wait_input(target, origin, timeout) {
+    let (target, timeout) = match input {
         Ok(input) => input,
         Err(failure) => return failed(json, failure),
     };
@@ -1904,6 +2054,7 @@ fn execute(
             narratives,
             cause,
             intents,
+            no_intent,
             relating,
         } => propose(
             &path?,
@@ -1928,6 +2079,7 @@ fn execute(
                 narratives,
                 cause,
                 intents,
+                no_intent,
                 relating,
                 supersedes: None,
                 kept_body: None,
@@ -1945,6 +2097,7 @@ fn execute(
             reason,
             answers,
             intents,
+            no_intent,
             provenance,
             key,
         } => supersede(
@@ -1958,6 +2111,7 @@ fn execute(
                 reason,
                 answers,
                 intents,
+                no_intent,
                 provenance,
             },
             key.as_deref().map(|key| given_key(key, env)).as_ref(),
@@ -1995,17 +2149,22 @@ fn execute(
             )?))
         }
         Command::Sends { after } => sends(&path?, after),
-        Command::Acts { origin, after } => {
-            let origin = origin_input("acts", &origin)?;
-            acts(&path?, &origin, after)
+        Command::Acts {
+            origin,
+            correlation,
+            after,
+        } => {
+            let target = acts_input(origin.as_deref(), correlation.as_deref())?;
+            acts(&path?, &target, after)
         }
         Command::Page { .. } => unreachable!("boom page serves before a command answers"),
         Command::Sign { .. } => unreachable!("boom sign answers before a command answers"),
         Command::Wait { .. } => unreachable!("boom wait answers before a command answers"),
-        Command::Host => unreachable!("boom host serves before a command answers"),
+        Command::Host { .. } => unreachable!("boom host serves before a command answers"),
         Command::Accept {
             targets,
             cause,
+            correlation,
             waiting,
             key,
         } => {
@@ -2015,8 +2174,11 @@ fn execute(
             } else {
                 accept(
                     &path?,
-                    &targets,
-                    &cause,
+                    &Accepting {
+                        targets: &targets,
+                        causes: &cause,
+                        correlations: &correlation,
+                    },
                     person_key(key.as_deref(), env)?.as_ref(),
                     keys,
                     env,
@@ -2097,6 +2259,7 @@ fn execute(
             )),
         },
         Command::Log => log(&path?),
+        Command::Status => Ok(status(&path?)),
         Command::Lineage { target } => {
             let mut store = Store::open(&path?)?;
             store.read(|conn| {
@@ -2124,14 +2287,28 @@ fn execute(
             repository,
             if_declared,
             paths,
-            elaboration: Some(elaboration),
-        } => elaboration_notes(path, &elaboration, repository.is_some(), if_declared, &paths),
-        Command::Query {
-            repository,
-            if_declared,
-            paths,
-            elaboration: None,
-        } => query(path, repository.as_deref(), if_declared, &paths, env),
+            elaboration,
+            correlation,
+            after,
+        } => {
+            let beside = [
+                (elaboration.is_some(), "--elaboration"),
+                (repository.is_some(), "--repository"),
+                (!paths.is_empty(), "--path"),
+                (if_declared, "--if-declared"),
+            ];
+            match (correlation, elaboration) {
+                (Some(id), _) => correlated(path, &id, after, &beside),
+                (None, _) if after.is_some() => Err(Failure::refused(
+                    "boom query takes --after with --correlation alone: --after keeps the versions of a correlation id that a later entry proposed",
+                )),
+                (None, Some(elaboration)) => {
+                    elaboration_notes(path, &elaboration, repository.is_some(), if_declared, &paths)
+                }
+                (None, None) => query(path, repository.as_deref(), if_declared, &paths, env),
+            }
+        }
+        Command::Outline { repository } => outline(&path?, repository.as_deref()),
         Command::Rules { .. } => unreachable!("boom rules answers before a command answers"),
         Command::Search {
             words,
@@ -2321,13 +2498,14 @@ fn write_told(
     if signer.is_some() {
         read_now(store, &mut state, &mut entry)?;
     }
-    let judged = |state: &State, entry: &Entry| {
+    let judged = |state: &mut State, entry: &Entry| {
+        state.read_layout(entry, blobs);
         let proof = signer.map_or(Proof::Unsigned, |signer| {
             Proof::ToBeSigned(signer.public_key())
         });
         judge::judge(state, entry, &entry.signed_part(), proof)
     };
-    match judged(&state, &entry) {
+    match judged(&mut state, &entry) {
         Verdict::Counts => {}
         Verdict::Refused(why) => return Err(Failure::Refused(why)),
         Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
@@ -2336,7 +2514,7 @@ fn write_told(
         // The cloud may have ordered other entries before the proposal, so
         // the judge judges the act again where it now stands.
         (state, entry) = read_by_its_person(store, scope, state, entry)?;
-        match judged(&state, &entry) {
+        match judged(&mut state, &entry) {
             Verdict::Counts => {}
             Verdict::Refused(why) => return Err(Failure::Refused(why)),
             Verdict::Repeats(seq) => return Ok((Written::Repeats(seq), state)),
@@ -2773,7 +2951,7 @@ fn intent_command(
             let key = key.as_deref().map(|key| given_key(key, env));
             return intent_propose(path, &given, key.as_ref(), keys, env);
         }
-        IntentCommand::Accept { target, key } => (IntentMove::Accept, target, key),
+        IntentCommand::Accept { target, key } => (IntentMove::Accept { starts: None }, target, key),
         IntentCommand::Reject { target, key } => (IntentMove::Reject, target, key),
         IntentCommand::Split { target, into, key } => {
             (IntentMove::Split(split_into(&into)?), target, key)
@@ -3218,7 +3396,7 @@ fn intent_told(
     made: &[crate::entry::IntentVersion],
 ) -> String {
     let does = match act {
-        IntentMove::Accept => "accepts",
+        IntentMove::Accept { .. } => "accepts",
         IntentMove::Reject => "rejects",
         IntentMove::Split(_) => "splits",
         IntentMove::Done => "marks done",
@@ -3611,6 +3789,8 @@ struct Proposed {
     /// The intents it came from, each `<name>` or `<name>@<version>`, as
     /// given.
     intents: Vec<String>,
+    /// Whether it says that it serves no intent.
+    no_intent: bool,
     /// How the two contexts of a relationship relate, as given.
     relating: Relating,
     /// The accepted version it supersedes, which `boom supersede` names.
@@ -3885,6 +4065,23 @@ fn resolve_term(state: &State, given: &str, context: &str) -> Result<String, Fai
     Ok(format!("{given}@{version}"))
 }
 
+/// The version of `intent` that new work takes: the intent's words, or its
+/// newest version where none of its versions is accepted
+/// (an-intent-has-versions-and-work-keeps-the-version-it-started-with).
+fn newest_of(intent: &Intent) -> String {
+    intent
+        .words
+        .clone()
+        .or_else(|| intent.head().map(|held| held.intent.version.clone()))
+        .or_else(|| {
+            intent
+                .versions
+                .last()
+                .map(|held| held.intent.version.clone())
+        })
+        .unwrap_or_default()
+}
+
 /// The intent versions that `--intent` names, as an entry stores them,
 /// `<name>@<version>`, each one time in the order first given: for a name,
 /// the intent's words, or its newest version where none of its versions
@@ -3899,24 +4096,113 @@ fn resolve_intents(state: &State, given: &[String]) -> Result<Vec<String>, Failu
                 .intents
                 .get(one)
                 .ok_or_else(|| Failure::refused(format!("no intent holds the name {one}")))?;
-            let version = intent
-                .words
-                .clone()
-                .or_else(|| intent.head().map(|held| held.intent.version.clone()))
-                .or_else(|| {
-                    intent
-                        .versions
-                        .last()
-                        .map(|held| held.intent.version.clone())
-                })
-                .unwrap_or_default();
-            format!("{one}@{version}")
+            format!("{one}@{}", newest_of(intent))
         };
         if !resolved.contains(&stored) {
             resolved.push(stored);
         }
     }
     Ok(resolved)
+}
+
+/// The intents that a proposed version serves, and where they came from.
+struct Served {
+    /// Each intent version, `<name>@<version>`, in order.
+    intents: Vec<String>,
+    /// `proposal` where the proposal names them or says that it serves
+    /// none, `base` where the version that it amends gave them, and none
+    /// for a first version that names no intent.
+    from: Option<&'static str>,
+    /// Each intent version of the base that the version does not serve,
+    /// since a person ended the intent, with the intent's state.
+    left: Vec<(String, IntentState)>,
+    /// What the answer says of them, one line each.
+    lines: Vec<String>,
+}
+
+/// The intents that the version `proposed` serves: those that it names;
+/// none, where it says so; else those that the version it amends serves,
+/// each at its newest version, but for an intent that is done or canceled,
+/// or that an answer ended (everything-done-for-an-intent-names-it-by-version).
+fn served(state: &State, proposed: &Proposed) -> Result<Served, Failure> {
+    let mut served = Served {
+        intents: Vec::new(),
+        from: None,
+        left: Vec::new(),
+        lines: Vec::new(),
+    };
+    if proposed.no_intent {
+        served.from = Some("proposal");
+        served
+            .lines
+            .push("it serves no intent: the proposal says so".to_owned());
+        return Ok(served);
+    }
+    if !proposed.intents.is_empty() {
+        served.from = Some("proposal");
+        served.intents = resolve_intents(state, &proposed.intents)?;
+        served.lines = served
+            .intents
+            .iter()
+            .map(|intent| format!("intent: {intent}, which the proposal names"))
+            .collect();
+        return Ok(served);
+    }
+    let Some(base) = &proposed.amends else {
+        served.lines.push(
+            "it serves no intent: it is a first version, and the proposal names none; --intent names one"
+                .to_owned(),
+        );
+        return Ok(served);
+    };
+    served.from = Some("base");
+    let before = format!("{}@{base}", proposed.name);
+    // The judge refuses a base that the claim does not have.
+    let of_base = state
+        .holding(&proposed.name, base)
+        .and_then(|claim| claim.version(base))
+        .map_or(&[][..], |version| &version.proposal.intents);
+    for stored in of_base {
+        let name = stored
+            .split_once('@')
+            .map_or(stored.as_str(), |(name, _)| name);
+        let intent = state.intents.get(name).ok_or_else(|| {
+            Failure::not_run(format!(
+                "the store holds no intent {name}, which {before} serves"
+            ))
+        })?;
+        match intent.state {
+            IntentState::Proposed | IntentState::InProgress => {
+                let newest = format!("{name}@{}", newest_of(intent));
+                served.lines.push(format!(
+                    "intent: {newest}, carried over from {before}, which serves {stored}"
+                ));
+                served.intents.push(newest);
+            }
+            IntentState::Done
+            | IntentState::Canceled
+            | IntentState::Rejected
+            | IntentState::Split => {
+                served.lines.push(format!(
+                    "not carried over from {before}: {stored}, whose intent is {}",
+                    intent.state.words()
+                ));
+                served.left.push((stored.clone(), intent.state));
+            }
+        }
+    }
+    if served.intents.is_empty() {
+        served.lines.push(if served.left.is_empty() {
+            format!(
+                "it serves no intent: the version before it, {before}, serves none; --intent names one"
+            )
+        } else {
+            format!(
+                "it serves no intent: each one of the version before it, {before}, has ended; --intent names one"
+            )
+        });
+    }
+    Ok(served)
 }
 
 /// The origins `--origin` names, each one time, in the order given,
@@ -4092,7 +4378,7 @@ fn attachment(
 
 fn propose(
     path: &Location,
-    proposed: Proposed,
+    mut proposed: Proposed,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
@@ -4132,6 +4418,16 @@ fn propose(
         }
         None => None,
     };
+    // An outline's body is its layout, and the narratives that it lists
+    // under its headings follow those given with --narrative, in the order
+    // of the text.
+    if let (Kind::Outline, Some(bytes)) = (proposed.kind, &body) {
+        let text = std::str::from_utf8(bytes).expect("the body is UTF-8");
+        let layout = crate::layout::Layout::read(text).map_err(Failure::Refused)?;
+        proposed
+            .narratives
+            .extend(layout.pages.into_iter().map(|page| page.name));
+    }
     // A narrative's images are read beside its body, and the body that
     // boom keeps names each by its blob
     // (a-narratives-images-are-blobs-signed-with-its-body).
@@ -4247,7 +4543,7 @@ fn propose(
                 .map_or(given.as_str(), |(name, _)| name);
             if held.contains(&name) {
                 return Err(Failure::refused(format!(
-                    "the outline holds {name} two times: --narrative names each narrative one time"
+                    "the outline holds {name} two times: --narrative and the headings of --body name each narrative one time"
                 )));
             }
             held.push(name);
@@ -4276,6 +4572,18 @@ fn propose(
         .iter()
         .map(|given| crate::claim::Answer::parse(given).map_err(Failure::Refused))
         .collect::<Result<Vec<_>, _>>()?;
+    let correlation = env.correlation()?;
+    if correlation.is_some() {
+        if let Some(named) = proposed
+            .origin
+            .iter()
+            .find(|origin| origin.starts_with(crate::claim::ELABORATION))
+        {
+            return Err(Failure::refused(format!(
+                "the correlation id of {CORRELATION} names the elaboration of this version: propose it without --origin {named}"
+            )));
+        }
+    }
     let (origin, files) = origins(&proposed.origin)?;
     let crossings = proposed.relating.crossings()?;
     let terms_given: Vec<String> = crossings.iter().map(|(term, _)| term.clone()).collect();
@@ -4335,6 +4643,17 @@ fn propose(
         scope
             .names
             .extend(context::names(&bound).into_iter().map(str::to_owned));
+    }
+    // A version that names no intent serves those of its base, which are
+    // read first.
+    if let (Some(base), true, false) = (
+        &proposed.amends,
+        proposed.intents.is_empty(),
+        proposed.no_intent,
+    ) {
+        scope
+            .intents
+            .extend(store.read(|conn| store::intents_of(conn, &proposed.name, base))?);
     }
     let mut blobs: Vec<&[u8]> = body.as_deref().into_iter().collect();
     blobs.extend(files.iter().map(Vec::as_slice));
@@ -4451,14 +4770,20 @@ fn propose(
             .as_deref()
             .map(|given| resolve_edge(state, "cause", given))
             .transpose()?;
-        let intents = resolve_intents(state, &proposed.intents)?;
+        let served = served(state, &proposed)?;
         let proposal = version_of(
             attach.as_ref(),
-            [source, changes, includes, narratives, intents],
+            [
+                source,
+                changes,
+                includes,
+                narratives,
+                served.intents.clone(),
+            ],
             cause,
             relationship,
         );
-        made = Some(proposal.clone());
+        made = Some((proposal.clone(), served));
         Ok(Entry {
             at: env.clock.now(),
             rules: crate::judge::RULES,
@@ -4468,10 +4793,11 @@ fn propose(
                 claim: Box::new(proposal),
                 imported: None,
                 attach,
+                correlation: correlation.clone(),
             },
         })
     })?;
-    let proposal = made.expect("a proposal written was made");
+    let (proposal, served) = made.expect("a proposal written was made");
     let claim = state
         .holding(&proposal.name, &proposal.version)
         .expect("a proposal written is in the state");
@@ -4528,8 +4854,8 @@ fn propose(
     if let Some(cause) = &proposal.cause {
         words.push_str(&format!("cause: {cause}\n"));
     }
-    for intent in &proposal.intents {
-        words.push_str(&format!("intent: {intent}\n"));
+    for line in &served.lines {
+        words.push_str(&format!("{line}\n"));
     }
     if let Some(supersession) = &proposal.supersedes {
         words.push_str(&format!("supersedes: {}\n", supersession.claim));
@@ -4561,6 +4887,13 @@ fn propose(
             "narratives": proposal.narratives,
             "cause": proposal.cause,
             "intents": proposal.intents,
+            "intents_from": served.from,
+            "intents_left": served
+                .left
+                .iter()
+                .map(|(intent, state)| json!({"intent": intent, "state": state.as_str()}))
+                .collect::<Vec<_>>(),
+            "serves": served.lines,
             "accept": accept,
             "plan_words": plan_words,
     });
@@ -4744,6 +5077,7 @@ struct Superseding {
     reason: Option<String>,
     answers: Vec<String>,
     intents: Vec<String>,
+    no_intent: bool,
     provenance: Option<String>,
 }
 
@@ -4832,6 +5166,7 @@ fn supersede(
         narratives: Vec::new(),
         cause: None,
         intents: given.intents.clone(),
+        no_intent: given.no_intent,
         relating: Relating::default(),
         supersedes: Some(supersedes),
         kept_body: None,
@@ -5057,14 +5392,25 @@ fn version_target<'a>(command: &str, target: &'a str) -> Result<(&'a str, &'a st
         })
 }
 
+/// What `boom accept` names: versions, causes and correlation ids.
+struct Accepting<'a> {
+    targets: &'a [String],
+    causes: &'a [String],
+    correlations: &'a [String],
+}
+
 fn accept(
     path: &Location,
-    targets: &[String],
-    causes: &[String],
+    accepting: &Accepting<'_>,
     key: Option<&Key>,
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
+    let Accepting {
+        targets,
+        causes,
+        correlations,
+    } = accepting;
     if let Some(change) = targets.iter().find(|target| target.contains(':')) {
         return Err(Failure::refused(format!(
             "no person accepts a change record: an agent records {change}, and no one accepts it"
@@ -5078,29 +5424,75 @@ fn accept(
         .iter()
         .map(|cause| version_target("accept --cause", cause))
         .collect::<Result<Vec<_>, _>>()?;
+    let ids = correlations
+        .iter()
+        .map(|id| correlation_input("accept", id))
+        .collect::<Result<Vec<_>, _>>()?;
     let Some(key) = key else {
         return Err(Failure::refused(
             "only a person accepts: boom accept takes the person's --key, or the key in Boom's settings",
         ));
     };
     let mut store = Store::open_to_write(path)?;
-    let taken = store.read(|conn| accept_takes(conn, &versions, &causes))?;
-    let (accepted, words) = accept_versions(&mut store, &taken, key, keys, env)?;
-    Ok(accepted_answer(accepted, words, serde_json::Map::new()))
+    let accepts = store.read(|conn| accept_takes(conn, &versions, &causes, &ids))?;
+    let signer = keys.signer(key)?;
+    let person = store
+        .state_for(&Scope::default())?
+        .person_by_key(signer.public_key())
+        .map(|person| person.name.clone());
+    store.read(|conn| with_what_it_rests_on(conn, person.as_deref(), &accepts.versions))?;
+    let (accepted, mut words) = accept_versions(&mut store, &accepts, key, keys, env)?;
+    let mut more = serde_json::Map::new();
+    remains_answer(&accepts.remains, &mut words, &mut more);
+    Ok(accepted_answer(accepted, words, more))
 }
 
-/// The versions that an accept of `targets` and of `causes` takes, in
-/// the order of its entry, each one time: each target, after a proposed
-/// narrative each proposed version it includes, and each cause with each
-/// proposed version that names it, as its batch takes them
+/// What an accept signs, and what it leaves waiting.
+pub(crate) struct Accepts {
+    /// Each version, its name and its version, in the order of its entry.
+    versions: Vec<(String, String)>,
+    /// Each narrative that it leaves waiting, since it includes a closed
+    /// version.
+    remains: Vec<batch::Beside>,
+}
+
+/// Adds to an accept's answer each version of `remains`, which it left
+/// waiting: a line of its words, and `remains` of its JSON, where there is
+/// one.
+fn remains_answer(
+    remains: &[batch::Beside],
+    words: &mut String,
+    more: &mut serde_json::Map<String, Value>,
+) {
+    if remains.is_empty() {
+        return;
+    }
+    for left in remains {
+        words.push_str(&format!("{}\n", left.waits_words()));
+    }
+    more.insert(
+        "remains".into(),
+        remains.iter().map(batch::Beside::json).collect(),
+    );
+}
+
+/// The versions that an accept of `targets`, of `causes` and of the
+/// correlation ids `ids` takes, in the order of its entry, each one time:
+/// each target, after a proposed narrative each proposed version it
+/// includes, each cause with each proposed version that names it, and each
+/// proposed version of each id, as its batch takes them
 /// (the-accept-of-a-narrative-accepts-the-claims-it-includes;
 /// proposals-reach-the-person-in-batches-a-narrative-a-ruling-or-a-revision).
-/// A closed include or cause refuses it.
+/// A closed include or cause refuses it, and an id that no proposed version
+/// carries. Of an id, a narrative that includes a closed version is left
+/// waiting, and the others go
+/// (the-book-and-the-drawer-take-notes-and-send-them).
 pub(crate) fn accept_takes(
     conn: &dyn Db,
     targets: &[(&str, &str)],
     causes: &[(&str, &str)],
-) -> Result<Vec<(String, String)>, Failure> {
+    ids: &[String],
+) -> Result<Accepts, Failure> {
     let mut naming = Vec::new();
     for &(name, version) in causes {
         naming.extend(store::naming_cause(conn, name, version)?);
@@ -5111,8 +5503,21 @@ pub(crate) fn accept_takes(
         .map(|(name, _)| (*name).to_owned())
         .chain(naming.iter().map(|(name, _)| name.clone()))
         .collect();
+    let mut carrying = Vec::new();
+    for id in ids {
+        carrying.extend(
+            store::versions_of_correlation(conn, id)?
+                .into_iter()
+                .filter(|found| found.status == judge::Status::Proposed.as_str())
+                .map(|found| (found.name, found.version)),
+        );
+    }
+    names.extend(carrying.iter().map(|(name, _)| name.clone()));
     let first = store::load_state_for(conn, &Scope::names(names.iter().cloned()))?;
-    for &(name, version) in targets {
+    let carrying = carrying
+        .iter()
+        .map(|(name, version)| (name.as_str(), version.as_str()));
+    for (name, version) in targets.iter().copied().chain(carrying) {
         if let Some(found) = first
             .holding(name, version)
             .and_then(|c| c.version(version))
@@ -5191,27 +5596,80 @@ pub(crate) fn accept_takes(
             push(name, version);
         }
     }
+    let mut remains: Vec<batch::Beside> = Vec::new();
+    for id in ids {
+        let takes = batch::of_correlation(&state, id);
+        if takes.versions.is_empty() {
+            return Err(Failure::refused(format!(
+                "no proposed version carries the correlation id {id}"
+            )));
+        }
+        for named in takes.accepts() {
+            push(&named.name, &named.version);
+        }
+        if takes.remains.is_empty() {
+            closed.extend(takes.closed);
+        }
+        remains.extend(takes.remains);
+    }
     if !closed.is_empty() {
         return Err(Failure::refused(format!(
             "boom refuses the accept: {}",
             batch::closed_refusal(&closed)
         )));
     }
-    Ok(entry)
+    let taken: Vec<Named> = entry
+        .iter()
+        .map(|(name, version)| Named {
+            name: name.clone(),
+            version: version.clone(),
+        })
+        .collect();
+    Ok(Accepts {
+        versions: entry,
+        remains: batch::still_waiting(&remains, &taken),
+    })
 }
 
-/// Accepts `versions` as the person whose key is `key`: each version
-/// that waits goes into one entry, judged whole, which the key signs one
-/// time once Boom has told the person what it takes. A version this
+/// Refuses the accept of `taken` where it takes only a part of an
+/// elaboration's batch and one version of that part rests, by a source or a
+/// cause, on a version that waits and that it lacks: the refusal names each
+/// to take with it, before any key signs, or says what the accept waits for
+/// where Boom refuses the accept of one of them by `person` too
+/// (the-book-and-the-drawer-take-notes-and-send-them).
+fn with_what_it_rests_on(
+    conn: &dyn Db,
+    person: Option<&str>,
+    taken: &[(String, String)],
+) -> Result<(), Failure> {
+    let waiting = batch::waiting(conn, person)?;
+    let taken: Vec<Named> = taken
+        .iter()
+        .map(|(name, version)| Named {
+            name: name.clone(),
+            version: version.clone(),
+        })
+        .collect();
+    match waiting.rests_on(&waiting.in_part(&taken), &taken) {
+        Some(why) => Err(Failure::refused(format!("boom refuses the accept: {why}"))),
+        None => Ok(()),
+    }
+}
+
+/// Accepts the versions of `accepts` as the person whose key is `key`: each
+/// version that waits goes into one entry, judged whole, which the key signs
+/// one time once Boom has told the person what it takes, what it leaves
+/// waiting and which closed version one of them rests on. A version this
 /// person accepted already is left out of it. Gives each version as the
 /// answer lists it, and its words.
 pub(crate) fn accept_versions(
     store: &mut Store,
-    versions: &[(String, String)],
+    accepts: &Accepts,
     key: &Key,
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<(Vec<Value>, String), Failure> {
+    let Accepts { versions, remains } = accepts;
     let signer = keys.signer(key)?;
     let scope = Scope::names(versions.iter().map(|(name, _)| name.as_str()));
     let mut state = store.state_for(&scope)?;
@@ -5272,7 +5730,10 @@ pub(crate) fn accept_versions(
         }
         let (state, entry) = read_by_its_person(store, &scope, state, entry)?;
         let told = match &entry.act {
-            Act::Accepted { versions } => accept_told(&state, versions),
+            Act::Accepted { versions } => {
+                let closed = store.read(|conn| batch::rests_on_closed(conn, versions))?;
+                accept_told(&state, versions, remains, &closed)
+            }
             _ => String::new(),
         };
         if let Verdict::Refused(why) = judged(&state, &entry) {
@@ -5330,8 +5791,15 @@ pub(crate) fn accept_versions(
 }
 
 /// What an accept of `versions` takes, which the person reads before the
-/// key signs: each version with its kind, and what it takes out of force.
-fn accept_told(state: &State, versions: &[Named]) -> String {
+/// key signs: each version with its kind, and what it takes out of force,
+/// then each version of `remains`, which goes on waiting, and each closed
+/// version that one of `versions` rests on.
+fn accept_told(
+    state: &State,
+    versions: &[Named],
+    remains: &[batch::Beside],
+    closed: &[batch::RestsOnClosed],
+) -> String {
     let mut told = format!(
         "This accept takes {} in one entry:\n",
         plural(versions.len(), "version", "versions")
@@ -5361,17 +5829,38 @@ fn accept_told(state: &State, versions: &[Named]) -> String {
         }
         told.push('\n');
     }
+    told.push_str(&remains_told(remains));
+    for on in closed {
+        told.push_str(&format!("{}\n", on.words()));
+    }
     told
 }
 
+/// Each version that goes on waiting though an act touches it, one on each
+/// line, which the person reads before the key signs.
+fn remains_told(remains: &[batch::Beside]) -> String {
+    remains
+        .iter()
+        .map(|left| format!("{}\n", left.waits_words()))
+        .collect()
+}
+
 /// What a send back of `versions` versions takes, which the person reads
-/// before the key signs: each note that it names.
-fn send_back_told(versions: usize, notes: &[judge::Note]) -> String {
+/// before the key signs: each narrative of `also`, which the person did not
+/// name and which goes back with a version that it includes, and each note
+/// that it names.
+fn send_back_told(versions: usize, also: &[Named], notes: &[judge::Note]) -> String {
     let mut told = format!(
         "The send back takes {} and {}:\n",
         plural(versions, "version", "versions"),
         plural(notes.len(), "note", "notes")
     );
+    for narrative in also {
+        told.push_str(&format!(
+            "  narrative {}@{}, which includes a version sent back\n",
+            narrative.name, narrative.version
+        ));
+    }
     for note in notes {
         told.push_str(&format!("  {}\n", note_words(note)));
     }
@@ -5435,7 +5924,7 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
     let mut words = format!(
         "{} {}: {}\n  {}\n",
         batch.shape.as_str(),
-        batch.head.target(),
+        batch.name(),
         batch.title,
         batch.counts()
     );
@@ -5443,6 +5932,9 @@ fn batch_words(batch: &batch::Batch, signing: &settings::Signing) -> String {
         (Some(command), _) => words.push_str(&format!("  {command}\n")),
         (None, Some(why)) => words.push_str(&format!("  refused: {why}\n")),
         (None, None) => {}
+    }
+    for left in batch.remains() {
+        words.push_str(&format!("  {}\n", left.waits_words()));
     }
     words
 }
@@ -5458,7 +5950,11 @@ fn accept_waiting(
     keys: &dyn Keys,
     env: &Env,
 ) -> Result<Answer, Failure> {
-    let mut store = Store::open_to_write(path)?;
+    // With no key, it lists what waits and writes nothing.
+    let mut store = match key {
+        Some(_) => Store::open_to_write(path)?,
+        None => Store::open_unstopped(path)?,
+    };
     let state = store.state_for(&Scope::default())?;
     let signing = settings::signing(env, &state);
     // The person whose accept the batches are judged as: the key's, else
@@ -5475,10 +5971,16 @@ fn accept_waiting(
     let waiting = store.read(|conn| batch::waiting(conn, accepter.as_deref()))?;
     let batches = &waiting.batches;
     let every = waiting.together(batches);
-    let versions: Vec<(String, String)> = every
+    let taken: Vec<Named> = every
         .versions()
         .into_iter()
-        .map(|named| (named.name.clone(), named.version.clone()))
+        .map(|one| one.entry())
+        .collect();
+    let left = every.taken.iter().flat_map(|batch| batch.remains());
+    let remains = batch::still_waiting(left, &taken);
+    let versions: Vec<(String, String)> = taken
+        .into_iter()
+        .map(|named| (named.name, named.version))
         .collect();
     let command = batch::accept_command(every.taken.iter().copied(), &signing);
     let Some(key) = key else {
@@ -5505,7 +6007,7 @@ fn accept_waiting(
             words.push_str(&format!(
                 "  left out of it: {} {}: {why}\n",
                 batch.shape.as_str(),
-                batch.head.target()
+                batch.name()
             ));
         }
         for batch in batches {
@@ -5529,17 +6031,22 @@ fn accept_waiting(
         )
     } else {
         let mut store = Store::open_to_write(path)?;
-        accept_versions(&mut store, &versions, key, keys, env)?
+        let accepts = Accepts {
+            versions,
+            remains: remains.clone(),
+        };
+        accept_versions(&mut store, &accepts, key, keys, env)?
     };
     for (batch, why) in &every.left_out {
         words.push_str(&format!(
             "left out: {} {}: {why}\n",
             batch.shape.as_str(),
-            batch.head.target()
+            batch.name()
         ));
     }
     let mut more = serde_json::Map::new();
     more.insert("left_out".into(), left_out_json(&every, &signing));
+    remains_answer(&remains, &mut words, &mut more);
     Ok(accepted_answer(accepted, words, more))
 }
 
@@ -5573,6 +6080,9 @@ pub struct Rejected {
     pub written: Written,
     /// The state after it, which holds each version it rejects.
     pub state: State,
+    /// Each version it rejects, those named and then each narrative that a
+    /// send back takes with them.
+    pub versions: Vec<Named>,
     /// The notes it names, in the order written.
     pub notes: Vec<judge::Note>,
 }
@@ -5610,14 +6120,17 @@ fn reject(
         reason.unwrap_or_default(),
         env.clock.now(),
     )?;
-    Ok(rejected_answer(&versions, ending, &rejected))
+    Ok(rejected_answer(ending, &rejected))
 }
 
 /// Rejects `versions` as the person whose key `signer` holds, at `now`,
 /// in one entry that the key signs one time: with `Ending::SendBack`,
 /// naming each note that the reject leaves open, which the person is
 /// told of before the key signs
-/// (a-send-back-names-each-note-that-its-reject-leaves-open). `boom
+/// (a-send-back-names-each-note-that-its-reject-leaves-open). A send back
+/// takes too each waiting narrative that includes one of `versions`, and a
+/// drop leaves it waiting; the person is told of either
+/// (the-book-and-the-drawer-take-notes-and-send-them). `boom
 /// reject` writes through it.
 pub fn reject_versions(
     store: &mut Store,
@@ -5628,6 +6141,14 @@ pub fn reject_versions(
     reason: String,
     now: u64,
 ) -> Result<Rejected, Failure> {
+    let (also, remains) = store.read(|conn| {
+        let waiting = batch::waiting(conn, None)?;
+        Ok(match ending {
+            Ending::SendBack => (waiting.narratives_of(versions), Vec::new()),
+            Ending::Drop | Ending::Neither => (Vec::new(), waiting.left_by_reject(versions)),
+        })
+    })?;
+    let versions = &[versions, &also].concat();
     let mut notes: Vec<judge::Note> = Vec::new();
     let (written, state) = write_told(
         store,
@@ -5646,9 +6167,9 @@ pub fn reject_versions(
                 }
             };
             let told = if ending == Ending::SendBack {
-                send_back_told(versions.len(), &notes)
+                send_back_told(versions.len(), &also, &notes)
             } else {
-                String::new()
+                remains_told(&remains)
             };
             let entry = Entry {
                 at: now,
@@ -5667,6 +6188,7 @@ pub fn reject_versions(
     Ok(Rejected {
         written,
         state,
+        versions: versions.clone(),
         notes,
     })
 }
@@ -5687,12 +6209,24 @@ pub fn write_act(
     signer: &dyn Signer,
     asked: &act::Asked,
 ) -> Result<(Written, State), Failure> {
-    write_act_seen(store, signer, asked, |_| true)
-        .map(|written| written.expect("an act whose notes are all seen is written"))
+    match write_act_seen(store, signer, asked, |_| Ok(()))? {
+        Ok(written) => Ok(written),
+        Err(_) => unreachable!("the person saw all that the act names"),
+    }
 }
 
-/// [`write_act`], where `seen` says whether the person saw each note that a
-/// send back names. None where they did not: no key signs it then, and
+/// What an act names that its person did not see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unseen {
+    /// A note that a send back names.
+    Note,
+    /// A version that the act takes.
+    Version,
+}
+
+/// [`write_act`], where `seen` says of the act as the judge writes it
+/// whether the person saw each version that it takes and each note that it
+/// names. Its [`Unseen`] where they did not: no key signs it then, and
 /// nothing is appended, so no signature covers words that the person never
 /// saw (a-note-takes-no-touch-and-the-end-of-a-round-takes-one). It asks
 /// again before a second signature.
@@ -5700,25 +6234,40 @@ pub fn write_act_seen(
     store: &mut Store,
     signer: &dyn Signer,
     asked: &act::Asked,
-    seen: impl Fn(&[judge::Note]) -> bool,
-) -> Result<Option<(Written, State)>, Failure> {
+    seen: impl Fn(&act::Written) -> Result<(), Unseen>,
+) -> Result<Result<(Written, State), Unseen>, Failure> {
     let mut asked = asked.clone();
     let written = once_pushed(store.location().push_wait, || {
         asked.fixed = store.fixed()?;
         store.read(|db| act::written(db, &asked))
     })?;
-    if !seen(&written.notes) {
-        return Ok(None);
+    if let Err(unseen) = seen(&written) {
+        return Ok(Err(unseen));
     }
     let told = match (asked.ending, &written.entry.act) {
         (act::Ending::Accept, Act::Accepted { versions }) => {
             let state = store.state_for(&Scope::names(
                 versions.iter().map(|named| named.name.clone()),
             ))?;
-            accept_told(&state, versions)
+            accept_told(&state, versions, &written.remains, &written.rests_on_closed)
         }
-        (act::Ending::SendBack, _) => send_back_told(written.takes.len(), &written.notes),
-        _ => String::new(),
+        (act::Ending::SendBack, _) => {
+            let also: Vec<Named> = written
+                .goes_with
+                .iter()
+                .filter(|with| with.named.kind == Kind::Narrative)
+                .map(|with| with.named.entry())
+                .collect();
+            let notes: Vec<judge::Note> = written
+                .notes
+                .iter()
+                .map(|shown| shown.note.clone())
+                .collect();
+            let mut told = send_back_told(written.takes.len(), &also, &notes);
+            told.push_str(&remains_told(&written.remains));
+            told
+        }
+        _ => remains_told(&written.remains),
     };
     let signature = store.sign(signer, &told, &written.signed, &[])?;
     match store.append(&written.signed, Some(&signature), &[]) {
@@ -5728,15 +6277,15 @@ pub fn write_act_seen(
                 ..asked.clone()
             };
             let written = store.read(|db| act::written(db, &again))?;
-            if !seen(&written.notes) {
-                return Ok(None);
+            if let Err(unseen) = seen(&written) {
+                return Ok(Err(unseen));
             }
             let signature = store.sign(signer, "", &written.signed, &[])?;
             store.append(&written.signed, Some(&signature), &[])
         }
         appended => appended,
     }
-    .map(Some)
+    .map(Ok)
 }
 
 /// A note in words: `<name> <claim>@<version> paragraph <n>: <words>`,
@@ -5753,13 +6302,14 @@ pub fn note_words(note: &judge::Note) -> String {
     words
 }
 
-/// A note as an answer gives it: `note`, `claim`, `version`, `paragraph`,
-/// `selected` and `words`.
-pub fn note_json(note: &judge::Note) -> Value {
+/// A note as an answer gives it: `note`, `claim`, `version`, `correlation`,
+/// `paragraph`, `selected` and `words`.
+pub fn note_json(note: &crate::sends::SentNote) -> Value {
     json!({
-        "note": note.name,
+        "note": note.note,
         "claim": note.claim,
         "version": note.version,
+        "correlation": note.correlation,
         "paragraph": note.paragraph,
         "selected": selected_json(note.selected.as_ref()),
         "words": note.words,
@@ -5768,8 +6318,13 @@ pub fn note_json(note: &judge::Note) -> Value {
 
 /// The answer of a reject, `boom-reject/4`: the answer of a reject
 /// before, its reason null where it gives none, with `round` and `notes`.
-fn rejected_answer(versions: &[Named], ending: Ending, rejected: &Rejected) -> Answer {
-    let mut answer = closed_answer("reject", versions, &rejected.state, rejected.written.seq());
+fn rejected_answer(ending: Ending, rejected: &Rejected) -> Answer {
+    let mut answer = closed_answer(
+        "reject",
+        &rejected.versions,
+        &rejected.state,
+        rejected.written.seq(),
+    );
     let round = match ending {
         Ending::Neither => None,
         Ending::SendBack => Some("send_back"),
@@ -5779,7 +6334,11 @@ fn rejected_answer(versions: &[Named], ending: Ending, rejected: &Rejected) -> A
         answer.json["reason"] = Value::Null;
     }
     answer.json["round"] = json!(round);
-    answer.json["notes"] = Value::Array(rejected.notes.iter().map(note_json).collect());
+    answer.json["notes"] = rejected
+        .notes
+        .iter()
+        .map(|note| note_json(&crate::sends::SentNote::of(&rejected.state, note)))
+        .collect();
     if ending != Ending::Neither {
         let by = answer.json["by"].as_str().unwrap_or_default().to_owned();
         let mut words: String = answer
@@ -6027,16 +6586,16 @@ fn sends(path: &Location, after: u64) -> Result<Answer, Failure> {
 }
 
 /// `boom acts`: each act after the entry `after` that closed a version of
-/// `origin`, the oldest first, the versions of the origin that wait, and
-/// the log's last settled entry, which the reader saves as its next position
+/// `target`, an origin or a correlation id, the oldest first, the versions
+/// of it that wait, and the log's last settled entry, which the reader saves as its next position
 /// (boom-acts-gives-each-act-on-an-origins-versions-after-a-readers-position),
 /// `boom-acts/1`. It writes nothing, and refuses a position after that
 /// entry.
-fn acts(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure> {
+fn acts(path: &Location, target: &crate::round::Target, after: u64) -> Result<Answer, Failure> {
     let mut store = Store::open(path)?;
     let settled = store.settled()?;
     store.read(|conn| {
-        let read = crate::round::acts(conn, origin, after, settled)?;
+        let read = crate::round::acts(conn, target, after, settled)?;
         let head = read.head;
         if after > head {
             let last = crate::store::head_entry(conn)?.0;
@@ -6048,10 +6607,11 @@ fn acts(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure>
                 ))
             });
         }
-        let origin = origin.words();
+        let named = round_target_words(target);
+        let correlation = matches!(target, crate::round::Target::Correlation(_));
         let mut words: String = read.acts.iter().map(round_act_words).collect();
         if read.acts.is_empty() {
-            words.push_str(&format!("No act on {origin} after entry {after}.\n"));
+            words.push_str(&format!("No act on {named} after entry {after}.\n"));
         }
         let waits = named_words(&read.waits);
         if !waits.is_empty() {
@@ -6061,7 +6621,8 @@ fn acts(path: &Location, origin: &Origin, after: u64) -> Result<Answer, Failure>
         Ok(Answer {
             json: json!({
                 "format": "boom-acts/1",
-                "origin": origin,
+                "origin": (!correlation).then_some(&named),
+                "correlation": correlation.then_some(&named),
                 "after": after,
                 "head": head,
                 "stopped": conn.stopped()?,
@@ -6171,6 +6732,7 @@ fn version_json(view: &store::VersionView) -> serde_json::Map<String, Value> {
     object.insert("paths".into(), json!(view.paths));
     object.insert("proposer".into(), json!(view.proposer));
     object.insert("proposed_in".into(), json!(view.proposed_in));
+    object.insert("correlation".into(), json!(view.correlation));
     object.insert(
         "accepted_by".into(),
         json!(view.decided_by.as_ref().filter(|_| accepted)),
@@ -6198,6 +6760,9 @@ fn version_words(view: &store::VersionView) -> String {
         actor_words(&view.proposer),
         view.proposed_in
     ));
+    if let Some(id) = &view.correlation {
+        words.push_str(&format!(" with the correlation id {id}"));
+    }
     if view.status == judge::Status::Withdrawn.as_str() {
         let by = view.decided_by.as_deref().unwrap_or("its author");
         if let Some(seq) = view.decided_in {
@@ -7009,7 +7574,7 @@ fn notes_shown(state: &State, name: &str, versions: &[&str]) -> (Value, String) 
 
 /// One note as `boom show` and `boom query --elaboration` give it: its
 /// claim, its version, its paragraph, its selected words, its person, its
-/// words and its elaboration, and `open` or the version that answers it
+/// words, its elaboration and its correlation id, and `open` or the version that answers it
 /// with its answer, its JSON in the judge's one form of a note.
 fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     let shown = Shown::of(state, note);
@@ -7023,6 +7588,9 @@ fn note_shown(state: &State, note: &crate::judge::Note) -> (Value, String) {
     }
     if let Some(elaboration) = &shown.elaboration {
         words.push_str(&format!("  elaboration: {}\n", elaboration.words()));
+    }
+    if let Some(id) = &shown.correlation {
+        words.push_str(&format!("  correlation: {id}\n"));
     }
     match &shown.answer {
         Some(answer) => words.push_str(&format!(
@@ -7760,6 +8328,7 @@ fn log(path: &Location) -> Result<Answer, Failure> {
                             version,
                             answer,
                             into,
+                            ..
                         },
                     ..
                 }) = &parsed
@@ -7808,6 +8377,49 @@ fn log(path: &Location) -> Result<Answer, Failure> {
             words,
         })
     })
+}
+
+/// `boom status`: what the file of the drive says of where its rules are
+/// signed ([`crate::elsewhere`]), each of absent, stands and unreadable by
+/// its own word, and whether this computer holds a store of the drive. It
+/// answers with no store, so a program can ask before it starts an agent.
+fn status(path: &Location) -> Answer {
+    let mark = Mark::of(path);
+    let file = crate::elsewhere::file(path).display().to_string();
+    let (place, reason) = match &mark {
+        Mark::Absent => (None, None),
+        Mark::Stands(place) => (Some(place), None),
+        Mark::Unreadable(why) => (None, Some(why)),
+    };
+    let drive = &path.drive;
+    let mut words = match &mark {
+        Mark::Absent => format!(
+            "There is no file {file}, so boom takes entries for the drive {drive} on this computer.\n"
+        ),
+        Mark::Stands(place) => format!(
+            "The rules of the drive {drive} are signed on {place}, and boom takes no entry for it on this computer: {file} says so.\n"
+        ),
+        Mark::Unreadable(why) => format!(
+            "The file {file} does not read, {why}, so boom cannot tell where the rules of the drive {drive} are signed, and takes no entry for it.\n"
+        ),
+    };
+    if !path.made() {
+        words.push_str("This computer holds no store of the drive.\n");
+    }
+    Answer {
+        json: json!({
+            "format": "boom-status/1",
+            "drive": drive,
+            "store_made": path.made(),
+            "signed_elsewhere": {
+                "state": mark.word(),
+                "place": place,
+                "reason": reason,
+                "file": file,
+            },
+        }),
+        words,
+    }
 }
 
 /// `boom verify`: what [`Store::verify`] found, exit 0. Where an event
@@ -8244,6 +8856,25 @@ fn query(
     })
 }
 
+/// The outline of the whole system, or of the repository `named`, from one
+/// read of the store's tables, appending nothing
+/// (a-views-outline-is-a-claim-and-its-levels-come-from-the-view).
+fn outline(path: &Location, named: Option<&str>) -> Result<Answer, Failure> {
+    if let Some(name) = named {
+        repository::check_name(name).map_err(Failure::Refused)?;
+    }
+    Store::open(path)?.read(|conn| {
+        let outline = crate::outline::read(conn, named)?;
+        with_stopped(
+            conn,
+            Answer {
+                json: outline.json(),
+                words: outline.words(),
+            },
+        )
+    })
+}
+
 /// The rules of the repository `named`, or else of the session's, whole,
 /// from one read of the store's tables, appending nothing
 /// (boom-rules-prints-each-rule-of-a-repository-for-an-agent-to-start-with).
@@ -8364,6 +8995,92 @@ fn elaboration_notes(
                 "Boom: {count} of {}, at entry {number}\n{lines}",
                 elaboration.words()
             ),
+        })
+    })
+}
+
+/// Each version that carries the correlation id `id` and is not withdrawn,
+/// in the order proposed, those alone that an entry after `after` proposed
+/// where it is given, and each open note on a version of the id, in the
+/// order written, read as [`elaboration_notes`] reads its notes. Refused
+/// beside an argument of `beside` that was given, and with an `after` past
+/// the log.
+fn correlated(
+    path: Result<Location, Failure>,
+    id: &str,
+    after: Option<u64>,
+    beside: &[(bool, &str)],
+) -> Result<Answer, Failure> {
+    if let Some((_, flag)) = beside.iter().find(|(given, _)| *given) {
+        return Err(Failure::refused(format!(
+            "boom query takes --correlation or {flag}, and not both: a correlation id names versions, whatever they bind"
+        )));
+    }
+    let id = correlation_input("query", id)?;
+    let mut store = Store::open(&path?)?;
+    store.read(|conn| {
+        let (number, hash) = store::head_entry(conn)?;
+        if let Some(after) = after.filter(|after| *after > number) {
+            return Err(past_the_end(after, number, conn.stopped()?.as_ref()));
+        }
+        let versions: Vec<store::Correlated> = store::versions_of_correlation(conn, &id)?
+            .into_iter()
+            .filter(|found| found.status != judge::Status::Withdrawn.as_str())
+            .filter(|found| found.proposed_in > after.unwrap_or(0))
+            .collect();
+        let state = store::notes_state(conn)?;
+        let mut notes: Vec<&crate::judge::Note> = state
+            .notes
+            .values()
+            .filter(|note| state.correlation_of(note) == Some(id.as_str()))
+            .filter(|note| state.answer_of(note).is_none())
+            .collect();
+        notes.sort_by_key(|note| note.noted_in);
+        let mut words = format!(
+            "Boom: {} and {} of the correlation id {id}, at entry {number}\n",
+            plural(versions.len(), "version", "versions"),
+            plural(notes.len(), "open note", "open notes"),
+        );
+        for found in &versions {
+            words.push_str(&format!(
+                "{} {}@{} {}, proposed in entry {}: {}\n",
+                found.kind.as_str(),
+                found.name,
+                found.version,
+                found.status,
+                found.proposed_in,
+                found.statement
+            ));
+        }
+        let mut shown = Vec::with_capacity(notes.len());
+        for note in &notes {
+            let (json, note_words) = note_shown(&state, note);
+            shown.push(json);
+            words.push_str(&note_words);
+        }
+        Ok(Answer {
+            json: json!({
+                "format": "boom-query/3",
+                "repository": null,
+                "correlation": id,
+                "after": after,
+                "head": {"number": number, "hash": hash},
+                "stopped": conn.stopped()?,
+                "claims": [],
+                "versions": versions
+                    .iter()
+                    .map(|found| json!({
+                        "name": found.name,
+                        "version": found.version,
+                        "kind": found.kind.as_str(),
+                        "statement": found.statement,
+                        "status": found.status,
+                        "entry": found.proposed_in,
+                    }))
+                    .collect::<Vec<_>>(),
+                "notes": shown,
+            }),
+            words,
         })
     })
 }
@@ -8572,6 +9289,7 @@ fn import(
         )));
     }
     import::check_names(&read.records)?;
+    let correlation = env.correlation()?;
     let provenance = provenance.unwrap_or_default();
     let mut store = Store::open_to_write(path)?;
     let scope = Scope {
@@ -8606,6 +9324,7 @@ fn import(
                     repositories: vec![repository.clone()],
                     contexts: Vec::new(),
                 }),
+                correlation: correlation.clone(),
             },
         };
         let signed = entry.signed_part();

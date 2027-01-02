@@ -25,6 +25,8 @@
 // booms-judge-crate-gives-each-level-with-the-claims-that-bind-it;
 // booms-judge-crate-writes-the-signed-part-of-a-persons-act-on-a-batch;
 // a-note-takes-no-touch-and-the-end-of-a-round-takes-one).
+// The module's answers in answers/module/ are held to the module too, byte
+// for byte.
 // boom's own test holds the machine's build to the same rows, batches,
 // pages, notes, sends, book, levels and acts (tests::examples).
 // crates/judge/test-wasm.sh builds the module and names its folder in
@@ -33,7 +35,7 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const folder = process.env.BOOM_JUDGE_WASM;
@@ -174,7 +176,10 @@ function replay(events, accepter, pages, acts) {
     book: JSON.parse(judge.book("", read)),
     levels: JSON.parse(judge.levels(read)),
     acts: acts.map(({ asked }) => {
-      const given = JSON.parse(judge.act(JSON.stringify(asked), read));
+      // An example gives what a person signs, and none of what they read
+      // before it.
+      const { signed, signed_data } = JSON.parse(judge.act(JSON.stringify(asked), read));
+      const given = { signed, signed_data };
       // The judge gives the authors of an act on claims alone.
       if ("intent" in asked) return { asked, ...given };
       return { asked, ...given, authors: JSON.parse(judge.authors(given.signed, read)) };
@@ -212,6 +217,7 @@ function batchesBySql(db) {
         proposer: JSON.parse(row.proposer),
         repositories: JSON.parse(row.repositories),
         refused: row.refused,
+        correlation: row.correlation,
         versions: versions.filter(({ status }) => status === "proposed"),
         accepted: versions.filter(({ status }) => status === "accepted"),
         closed: versions.filter(({ status }) => !["proposed", "accepted"].includes(status)),
@@ -220,7 +226,7 @@ function batchesBySql(db) {
     });
   const closed = db
     .query(
-      "SELECT shape, claim, version, kind, title, act, number, person, at, reason FROM closed_batches ORDER BY number, position",
+      "SELECT shape, claim, version, kind, title, act, number, person, at, reason, correlation FROM closed_batches ORDER BY number, position",
     )
     .all();
   return { waiting, closed };
@@ -281,9 +287,9 @@ function levelsBySql(db) {
  * in the form of the module's page without the words of a paragraph.
  */
 function pageBySql(db, claim, version) {
-  const { kind, term } = db
+  const { kind, term, correlation } = db
     .query(
-      "SELECT claims.kind, claims.term FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
+      "SELECT claims.kind, claims.term, versions.correlation FROM versions JOIN claims ON claims.name = versions.name AND claims.term = versions.term WHERE versions.name = ? AND versions.version = ?",
     )
     .get(claim, version);
   const included = db
@@ -309,6 +315,7 @@ function pageBySql(db, claim, version) {
     claim,
     kind,
     version,
+    correlation,
     paragraphs: db
       .query(
         "SELECT number, kind, fingerprint, html FROM page_paragraphs WHERE claim = ? AND version = ? ORDER BY number",
@@ -804,7 +811,13 @@ describe("the WebAssembly judge", () => {
       ),
     );
     db.close();
-    expect(Object.keys(given).sort()).toEqual(["signed", "signed_data"]);
+    expect(Object.keys(given).sort()).toEqual([
+      "remains",
+      "rests_on_closed",
+      "signed",
+      "signed_data",
+      "takes",
+    ]);
     expect(given.signed_data).toMatch(/^[A-Za-z0-9_-]+$/);
     const signedData = Buffer.from(given.signed_data, "base64url");
     const hash = createHash("sha512").update(given.signed).digest();
@@ -867,7 +880,7 @@ describe("the WebAssembly judge", () => {
       {
         "a batch that waits no more": "Error: the batch of prices-are-final@f6f9d030f4ae waits no more",
         "a field of another form": "Error: the act is not as boom reads it: invalid type: integer \`3\`, expected a string",
-        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
+        "a field that it does not read": "Error: the act is not as boom reads it: unknown field \`key\`, expected one of \`act\`, \`claim\`, \`version\`, \`alone\`, \`correlation\`, \`person\`, \`at\`, \`fixed\`, \`reason\`",
         "a reason with an accept": "Error: an accept gives no reason",
         "a time that is not a whole number": "Error: at is a time in seconds, a whole number of 0 or more: 1.5 is not",
         "an entry that is not a whole number": "Error: fixed is the number of an entry, a whole number of 0 or more: -1 is not",
@@ -897,7 +910,7 @@ describe("the WebAssembly judge", () => {
       reader(db),
     );
     db.close();
-    expect(JSON.parse(listed)).toEqual({ signed, signed_data });
+    expect(JSON.parse(listed)).toMatchObject({ signed, signed_data });
   });
 
   test("answers two batches in one act: accepted at once, and sent back with a note each", () => {
@@ -924,6 +937,134 @@ describe("the WebAssembly judge", () => {
     const notes = example.waiting.flatMap((batch) => batch.notes.map(({ note }) => note));
     expect(notes.length).toBe(2);
     expect(back).toMatchObject({ act: "rejected", round: "send_back", versions, notes });
+  });
+
+  test("gives the correlation id of a version on its page, and null for a version with none", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const db = loaded(example.events);
+    const pages = example.pages.map((page) => ({
+      page,
+      given: JSON.parse(judge.narrative(page.claim, page.version, address, reader(db))),
+    }));
+    const { claim, version } = example.tables.versions
+      .map(({ name, version, correlation }) => ({ claim: name, version, correlation }))
+      .find(({ correlation }) => correlation === null);
+    const none = JSON.parse(judge.narrative(claim, version, address, reader(db)));
+    db.close();
+    expect(pages.some(({ page }) => typeof page.correlation === "string")).toBe(true);
+    for (const { page, given } of pages) {
+      expect(given.correlation).toBe(page.correlation);
+    }
+    expect(none.correlation).toBe(null);
+  });
+
+  test("answers an elaboration's batch by its correlation id, alone and in a list, and refuses an id with no such batch", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const db = loaded(example.events);
+    const act = (named) =>
+      judge.act(
+        JSON.stringify({
+          act: "accept",
+          person: example.accepter,
+          at: JSON.parse(last.args.signed).at,
+          fixed: last.number,
+          ...named,
+        }),
+        reader(db),
+      );
+    const { correlation } = batch;
+    const alone = JSON.parse(act({ correlation }));
+    const listed = JSON.parse(act({ batches: [{ correlation }] }));
+    expect(() => act({ correlation: "run-z" })).toThrow("run-z");
+    db.close();
+    expect(listed).toEqual(alone);
+    expect(batch.versions.length).toBeGreaterThan(1);
+    expect(JSON.parse(alone.signed)).toMatchObject({
+      act: "accepted",
+      versions: batch.versions.map(({ claim, version }) => ({ name: claim, version })),
+    });
+  });
+
+  test("answers one version of an elaboration's batch alone, and sends back its narrative with it", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const rule = batch.versions.find(({ kind }) => kind === "invariant");
+    const story = batch.versions.find(({ kind }) => kind === "narrative");
+    const alone = ({ claim, version }) => ({ claim, version, alone: true });
+    const db = loaded(example.events);
+    const named = (act, asked) => {
+      const given = judge.act(
+        JSON.stringify({
+          act,
+          person: example.accepter,
+          at: JSON.parse(last.args.signed).at,
+          fixed: last.number,
+          ...asked,
+        }),
+        reader(db),
+      );
+      const { versions, name, version } = JSON.parse(JSON.parse(given).signed);
+      return versions ?? [{ name, version }];
+    };
+    const of = ({ claim, version }) => ({ name: claim, version });
+    const accepted = named("accept", alone(rule));
+    const listed = named("accept", { batches: [alone(rule)] });
+    const dropped = named("drop", { ...alone(rule), reason: "Not now." });
+    const back = named("send_back", alone(rule));
+    expect(() => named("accept", { ...alone(rule), correlation: batch.correlation })).toThrow(
+      "a version alone",
+    );
+    db.close();
+    expect(accepted).toEqual([of(rule)]);
+    expect(listed).toEqual([of(rule)]);
+    expect(dropped).toEqual([of(rule)]);
+    expect(back).toEqual([of(rule), of(story)]);
+  });
+
+  test("says beside the signed part what an act takes with a version, and what goes on waiting", () => {
+    const example = examples.find((one) => one.name === "correlation-ids");
+    const last = example.events.at(-1);
+    const batch = example.waiting.find(({ shape }) => shape === "elaboration");
+    const rule = batch.versions.find(({ kind }) => kind === "invariant");
+    const story = batch.versions.find(({ kind }) => kind === "narrative");
+    const target = ({ claim, version }) => `${claim}@${version}`;
+    const waits = ({ claim, version, kind }, why) => ({ claim, version, kind, why });
+    const beside = (named, why, notes = []) => ({ ...waits(named, why), notes });
+    const db = loaded(example.events);
+    const act = (ending, { claim, version }) =>
+      JSON.parse(
+        judge.act(
+          JSON.stringify({
+            act: ending,
+            claim,
+            version,
+            alone: true,
+            person: example.accepter,
+            at: JSON.parse(last.args.signed).at,
+            fixed: last.number,
+            ...(ending === "accept" ? {} : { reason: "Not now." }),
+          }),
+          reader(db),
+        ),
+      );
+    const accept = act("accept", story);
+    const back = act("send_back", rule);
+    const drop = act("drop", rule);
+    db.close();
+    expect(accept.takes).toEqual([
+      beside(story, null),
+      beside(rule, `${target(story)} includes it`),
+    ]);
+    expect(back.takes).toEqual([
+      beside(rule, null),
+      beside(story, `it includes ${target(rule)}, which is sent back`, batch.notes),
+    ]);
+    expect(back.remains).toEqual([]);
+    expect(drop.takes).toEqual([beside(rule, null)]);
+    expect(drop.remains).toEqual([waits(story, `it includes ${target(rule)}`)]);
   });
 
   test("refuses an act on several batches for one of them, naming it, and gives nothing to sign", () => {
@@ -967,8 +1108,9 @@ describe("the WebAssembly judge", () => {
       "one that Boom refuses": `${named(refused)}: Boom refuses this accept: ${named(closed).slice("the batch of ".length)} is rejected; its author proposes a new version that names the current one`,
       "one named twice": `${named(waits)} is named twice: an act names each batch one time`,
       "no batch": "an act names a batch: this one names none",
-      "another shape": "a batch's shape is narrative, revision or ruling: card is not",
-      "a batch with no version": "the act is not as boom reads it: missing field `version`",
+      "another shape": "a batch's shape is elaboration, narrative, revision or ruling: card is not",
+      "a batch with no version":
+        "a batch is named by its head's claim and version, or by its correlation alone",
       "a head beside the batches":
         "the act is not as boom reads it: unknown field `claim`, expected one of `act`, `batches`, `person`, `at`, `fixed`, `reason`",
       "a reason with an accept": "an accept gives no reason",
@@ -989,6 +1131,8 @@ describe("the WebAssembly judge", () => {
       "a split that makes no intent": { ...asked, act: "split" },
       "a reason, which no act on an intent takes": { ...asked, reason: "Not now." },
       "a state that does not allow the act": { ...asked, act: "done" },
+      "what an accept starts, in no digest": { ...asked, starts: "A faster checkout" },
+      "what a reject starts": { ...asked, act: "reject", starts: "9a".repeat(32) },
     };
     const db = loaded(example.events);
     const answers = Object.fromEntries(
@@ -1004,14 +1148,57 @@ describe("the WebAssembly judge", () => {
     db.close();
     expect(answers).toMatchInlineSnapshot(`
       {
-        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`",
+        "a reason, which no act on an intent takes": "Error: the act is not as boom reads it: unknown field \`reason\`, expected one of \`act\`, \`intent\`, \`version\`, \`person\`, \`at\`, \`fixed\`, \`into\`, \`starts\`",
         "a split that makes no intent": "Error: a split makes two intents: this one makes 0",
         "a state that does not allow the act": "Error: the intent returns-within-a-month is proposed: only an intent in progress is marked done",
-        "another act": "Error: an act on an intent is accept, reject, split, done, reopen or cancel: drop is not",
+        "another act": "Error: an act on an intent is propose, accept, reject, split, done, reopen or cancel: drop is not",
         "intents to make with an accept": "Error: only a split names the intents it makes: this act is accept",
         "no intent": "Error: the act has no claim",
+        "what a reject starts": "Error: only an accept names what it starts: this act is reject",
+        "what an accept starts, in no digest": "Error: an accept names what it starts by its digest, 64 lowercase hexadecimal characters: starts is not",
       }
     `);
+  });
+
+  test("gives a member's own new intent to sign, or the intent that stands with its words", () => {
+    const example = examples.find((one) => one.name === "intents");
+    const asked = {
+      act: "propose",
+      subject: "Each refund reaches its buyer within a day.",
+      body: "A buyer waits a day.\n",
+      person: example.accepter,
+      at: 1763424000,
+      fixed: example.events.at(-1).number,
+    };
+    const db = loaded(example.events);
+    const act = (fields) =>
+      JSON.parse(judge.act(JSON.stringify({ ...asked, ...fields }), reader(db)));
+    const given = act({});
+    const stands = act({ subject: "a buyer returns  an order within a month." });
+    expect(() => act({ subject: "" })).toThrow("this one is empty");
+    expect(() => act({ version: given.version })).toThrow("unknown field `version`");
+    db.close();
+    const { intent, ...entry } = JSON.parse(given.signed);
+    const body = createHash("sha256").update(asked.body).digest("hex");
+    expect(entry).toMatchObject({
+      act: "intent_proposed",
+      at: asked.at,
+      actor: { person: asked.person },
+    });
+    expect(intent).toEqual({
+      name: "each-refund-reaches-its-buyer-within-a-day",
+      version: given.version,
+      base: null,
+      subject: asked.subject,
+      body,
+    });
+    expect([given.intent, given.body]).toEqual([intent.name, body]);
+    const hash = createHash("sha512").update(given.signed).digest();
+    expect(Buffer.from(given.signed_data, "base64url").subarray(-64)).toEqual(hash);
+    const { name, version } = example.tables.intent_versions.find(
+      (row) => row.name === "returns-within-a-month",
+    );
+    expect(stands).toEqual({ stands: { intent: name, version, state: "proposed" } });
   });
 
   test("gives no bytes to sign where its host says that an event stopped the tables", () => {
@@ -1140,6 +1327,132 @@ describe("the WebAssembly judge", () => {
     `);
   });
 
+  // Made up, and joined here so that no file of the tree holds a secret's
+  // form.
+  const token = ["ghp_", "0a1B2c3D4e5F6g7H8i9J", "0k1L2m3N4o5P6q7R"].join("");
+  const run40 = ["aB3dE5fG7hJ9kL2mN4pQ", "6rS8tU1vW3xY5zA7bC9d"].join("");
+  const line = (word) => `-----${word} PRIVATE ${"KEY"}-----`;
+  const privateKey = [line("BEGIN"), "bm90IGEga2V5", "bm9uZQ==", line("END")].join("\n");
+
+  // An act of each form that takes words, and a note, each with the fields
+  // that hold them and the example that it is asked of.
+  const written = () => {
+    const at = { person: "ada", at: 1763424000 };
+    const several = examples.find((one) => one.name === "several-batches");
+    const batches = several.waiting.map(({ claim, version }) => ({ claim, version }));
+    const intents = examples.find((one) => one.name === "intents");
+    const split = intents.acts.find(({ asked }) => asked.act === "split").asked;
+    const { events, at: place, asked: note } = firstNote();
+    const act = (example, asked) => ({ call: "act", events: example.events, asked });
+    const propose = { act: "propose", subject: "Refunds are quick.", ...at, fixed: 15 };
+    return {
+      "a new intent": {
+        ...act(intents, { ...propose, intent: "refunds-are-quick", body: "In a day." }),
+        fields: ["/subject", "/body", "/intent"],
+      },
+      "a split": {
+        ...act(intents, split),
+        fields: ["/into/0/subject", "/into/1/subject", "/into/1/name"],
+      },
+      "a send back": {
+        ...act(several, { act: "send_back", ...batches[0], ...at, fixed: 14, reason: "No." }),
+        fields: ["/reason"],
+      },
+      "a drop of two": {
+        ...act(several, { act: "drop", batches, ...at, fixed: 14, reason: "No." }),
+        fields: ["/reason"],
+      },
+      "a note": {
+        call: "note",
+        events: events.slice(0, place),
+        asked: note,
+        fields: ["/words", "/selected"],
+      },
+    };
+  };
+
+  /** `asked` with `value` at the JSON Pointer `field`. */
+  const having = (asked, field, value) => {
+    const changed = structuredClone(asked);
+    const steps = field.split("/").slice(1);
+    const last = steps.pop();
+    steps.reduce((held, step) => held[step], changed)[last] = value;
+    return changed;
+  };
+
+  const forms = {
+    "a token with a known opening": token,
+    "a long run of mixed characters": run40,
+    "a private key": privateKey,
+  };
+  for (const [name, { fields }] of Object.entries(written())) {
+    for (const field of fields) {
+      test(`refuses ${name} that holds a secret in ${field}, naming its place and no part of it`, () => {
+        const { call, events, asked } = written()[name];
+        const db = loaded(events);
+        for (const [form, secret] of Object.entries(forms)) {
+          const words = `Für 🛒 on\nline two: ${secret} and more`;
+          let refusal;
+          try {
+            judge[call](JSON.stringify(having(asked, field, words)), reader(db));
+          } catch (error) {
+            refusal = error;
+          }
+          expect(refusal).toBeInstanceOf(Error);
+          const from = words.indexOf(secret);
+          const place = { field, line: 2, from, to: from + secret.length, form };
+          expect(refusal.secret).toEqual(place);
+          expect(words.slice(refusal.secret.from, refusal.secret.to)).toBe(secret);
+          expect(refusal.message).toBe(
+            `the ${call} holds a secret in the field \`${field}\`, on line 2: ${form}. Take it out, and replace the secret where it is in use`,
+          );
+          const given = `${refusal.message} ${refusal.stack} ${JSON.stringify(refusal.secret)}`;
+          // A private key's first and last lines are its form, and no secret.
+          const kept = secret === privateKey ? "bm90IGEga2V5" : secret;
+          for (let at = 0; at + 8 <= kept.length; at++) {
+            expect(given).not.toContain(kept.slice(at, at + 8));
+          }
+        }
+        db.close();
+      });
+    }
+  }
+
+  test("takes words with a path, a branch's name, a digest with its label or a shortened token", () => {
+    const { call, events, asked } = written()["a new intent"];
+    const db = loaded(events);
+    const words = [
+      "It is in /Users/ada/work/till.rs.",
+      "On fix/2026-12-29--Boom-reads-each-page-of-the-book-anew.",
+      `SHA256:${run40}abc`,
+      `Such as ${token.slice(0, 8)}…`,
+    ];
+    for (const body of words) {
+      const given = JSON.parse(judge[call](JSON.stringify({ ...asked, body }), reader(db)));
+      expect(given.body).toBe(createHash("sha256").update(body).digest("hex"));
+    }
+    db.close();
+  });
+
+  test("tells a refusal for a secret from each other refusal, and repeats no value of another form", () => {
+    const { call, events, asked } = written()["a send back"];
+    const db = loaded(events);
+    const refusal = (fields) => {
+      try {
+        return judge[call](JSON.stringify({ ...asked, ...fields }), reader(db));
+      } catch (error) {
+        return error;
+      }
+    };
+    expect(refusal({ version: "000000000000" })).not.toHaveProperty("secret");
+    expect(refusal({ reason: [token] }).secret.field).toBe("/reason/0");
+    // An id names a batch and is in no signed part, so the machine takes it.
+    const { claim: _, version: __, ...rest } = asked;
+    const byId = JSON.stringify({ ...rest, correlation: run40 });
+    expect(() => judge[call](byId, reader(db))).toThrow("does not wait");
+    db.close();
+  });
+
   test("gives the authors of an act: its person, each version with its author, and whether the person proposed one", () => {
     const example = examples.find((one) => one.name === "claims");
     const [act] = example.acts;
@@ -1251,4 +1564,52 @@ describe("the WebAssembly judge", () => {
       }
     `);
   });
+});
+
+/**
+ * The calls of the module whose answers answers/module/ holds, each its
+ * file, the example whose events the tables hold, the function and its
+ * arguments, `with`, or the number of the event that is its argument, which
+ * the tables then hold each event before. `joined` gives fields of its first
+ * argument in parts, joined here so that no file of the tree holds a secret's
+ * form. boom's program that makes the files reads the same list (crates/boom/examples/answers/main.rs).
+ */
+const calls = JSON.parse(readFileSync(join(import.meta.dir, "../../answers.json"), "utf8"));
+const answersFolder = join(import.meta.dir, "../../../../answers/module");
+
+/**
+ * What the module gives for a call of `calls`, or the words of the error that
+ * it throws, as `text`, and the error's `secret`, where it has one, as JSON
+ * text.
+ */
+function answered({ example: name, call, with: given = [], joined = {}, event }) {
+  const { events } = examples.find((example) => example.name === name);
+  const held = event === undefined ? events : events.filter(({ number }) => number < event);
+  const values = event === undefined ? structuredClone(given) : [events[held.length]];
+  for (const [field, parts] of Object.entries(joined)) {
+    values[0][field] = parts.join("");
+  }
+  const args = values.map((value) => (typeof value === "string" ? value : JSON.stringify(value)));
+  const db = loaded(held);
+  try {
+    // Of the functions listed, these two read no table.
+    const reads = call === "tables" || call === "stopped" ? [] : [reader(db)];
+    return { text: judge[call](...args, ...reads) };
+  } catch (error) {
+    return { text: error.message, secret: error.secret && JSON.stringify(error.secret) };
+  } finally {
+    db.close();
+  }
+}
+
+describe("the module's answers that Boom keeps", () => {
+  for (const call of calls) {
+    test(`gives answers/module/${call.file}`, () => {
+      const { text, secret } = answered(call);
+      expect(text).toBe(readFileSync(join(answersFolder, call.file), "utf8"));
+      const place = join(answersFolder, call.file.replace(/\.thrown\.txt$/, ".thrown.json"));
+      const kept = call.file.endsWith(".thrown.txt") && existsSync(place);
+      expect(secret).toBe(kept ? readFileSync(place, "utf8") : undefined);
+    });
+  }
 });

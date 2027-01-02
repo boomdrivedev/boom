@@ -1,6 +1,6 @@
 //! What `boom host` says of its work, one line at a time on its standard
 //! error, as flume host says its own: each line starts with its time in
-//! UTC and `boom host:`. A command that starts `boom host` gives it the
+//! UTC and `boom host:`. A command that wakes `boom host` gives it the
 //! log `host.log` in the folder of boom's stores, and keeps the log of the
 //! `boom host` before it as `host.log.1`, as sluice keeps its host's log
 //! (each-line-of-flume-host-about-the-cloud-starts-with-its-utc-time).
@@ -14,7 +14,8 @@
 //! disk.
 
 use std::collections::HashMap;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -25,6 +26,7 @@ use tokio::time::Instant;
 use weir_resident::health::{CloudSync, SyncHealth};
 
 use crate::db::Stopped;
+use crate::elsewhere::Mark;
 use crate::Failure;
 
 /// The log of `boom host` in the folder of boom's stores.
@@ -71,15 +73,16 @@ pub fn utc(at: OffsetDateTime) -> String {
 
 /// The log of a `boom host` that a command starts for the folder `folder`
 /// of boom's stores, opened to append: `host.log` in the folder. Where no
-/// `boom host` holds the folder's lock and the log holds anything, the
-/// log is first kept as `host.log.1`, in place of the one before it. A
-/// log that a `boom host` still writes is never moved, since that host
-/// holds the lock, and an empty log is the next host's own.
+/// `boom host` holds the folder's lock and the log holds a line of a
+/// `boom host`, the log is first kept as `host.log.1`, in place of the one
+/// before it. A log that a `boom host` still writes is never moved, since
+/// that host holds the lock. An empty log is the next host's own, and so is
+/// one with the lines of wakes alone, so wakes that a service manager refuses
+/// push no host's log out.
 pub fn take(folder: &Path) -> Result<std::fs::File, Failure> {
     let log = folder.join(LOG);
     if let Ok(lock) = crate::host::lock(folder) {
-        let held = std::fs::metadata(&log).is_ok_and(|meta| meta.len() > 0);
-        if held {
+        if holds_a_hosts_line(&log) {
             std::fs::rename(&log, folder.join(PREVIOUS_LOG)).map_err(|error| {
                 Failure::not_run(format!(
                     "the log {} could not be kept: {error}",
@@ -92,6 +95,7 @@ pub fn take(folder: &Path) -> Result<std::fs::File, Failure> {
     std::fs::OpenOptions::new()
         .create(true)
         .append(true)
+        .mode(0o600)
         .open(&log)
         .map_err(|error| {
             Failure::not_run(format!(
@@ -101,11 +105,45 @@ pub fn take(folder: &Path) -> Result<std::fs::File, Failure> {
         })
 }
 
+/// Whether the log `log` holds a line that no wake of weir-resident's wrote
+/// before a `boom host` ran.
+fn holds_a_hosts_line(log: &Path) -> bool {
+    hosts_lines(log).next().is_some()
+}
+
+/// The last line that a `boom host` wrote to the log `log`, where one did.
+pub(crate) fn last_words(log: &Path) -> Option<String> {
+    let last = hosts_lines(log)
+        .filter(|line| !line.trim().is_empty())
+        .last()?;
+    Some(last.trim().to_owned())
+}
+
+/// The lines of the log `log` that no wake of weir-resident's wrote before a
+/// `boom host` ran.
+fn hosts_lines(log: &Path) -> impl Iterator<Item = String> {
+    let of_a_wake = |line: &String| {
+        [" boom host: woken by ", " boom host: started no resident: "]
+            .iter()
+            .any(|words| line.contains(words))
+    };
+    std::fs::File::open(log)
+        .into_iter()
+        .flat_map(|file| {
+            BufReader::new(file)
+                .split(b'\n')
+                .map_while(Result::ok)
+                .map(|line| String::from_utf8_lossy(&line).into_owned())
+        })
+        .filter(move |line| !of_a_wake(line))
+}
+
 /// What `boom host` last said of each drive's sync and of each drive's
 /// files, so that it says only what changed, and a failure again in the
 /// same words only after [`SAID_AGAIN_AFTER`].
 #[derive(Default)]
 pub struct Heard {
+    marks: HashMap<String, Mark>,
     syncs: HashMap<String, CloudSync>,
     failures: HashMap<(String, &'static str), (String, Instant)>,
     stops: HashMap<String, Stopped>,
@@ -126,6 +164,31 @@ impl Heard {
         let line = format!("the store of the drive {drive}: {}", stopped.words());
         self.stops.insert(drive.to_owned(), stopped);
         Some(line)
+    }
+
+    /// The line that says where the rules of `drive` are signed, where
+    /// `mark` is another than the last look's
+    /// ([`crate::elsewhere`]). A drive that never had a file has nothing to
+    /// say, and one whose file is gone does.
+    pub fn mark(&mut self, drive: &str, mark: Mark) -> Option<String> {
+        let before = self
+            .marks
+            .insert(drive.to_owned(), mark.clone())
+            .unwrap_or(Mark::Absent);
+        if before == mark {
+            return None;
+        }
+        Some(match mark {
+            Mark::Stands(place) => format!(
+                "the rules of the drive {drive} are signed on {place}: its store takes no entry from this computer"
+            ),
+            Mark::Unreadable(why) => format!(
+                "the file that says where the rules of the drive {drive} are signed does not read, {why}: its store takes no entry from this computer"
+            ),
+            Mark::Absent => format!(
+                "the file that said where the rules of the drive {drive} are signed is gone: its store takes entries from this computer"
+            ),
+        })
     }
 
     /// The lines that say what changed in the sync of `drive` since the

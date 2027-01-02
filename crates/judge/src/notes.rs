@@ -18,6 +18,9 @@ pub struct Shown {
     /// The elaboration that the version it is on came from, where that
     /// version's origin names one.
     pub elaboration: Option<Origin>,
+    /// The correlation id of the version it is on, where that version has
+    /// one: the run of work that made it.
+    pub correlation: Option<String>,
     /// The version that answers it and its words; none while it is open.
     pub answer: Option<Answered>,
 }
@@ -33,11 +36,12 @@ pub struct Answered {
 }
 
 impl Shown {
-    /// `note` as shown, its elaboration and its answer read from `state`.
+    /// `note` as shown, its elaboration, its correlation id and its answer read from `state`.
     pub fn of(state: &State, note: &Note) -> Shown {
         Shown {
             note: note.clone(),
             elaboration: state.elaboration_of(note).cloned(),
+            correlation: state.correlation_of(note).map(str::to_owned),
             answer: state.answer_of(note).map(|(by, words)| Answered {
                 version: by.proposal.version.clone(),
                 words: words.to_owned(),
@@ -52,7 +56,7 @@ impl Shown {
 
     /// The note as JSON: `note`, `claim`, `version`, `paragraph`,
     /// `fingerprint`, `selected`, `person`, `words`, `at`, `entry`, the
-    /// entry that holds it, `elaboration`, `status`, `open` or
+    /// entry that holds it, `elaboration`, `correlation`, `status`, `open` or
     /// `answered`, and `answer`, its `version` and `words`, each null
     /// where it holds none.
     pub fn json(&self) -> Value {
@@ -69,6 +73,7 @@ impl Shown {
             "at": note.at,
             "entry": note.noted_in,
             "elaboration": self.elaboration.as_ref().map(elaboration_json),
+            "correlation": self.correlation,
             "status": if self.open() { "open" } else { "answered" },
             "answer": self.answer.as_ref().map(|answer| json!({
                 "version": answer.version,

@@ -66,11 +66,23 @@ tasks:
     inputs: ['/structure/**/*', '/devenv.nix', '/devenv.lock']
     tags: [check-static]
     options: {runFromWorkspaceRoot: true}
-  # No layer's tag, which a bolt requires too: main alone requires this task,
-  # by its name (each-pin-on-main-is-on-its-dependency-channel).
+  # No layer's tag, so no gate requires it by one: .config/sluice.toml says
+  # when main's gate names it. Its inputs are each lock and each manifest that
+  # headwater reads a pin from, so a change of any of them runs it.
   pins:
     command: 'headwater check'
-    inputs: ['/devenv.yaml', '/devenv.lock', '/.config/headwater.toml']
+    inputs:
+      - '/.config/headwater.toml'
+      - '/devenv.yaml'
+      - '/devenv.lock'
+      - '/flake.nix'
+      - '/flake.lock'
+      - '/Cargo.toml'
+      - '/crates/*/Cargo.toml'
+      - '/Cargo.lock'
+      - '/site/package.json'
+      - '/site/bun.lock'
+      - '/.github/workflows/*.yml'
     options: {runFromWorkspaceRoot: true}
   # Reads boom's store, outside the tree, so it never replays.
   terms:

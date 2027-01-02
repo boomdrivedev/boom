@@ -210,7 +210,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"decision\",\"version\":\"c152f78a7753\",\"base\":null,\"statement\":\"Amounts are kept in cents.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}"
+        "proposal": "{\"name\":\"amounts-in-cents\",\"kind\":\"decision\",\"version\":\"c152f78a7753\",\"base\":null,\"statement\":\"Amounts are kept in cents.\",\"body\":\"cac1031b762a77424d3c9947eb9f01df6dbce7cd42c054e410281fc612f2cc4c\"}",
+        "correlation": null
       },
       {
         "name": "boom-end-to-end",
@@ -229,7 +230,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"5ca961797ac6\",\"base\":null,\"statement\":\"Boom, end to end\",\"body\":\"803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b\",\"origin\":[{\"elaboration\":{\"repository\":\"boom\",\"name\":\"notes-reach-the-work\"}}]}"
+        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"5ca961797ac6\",\"base\":null,\"statement\":\"Boom, end to end\",\"body\":\"803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b\",\"origin\":[{\"elaboration\":{\"repository\":\"boom\",\"name\":\"notes-reach-the-work\"}}]}",
+        "correlation": null
       },
       {
         "name": "status-read-from-events",
@@ -248,7 +250,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}"
+        "proposal": "{\"name\":\"status-read-from-events\",\"kind\":\"invariant\",\"version\":\"febbd1c3e80e\",\"base\":null,\"statement\":\"A record never holds its status.\",\"body\":null}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -494,6 +497,7 @@
         "chapter": "",
         "section": "",
         "place": null,
+        "heading": null,
         "version": "5ca961797ac6",
         "title": "Boom, end to end",
         "status": "accepted",
@@ -501,6 +505,7 @@
         "body": null
       }
     ],
+    "book_headings": [],
     "levels": [
       {
         "level": "system",
@@ -668,7 +673,7 @@
         "paragraph": 0,
         "entry": 6,
         "open": 1,
-        "shown": "{\"note\":\"5ce5a35fb4e9\",\"claim\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\",\"paragraph\":0,\"fingerprint\":\"46c3b6f4feb2\",\"selected\":{\"words\":\"its status\",\"before\":\"A record never holds \",\"after\":\".\"},\"person\":\"chuck\",\"words\":\"Say which record.\",\"at\":1763424000,\"entry\":6,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+        "shown": "{\"note\":\"5ce5a35fb4e9\",\"claim\":\"status-read-from-events\",\"version\":\"febbd1c3e80e\",\"paragraph\":0,\"fingerprint\":\"46c3b6f4feb2\",\"selected\":{\"words\":\"its status\",\"before\":\"A record never holds \",\"after\":\".\"},\"person\":\"chuck\",\"words\":\"Say which record.\",\"at\":1763424000,\"entry\":6,\"elaboration\":null,\"correlation\":null,\"status\":\"open\",\"answer\":null}"
       },
       {
         "note": "661e181231e9",
@@ -677,7 +682,7 @@
         "paragraph": 0,
         "entry": 11,
         "open": 1,
-        "shown": "{\"note\":\"661e181231e9\",\"claim\":\"amounts-in-cents\",\"version\":\"c152f78a7753\",\"paragraph\":0,\"fingerprint\":\"85d2fcd34ea2\",\"selected\":null,\"person\":\"chuck\",\"words\":\"Say which amounts.\",\"at\":1763424000,\"entry\":11,\"elaboration\":null,\"status\":\"open\",\"answer\":null}"
+        "shown": "{\"note\":\"661e181231e9\",\"claim\":\"amounts-in-cents\",\"version\":\"c152f78a7753\",\"paragraph\":0,\"fingerprint\":\"85d2fcd34ea2\",\"selected\":null,\"person\":\"chuck\",\"words\":\"Say which amounts.\",\"at\":1763424000,\"entry\":11,\"elaboration\":null,\"correlation\":null,\"status\":\"open\",\"answer\":null}"
       },
       {
         "note": "b3e3188aeb82",
@@ -686,7 +691,7 @@
         "paragraph": 2,
         "entry": 7,
         "open": 1,
-        "shown": "{\"note\":\"b3e3188aeb82\",\"claim\":\"boom-end-to-end\",\"version\":\"5ca961797ac6\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"chuck\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":7,\"elaboration\":{\"repository\":\"boom\",\"name\":\"notes-reach-the-work\",\"reference\":\"elaboration:boom/notes-reach-the-work\"},\"status\":\"open\",\"answer\":null}"
+        "shown": "{\"note\":\"b3e3188aeb82\",\"claim\":\"boom-end-to-end\",\"version\":\"5ca961797ac6\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"chuck\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":7,\"elaboration\":{\"repository\":\"boom\",\"name\":\"notes-reach-the-work\",\"reference\":\"elaboration:boom/notes-reach-the-work\"},\"correlation\":null,\"status\":\"open\",\"answer\":null}"
       }
     ],
     "page_relationships": [],
@@ -738,7 +743,8 @@
         "act": "accepted",
         "person": "chuck",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 5,
@@ -751,7 +757,8 @@
         "act": "accepted",
         "person": "chuck",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 10,
@@ -764,7 +771,8 @@
         "act": "accepted",
         "person": "chuck",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       }
     ],
     "map_repositories": [],
@@ -855,6 +863,7 @@
       "claim": "status-read-from-events",
       "version": "febbd1c3e80e",
       "kind": "invariant",
+      "correlation": null,
       "title": "A record never holds its status.",
       "act": "accepted",
       "number": 3,
@@ -867,6 +876,7 @@
       "claim": "boom-end-to-end",
       "version": "5ca961797ac6",
       "kind": "narrative",
+      "correlation": null,
       "title": "Boom, end to end",
       "act": "accepted",
       "number": 5,
@@ -879,6 +889,7 @@
       "claim": "amounts-in-cents",
       "version": "c152f78a7753",
       "kind": "decision",
+      "correlation": null,
       "title": "Amounts are kept in cents.",
       "act": "accepted",
       "number": 10,
@@ -892,6 +903,7 @@
       "claim": "status-read-from-events",
       "kind": "invariant",
       "version": "febbd1c3e80e",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -917,6 +929,7 @@
               "at": 1763424000,
               "entry": 6,
               "elaboration": null,
+              "correlation": null,
               "status": "open",
               "answer": null
             }
@@ -930,6 +943,7 @@
       "claim": "boom-end-to-end",
       "kind": "narrative",
       "version": "5ca961797ac6",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -973,6 +987,7 @@
                 "name": "notes-reach-the-work",
                 "reference": "elaboration:boom/notes-reach-the-work"
               },
+              "correlation": null,
               "status": "open",
               "answer": null
             }
@@ -1013,6 +1028,7 @@
       "claim": "amounts-in-cents",
       "kind": "decision",
       "version": "c152f78a7753",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1034,6 +1050,7 @@
               "at": 1763424000,
               "entry": 11,
               "elaboration": null,
+              "correlation": null,
               "status": "open",
               "answer": null
             }
@@ -1134,7 +1151,8 @@
       "selected": null,
       "words": "Say which amounts.",
       "person": "chuck",
-      "elaboration": null
+      "elaboration": null,
+      "correlation": null
     }
   ],
   "sends": [
@@ -1155,7 +1173,8 @@
           },
           "words": "Say which record.",
           "person": "chuck",
-          "elaboration": null
+          "elaboration": null,
+          "correlation": null
         },
         {
           "note": "b3e3188aeb82",
@@ -1169,7 +1188,8 @@
             "repository": "boom",
             "name": "notes-reach-the-work",
             "reference": "elaboration:boom/notes-reach-the-work"
-          }
+          },
+          "correlation": null
         }
       ]
     }

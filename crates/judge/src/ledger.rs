@@ -86,12 +86,18 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("contexts"))
             .column(text("imported").nullable())
             .column(text("proposal"))
+            // The correlation id of the entry that proposed the version:
+            // the run of work that made it.
+            .column(text("correlation").nullable())
             // The judge reads a claim's versions in the order proposed,
             // and this index gives them so, with no sort.
             .index("versions_claim", &["name", "term", "proposed_in"])
             // The versions that an import brought, among which the judge
             // finds the record that an import names.
-            .index("versions_imported", &["imported"]),
+            .index("versions_imported", &["imported"])
+            // The versions of one correlation id, and those of it that
+            // wait, with no walk over the versions of another.
+            .index("versions_correlation", &["correlation", "status"]),
         Table::new("repositories")
             .column(text("name").primary_key())
             .column(text("remote"))
@@ -194,7 +200,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         // The design book: the row of its outline, and a row for each
         // narrative, by its name, with its part, its chapter, its section
         // and its place among the narratives that the outline holds, null
-        // where the outline does not hold it. A row says nothing of
+        // where the outline does not hold it, and the heading that the
+        // outline lists it under. A row says nothing of
         // another, so an entry writes the rows of its own narratives
         // alone, and a reader puts them in the book's order
         // (`view::BOOK_ORDER`).
@@ -204,12 +211,24 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("chapter"))
             .column(text("section"))
             .column(int("place").nullable())
+            .column(text("heading").nullable())
             .column(text("version"))
             .column(text("title"))
             .column(text("status"))
             .column(int("open_notes"))
             .column(text("body").nullable())
             .index("book_section", &["section"]),
+        // The headings of the book, where its outline says a layout: those
+        // of Part I and of each chapter that the outline names no template
+        // for, whose `repository` is empty, and those of each repository
+        // that it names one for. `sections` is a list, as JSON. An event
+        // writes them only where they change.
+        Table::new("book_headings")
+            .column(text("repository").primary_key())
+            .column(int("position").primary_key())
+            .column(text("title"))
+            .column(text("description"))
+            .column(text("sections")),
         // Each level of the store, by its id: `system`, `<repository>` or
         // `<repository>/<context>`, with its repository, and the context
         // at its shown version, its accepted version or else its newest.
@@ -295,10 +314,12 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .index("waiting_term", &["term"]),
         // Each batch that waits on a person, judged as the accept of no
         // person, for a reader that runs no judge: its head as
-        // `<claim>@<version>`, its shape, the entry of the oldest
+        // `<claim>@<version>`, or the correlation id of an elaboration's
+        // batch, its shape, the entry of the oldest
         // proposed version it takes, its head's claim, version, kind,
         // statement, author and repositories, its counts in words, and
-        // why no person's accept of it would count, where none would. One
+        // why no person's accept of it would count, where none would, and
+        // the correlation id of its head's version. One
         // claim can head two batches, a narrative's and a revision's, so
         // its shape is in the key.
         Table::new("waiting_batches")
@@ -312,12 +333,18 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("counts"))
             .column(text("proposer"))
             .column(text("repositories"))
-            .column(text("refused").nullable()),
+            .column(text("refused").nullable())
+            .column(text("correlation").nullable()),
         // Each version that a batch takes, with its status: its head at
         // the position 0, then a narrative's includes by their place and
-        // a revision's versions by the entry that proposed them. While
+        // a revision's versions by the entry that proposed them. An
+        // elaboration's versions are in its order by their positions, and
+        // its head, which its row of `waiting_batches` names, can be any
+        // of them. While
         // the version waits, why no person's accept of it alone would
-        // count, and the claim that it supersedes.
+        // count, and the claim that it supersedes. A narrative that the
+        // batch's accept leaves waiting gives there the closed versions that
+        // it includes, while the batch's own `refused` is null.
         Table::new("waiting_batch_versions")
             .column(text("batch").primary_key())
             .column(text("shape").primary_key())
@@ -343,7 +370,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         // Each batch that a person's accept or reject closed, by the
         // act's number and the batch's place among those of the act: the
         // shape in which it waited, its head, the act, the person, the
-        // act's time and the reason of a reject. No later event changes
+        // act's time, the reason of a reject and the correlation id of its
+        // head's version. No later event changes
         // it.
         Table::new("closed_batches")
             .column(int("number").primary_key())
@@ -356,7 +384,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("act"))
             .column(text("person").nullable())
             .column(int("at"))
-            .column(text("reason").nullable()),
+            .column(text("reason").nullable())
+            .column(text("correlation").nullable()),
         // The context map, for a reader that runs no judge: the accepted
         // contexts and the accepted relationships between them, which no
         // command of boom reads. First, each repository that an owner
@@ -817,6 +846,7 @@ mod tests {
                 )),
                 imported: None,
                 attach: None,
+                correlation: None,
             },
         };
         let made = crate::entry::Event::of(&entry.signed_part(), None, &[]);

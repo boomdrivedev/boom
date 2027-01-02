@@ -348,6 +348,34 @@ For each target of `boom accept` that is a version of a narrative, Boom SHALL pu
 - **WHEN** `money-has-currency@<v1>` names `names-no-plan@<v>` as its cause and is accepted, `money-has-currency@<v2>` amends it with the same cause, and ada runs `boom accept --cause names-no-plan@<v> --key <ada's key> --json`
 - **THEN** it exits 0, `boom accept --waiting` gave the cause's batch as `money-has-currency@<v2>` alone, the one `accepted` entry names `money-has-currency@<v2>` alone, and the answer lists `money-has-currency@<v2>` and `names-no-plan@<v>`
 
+### Requirement: An accept of a part of an elaboration names what it rests on
+
+`boom accept` SHALL take any of the versions that wait in an elaboration's batch, and the others SHALL go on waiting. Where the entry takes only a part of that batch, and a version of that part has a source or a cause that still waits and that the entry lacks, Boom SHALL exit 2, SHALL name each version to accept with it, and SHALL ask no key. An accept of a whole batch SHALL be judged as before.
+
+#### Scenario: Four of five accepted
+
+- **WHEN** five versions of one id wait, a narrative that includes two of them among them, and ada accepts one rule and then the narrative
+- **THEN** the four versions are `accepted`, and the fifth waits
+
+#### Scenario: A rule that rests on one that waits
+
+- **WHEN** ada accepts `prices-in-cents@<p>` alone, whose source `money-has-currency@<m>` waits in the same batch
+- **THEN** boom exits 2 and says to accept `money-has-currency@<m>` with it, no key signs, and `boom accept` of the two exits 0
+
+### Requirement: An accept says what it leaves waiting and what is closed
+
+Where `boom accept --correlation` or `boom accept --waiting` leaves a version waiting, a narrative that includes a closed version or what only that narrative brought, Boom SHALL name it and why on standard error before the key signs, and in `remains` of its answer. Before the key signs, `boom accept` SHALL also write each closed version that a version of its entry rests on, by a source or a cause, as the judge gives it.
+
+#### Scenario: The rest of an elaboration
+
+- **WHEN** ada dropped a rule that the narrative of `run-a` includes, and runs `boom accept --correlation run-a`
+- **THEN** the entry names each other waiting version of `run-a`, standard error and `remains` name the narrative and the dropped rule, and the narrative waits
+
+#### Scenario: A source that was sent back
+
+- **WHEN** ada accepts a version whose source was sent back, while the next version of the source waits
+- **THEN** boom exits 0, and standard error names the source, that it is rejected, and the version that waits
+
 ### Requirement: An accept lists what it takes
 
 Before the key signs, `boom accept` SHALL write on standard error each version that its entry takes, one on each line, with its kind, after a line that gives their number. Its answer SHALL list under `accepted` each version that the accept takes, with its status.
@@ -576,6 +604,25 @@ Under rule set 2, each signed entry's signed part SHALL name `signers_last_act`:
 - **WHEN** ada wrote a note on `boom-end-to-end@<v1>` that no version answers, and a note on `<v2>`, which waits, neither with a signature, and runs `boom reject boom-end-to-end@<v2> --send-back`
 - **THEN** it exits 0, ada's key signs one time, over a signed part that names both notes, and the entry counts
 
+### Requirement: A send back of a rule takes its waiting narrative
+
+The one entry of `boom reject --send-back` SHALL also name each waiting narrative that includes a version named, whatever batch either waits in. Before the key signs, Boom SHALL write each such narrative on standard error, and its answer SHALL list it under `rejected`. A drop, and a reject that is neither, SHALL take the versions named and no other, and Boom SHALL write before the key signs that each such narrative goes on waiting, and why.
+
+#### Scenario: A rule of a waiting narrative
+
+- **WHEN** a narrative and a rule that it includes wait in one elaboration's batch, and ada sends the rule back
+- **THEN** ada's key signs one time, standard error names the narrative, and the one `rejected` entry names the rule and then the narrative
+
+#### Scenario: A rule of a narrative's own batch
+
+- **WHEN** a rule waits in the batch of the narrative that includes it, neither with another version of one correlation id, and ada sends the rule back
+- **THEN** the entry names the rule and then the narrative, as the judge's send back of the rule, alone or in a whole batch, does
+
+#### Scenario: A rule dropped
+
+- **WHEN** ada drops that rule
+- **THEN** the entry names the rule alone, standard error says that the narrative goes on waiting, and the narrative waits
+
 ### Requirement: A person drops versions
 
 `boom reject <targets> --drop` SHALL write one `rejected` entry that says `round` `drop` and names no note, with the reason where one is given. Boom SHALL refuse `--drop` with `--send-back`. Its answer SHALL give `round` `drop` and `notes` empty.
@@ -798,3 +845,36 @@ Under rule set 7 and before, a `key_added` or `key_removed` entry SHALL count fo
 
 - **WHEN** `boom key show cy` runs, and the store registers no `cy`
 - **THEN** it exits 2 saying that no person `cy` is registered
+
+### Requirement: The accept of a correlation id takes the elaboration's versions
+
+`boom accept --correlation <id> --key <key>` SHALL accept, in one entry that the key signs one time, each proposed version that carries the id, in the order proposed, and after a narrative each proposed version that it includes. It SHALL take one version as it takes several. `--correlation` SHALL be given more than one time and stand beside targets and `--cause`, and not beside `--waiting`. Where no proposed version carries an id, Boom SHALL exit 2, name the id and append nothing.
+
+#### Scenario: Six versions in one sign
+
+- **WHEN** four claims and two narratives of one id wait, and ada runs `boom accept --correlation <id> --key <ada's key> --json`
+- **THEN** boom exits 0, ada's key signs one time, and one `accepted` entry names the six versions
+
+#### Scenario: A version that its author withdrew
+
+- **WHEN** two versions of an id wait and a third is withdrawn, and ada accepts the id
+- **THEN** the entry names the two alone
+
+#### Scenario: An elaboration beside a ruling
+
+- **WHEN** ada runs `boom accept <ruling>@<v> --correlation run-a --key <ada's key>`
+- **THEN** one entry names the ruling's version and then each waiting version of `run-a`
+
+#### Scenario: An id with nothing that waits
+
+- **WHEN** ada runs `boom accept --correlation run-z --key <ada's key>`, and no proposed version carries `run-z`
+- **THEN** boom exits 2 and names `run-z`, the key signs nothing, and the log is as before
+
+### Requirement: A command quotes a correlation id
+
+Each command that Boom gives for an elaboration's batch SHALL be `boom accept --correlation=<id>` where the id holds a character that a shell reads or begins with `-`, with the id in single quotes, and `boom accept --correlation <id>` otherwise. A shell that runs it SHALL give Boom the id as it is stored.
+
+#### Scenario: An id with a space and a quote
+
+- **WHEN** two versions of the id `Ada's refunds; round 2` wait, and boom's test runs the `command` of `boom accept --waiting --json` through a shell
+- **THEN** the command accepts the two versions, and the shell runs nothing else

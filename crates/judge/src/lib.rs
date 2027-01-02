@@ -49,6 +49,7 @@ pub mod host;
 pub mod html;
 pub mod intent;
 pub mod judge;
+pub mod layout;
 pub mod ledger;
 mod map_rows;
 #[cfg(test)]
@@ -59,6 +60,7 @@ pub mod page;
 pub mod relationship;
 pub mod repository;
 pub mod round;
+pub mod secret;
 pub mod sends;
 pub mod sign;
 pub mod tables;

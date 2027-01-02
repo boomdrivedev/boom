@@ -168,7 +168,7 @@ A write SHALL judge its entries against those rows.
 
 ### Requirement: The design book, search and what waits are tables
 
-The store SHALL keep three tables of its own: `book`, each narrative of the design book by its name, with its part, its chapter and the place that the outline gives it, which give the book's order; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
+The store SHALL keep three tables of its own: `book`, each narrative of the design book by its name, with its part, its chapter, its place and its heading, which give the book's order; `search`, the words of each claim that stands; and `waiting`, each version that waits on a person, with its author and its entry. `boom show <outline>`, `boom page`, `boom search` and `boom accept --waiting` SHALL read them.
 
 #### Scenario: The book read from its table
 
@@ -243,13 +243,13 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: An entry of a later rule set between good entries
 
-- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 14 and then an agent's `v1.Proposed` of rule set 10
-- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 14}`, and the store's log holds four events
+- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 16 and then an agent's `v1.Proposed` of rule set 10
+- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 16}`, and the store's log holds four events
 
 #### Scenario: A relationship and a term of a context of a later rule set
 
-- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 14 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 14 to another
-- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 14`
+- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 16 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 16 to another
+- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 16`
 
 #### Scenario: One log under two judges
 
@@ -258,8 +258,8 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: A ledger file with an entry of a later rule set
 
-- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 14
-- **THEN** it exits 3, naming entry 4 and rule set 14, and commits nothing
+- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 16
+- **THEN** it exits 3, naming entry 4 and rule set 16, and commits nothing
 
 ### Requirement: A skipped event leaves its leaf alone
 
@@ -302,6 +302,48 @@ Boom SHALL refuse each write to a store whose tables stopped, exit 3 and name th
 
 - **WHEN** a store stopped at entry 3, and ada runs `boom accept` of the version that waits
 - **THEN** boom exits 3 with the same words, and starts no signing of ada's key
+
+### Requirement: A drive whose rules are signed elsewhere takes no write
+
+A person SHALL say by hand that a drive's rules are signed in another place, in the file `signed-elsewhere/<drive>` of the folder of boom's stores: one line, the place's name. While it stands, boom SHALL refuse each write to the drive, before it opens a store to write or asks for a key, exit 2, with these words alone: `This drive's rules are signed on <place>. Propose it there.` The store SHALL NOT change.
+
+#### Scenario: A proposal of an agent
+
+- **WHEN** the file of the drive names `the shop's own drive`, and an agent runs `boom propose` or calls the tool `propose` of `boom mcp`
+- **THEN** boom refuses with `This drive's rules are signed on the shop's own drive. Propose it there.`, the command exits 2, and each file of the store holds the same bytes as before
+
+#### Scenario: An accept of a person
+
+- **WHEN** the file stands, and ada runs `boom accept` of a version that waits, or accepts it on `boom page`
+- **THEN** boom refuses with the same words, asks no key, and the log does not change
+
+#### Scenario: A first entry
+
+- **WHEN** the file stands for a drive with no store, and `boom init` or `boom import ledger` runs
+- **THEN** boom refuses with the same words, and makes no store
+
+#### Scenario: A drive beside it
+
+- **WHEN** the file of the drive `d-2` stands, and an agent runs `boom propose` for the drive `local`
+- **THEN** boom exits 0, and the log of `local` holds the proposal
+
+### Requirement: A drive whose rules are signed elsewhere is read as any other
+
+While the file `signed-elsewhere/<drive>` stands, each read SHALL answer as it does with no file, `boom verify` and `boom accept --waiting` with no `--key` among them, and the store SHALL take each event that its sync brings.
+
+#### Scenario: The rules of a copy
+
+- **WHEN** the file of the drive stands, and `boom rules --repository shop` runs
+- **THEN** it exits 0 with the same text as before the file was laid down
+
+### Requirement: A file that does not read is said as such
+
+Where the file `signed-elsewhere/<drive>` does not read, or does not hold one line of plain words, boom SHALL refuse no write in the name of a place. It SHALL exit 3 at each write, say that it cannot tell where the drive's rules are signed, and write nothing.
+
+#### Scenario: An empty file
+
+- **WHEN** the file of the drive is empty, and an agent runs `boom propose`
+- **THEN** boom exits 3, says that the file names no place, and the log does not change
 
 ### Requirement: A reader's position never passes the stop
 

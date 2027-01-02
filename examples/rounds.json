@@ -210,7 +210,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"amounts-are-floats\",\"kind\":\"invariant\",\"version\":\"179cd6126557\",\"base\":null,\"statement\":\"Amounts are kept as floats.\",\"body\":null}"
+        "proposal": "{\"name\":\"amounts-are-floats\",\"kind\":\"invariant\",\"version\":\"179cd6126557\",\"base\":null,\"statement\":\"Amounts are kept as floats.\",\"body\":null}",
+        "correlation": null
       },
       {
         "name": "boom-end-to-end",
@@ -229,7 +230,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"b34689a95f6c\",\"base\":\"b93106b35811\",\"statement\":\"Boom, end to end\",\"body\":\"59a1931ebf270dcf5b83c3096efe4554be4e61bd3d5d11ca5038a0c8b939757c\",\"answers\":[{\"note\":\"56e666baef18\",\"words\":\"Paragraph 2 names it now.\"},{\"note\":\"3c333d72d754\",\"words\":\"Paragraph 6 says it.\"}]}"
+        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"b34689a95f6c\",\"base\":\"b93106b35811\",\"statement\":\"Boom, end to end\",\"body\":\"59a1931ebf270dcf5b83c3096efe4554be4e61bd3d5d11ca5038a0c8b939757c\",\"answers\":[{\"note\":\"56e666baef18\",\"words\":\"Paragraph 2 names it now.\"},{\"note\":\"3c333d72d754\",\"words\":\"Paragraph 6 says it.\"}]}",
+        "correlation": null
       },
       {
         "name": "boom-end-to-end",
@@ -248,7 +250,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"b93106b35811\",\"base\":null,\"statement\":\"Boom, end to end\",\"body\":\"803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b\"}"
+        "proposal": "{\"name\":\"boom-end-to-end\",\"kind\":\"narrative\",\"version\":\"b93106b35811\",\"base\":null,\"statement\":\"Boom, end to end\",\"body\":\"803c4735752bee6c96e873e4d6c0900b265d5d6c7ada1251b0ce962d1889805b\"}",
+        "correlation": null
       },
       {
         "name": "money-has-currency",
@@ -267,7 +270,8 @@
         "repositories": "[]",
         "contexts": "[]",
         "imported": null,
-        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}"
+        "proposal": "{\"name\":\"money-has-currency\",\"kind\":\"invariant\",\"version\":\"c9eb54c4520d\",\"base\":null,\"statement\":\"Every amount names its currency.\",\"body\":null}",
+        "correlation": null
       }
     ],
     "repositories": [],
@@ -486,6 +490,7 @@
         "chapter": "",
         "section": "",
         "place": null,
+        "heading": null,
         "version": "b34689a95f6c",
         "title": "Boom, end to end",
         "status": "accepted",
@@ -493,6 +498,7 @@
         "body": null
       }
     ],
+    "book_headings": [],
     "levels": [
       {
         "level": "system",
@@ -644,7 +650,7 @@
         "paragraph": 3,
         "entry": 4,
         "open": 0,
-        "shown": "{\"note\":\"3c333d72d754\",\"claim\":\"boom-end-to-end\",\"version\":\"b93106b35811\",\"paragraph\":3,\"fingerprint\":\"bfcb857c0c61\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say what a drive is.\",\"at\":1763424000,\"entry\":4,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"b34689a95f6c\",\"words\":\"Paragraph 6 says it.\"}}"
+        "shown": "{\"note\":\"3c333d72d754\",\"claim\":\"boom-end-to-end\",\"version\":\"b93106b35811\",\"paragraph\":3,\"fingerprint\":\"bfcb857c0c61\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say what a drive is.\",\"at\":1763424000,\"entry\":4,\"elaboration\":null,\"correlation\":null,\"status\":\"answered\",\"answer\":{\"version\":\"b34689a95f6c\",\"words\":\"Paragraph 6 says it.\"}}"
       },
       {
         "note": "56e666baef18",
@@ -653,7 +659,7 @@
         "paragraph": 2,
         "entry": 3,
         "open": 0,
-        "shown": "{\"note\":\"56e666baef18\",\"claim\":\"boom-end-to-end\",\"version\":\"b93106b35811\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"ada\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":3,\"elaboration\":null,\"status\":\"answered\",\"answer\":{\"version\":\"b34689a95f6c\",\"words\":\"Paragraph 2 names it now.\"}}"
+        "shown": "{\"note\":\"56e666baef18\",\"claim\":\"boom-end-to-end\",\"version\":\"b93106b35811\",\"paragraph\":2,\"fingerprint\":\"3f9b087cc24e\",\"selected\":null,\"person\":\"ada\",\"words\":\"Name the claim.\",\"at\":1763424000,\"entry\":3,\"elaboration\":null,\"correlation\":null,\"status\":\"answered\",\"answer\":{\"version\":\"b34689a95f6c\",\"words\":\"Paragraph 2 names it now.\"}}"
       }
     ],
     "page_relationships": [],
@@ -685,7 +691,8 @@
         "act": "rejected",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 7,
@@ -698,7 +705,8 @@
         "act": "accepted",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 9,
@@ -711,7 +719,8 @@
         "act": "rejected",
         "person": "ada",
         "at": 1763424000,
-        "reason": null
+        "reason": null,
+        "correlation": null
       },
       {
         "number": 11,
@@ -724,7 +733,8 @@
         "act": "rejected",
         "person": "ada",
         "at": 1763424000,
-        "reason": "Say why a float rounds."
+        "reason": "Say why a float rounds.",
+        "correlation": null
       }
     ],
     "map_repositories": [],
@@ -815,6 +825,7 @@
       "claim": "boom-end-to-end",
       "version": "b93106b35811",
       "kind": "narrative",
+      "correlation": null,
       "title": "Boom, end to end",
       "act": "rejected",
       "number": 5,
@@ -827,6 +838,7 @@
       "claim": "boom-end-to-end",
       "version": "b34689a95f6c",
       "kind": "narrative",
+      "correlation": null,
       "title": "Boom, end to end",
       "act": "accepted",
       "number": 7,
@@ -839,6 +851,7 @@
       "claim": "money-has-currency",
       "version": "c9eb54c4520d",
       "kind": "invariant",
+      "correlation": null,
       "title": "Every amount names its currency.",
       "act": "rejected",
       "number": 9,
@@ -851,6 +864,7 @@
       "claim": "amounts-are-floats",
       "version": "179cd6126557",
       "kind": "invariant",
+      "correlation": null,
       "title": "Amounts are kept as floats.",
       "act": "rejected",
       "number": 11,
@@ -864,6 +878,7 @@
       "claim": "boom-end-to-end",
       "kind": "narrative",
       "version": "b93106b35811",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -903,6 +918,7 @@
               "at": 1763424000,
               "entry": 3,
               "elaboration": null,
+              "correlation": null,
               "status": "answered",
               "answer": {
                 "version": "b34689a95f6c",
@@ -931,6 +947,7 @@
               "at": 1763424000,
               "entry": 4,
               "elaboration": null,
+              "correlation": null,
               "status": "answered",
               "answer": {
                 "version": "b34689a95f6c",
@@ -965,6 +982,7 @@
       "claim": "boom-end-to-end",
       "kind": "narrative",
       "version": "b34689a95f6c",
+      "correlation": null,
       "paragraphs": [
         {
           "number": 0,
@@ -1044,6 +1062,7 @@
           "at": 1763424000,
           "entry": 3,
           "elaboration": null,
+          "correlation": null,
           "status": "answered",
           "answer": {
             "version": "b34689a95f6c",
@@ -1063,6 +1082,7 @@
           "at": 1763424000,
           "entry": 4,
           "elaboration": null,
+          "correlation": null,
           "status": "answered",
           "answer": {
             "version": "b34689a95f6c",

@@ -104,8 +104,9 @@ release jq "$(asserted jq)" jq --version
 release cargo-deny "$(asserted cargo-deny)" cargo deny --version
 
 # gh, through which headwater asks GitHub in root:pins, the version
-# devenv.nix asserts of nixpkgs' build.
-release gh "$(asserted gh)" gh --version
+# devenv.nix asserts of nixpkgs' build. It reads a folder of settings that is
+# not there, so the check opens no sign-in of the person's.
+release gh "$(asserted gh)" env GH_CONFIG_DIR=/nonexistent/gh gh --version
 
 # bun, which runs the site's checks and wrote site/bun.lock, the version
 # devenv.nix asserts of nixpkgs' build, which .prototools pins too: proto
