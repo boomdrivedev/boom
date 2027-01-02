@@ -1122,6 +1122,22 @@
     "page_claims": [],
     "page_notes": [],
     "page_relationships": [],
+    "page_tiers": [
+      {
+        "claim": "billing",
+        "version": "d8b88c9d8ba5",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "checkout",
+        "version": "e04629210a16",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      }
+    ],
     "search": [
       {
         "name": "billing",

@@ -1991,6 +1991,36 @@
         "line": "checkout -> shipping: conformist"
       }
     ],
+    "page_tiers": [
+      {
+        "claim": "catalog",
+        "version": "74ecbde1a7aa",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "checkout",
+        "version": "2a722346c17f",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "core-utils",
+        "version": "e2fa1d1fad99",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "shipping",
+        "version": "555a5026b6a1",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      }
+    ],
     "search": [
       {
         "name": "a-person-pays-once",

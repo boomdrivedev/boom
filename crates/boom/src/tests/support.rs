@@ -2001,6 +2001,17 @@ pub fn page_by_sql(db: &dyn boom::db::Db, claim: &str, version: &str) -> serde_j
         page["relationship"] = serde_json::from_str(row[0].as_str().unwrap()).unwrap();
         page["line"] = row[1].clone();
     }
+    let tiers = read_rows(
+        db,
+        "SELECT testing_tier, planning_tier, lighter FROM page_tiers \
+         WHERE claim = ? AND version = ?",
+        &of_version,
+    );
+    if let Some(row) = tiers.first() {
+        page["testing_tier"] = row[0].clone();
+        page["planning_tier"] = row[1].clone();
+        page["lighter"] = serde_json::from_str(row[2].as_str().unwrap()).unwrap();
+    }
     page
 }
 

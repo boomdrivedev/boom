@@ -128,9 +128,11 @@ draws the map or reads these rows
 (`a-stores-materializers-write-what-a-view-reads`). For the same reader it
 writes each level of the store as rows of `levels` and `level_claims`, and
 the page of each version of every claim as rows of `page_paragraphs`,
-`page_claims`, `page_notes` and, for how the contexts of a relationship
-relate, `page_relationships`: a paragraph's row has its HTML and not its
-words, and no command and no page of `boom page` reads the six. An event
+`page_claims`, `page_notes`, for how the contexts of a relationship
+relate, `page_relationships`, and, for the tiers of a context's version and
+the globs whose paths its accept can give a lighter one, `page_tiers`: a
+paragraph's row has its HTML and not its
+words, and no command and no page of `boom page` reads the seven. An event
 writes only the rows of `book` that it changes: `book` has a row for each
 narrative by its name, and `view::BOOK_ORDER` gives the book's order by
 SQL. What the judge reads and writes for an entry does not grow with the

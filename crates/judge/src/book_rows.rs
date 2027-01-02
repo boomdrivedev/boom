@@ -1,8 +1,8 @@
 //! The pages of the design book as rows, for a reader that runs no judge:
 //! the statements that one counted entry gives for the levels, the claims
-//! of each level, and the paragraphs, the included claims, the notes and the
-//! relationship of each version of every claim, so that a page opens with
-//! SQL alone
+//! of each level, and the paragraphs, the included claims, the notes, the
+//! relationship and the tiers of each version of every claim, so that a
+//! page opens with SQL alone
 //! (a-stores-materializers-write-what-a-view-reads). The rows are what
 //! `view::levels_of` and `page::page` compute from the other tables, which
 //! boom's commands and `boom page` do.
@@ -19,8 +19,9 @@ use crate::db::{Db, SqlValue, Writes};
 use crate::entry::{Act, Entry};
 use crate::judge::{self, Claim, State};
 use crate::notes::Shown;
-use crate::page;
+use crate::page::{self, Tiers};
 use crate::tables::{self, Before, Written};
+use crate::tier::Tier;
 use crate::view::{self, ClaimLevel};
 use crate::Failure;
 
@@ -77,6 +78,7 @@ pub(crate) fn write(
         }
     }
     write_contexts(writes, &mut contexts, &entry.act)?;
+    write_tiers(writes, before, state);
     write_notes(writes, before, state);
     Ok(())
 }
@@ -197,6 +199,45 @@ fn write_relationship(writes: &mut Writes, claim: &Proposal) {
             relationship.line()
         ]
         .to_vec()],
+    );
+}
+
+/// Writes the tiers of each version of each context of `state` that
+/// `before` lacks, and of each whose globs that can get a lighter tier are
+/// others than before: the accept of one version, or the end of its wait,
+/// changes those of the versions that wait.
+fn write_tiers(writes: &mut Writes, before: &Before, state: &State) {
+    let mut rows: Vec<Vec<SqlValue>> = Vec::new();
+    for (key, claim) in state.claims.iter().filter(|(_, claim)| claim.whole) {
+        let was = before.get(key);
+        for version in &claim.versions {
+            let Some(tiers) = Tiers::of(claim, version) else {
+                continue;
+            };
+            let held = was.and_then(|was| {
+                let status = was.status(version)?;
+                Tiers::at(claim, version, was.standing(), status)
+            });
+            if held.as_ref() == Some(&tiers) {
+                continue;
+            }
+            rows.push(
+                binds![
+                    &claim.name,
+                    &version.proposal.version,
+                    tiers.testing.map(Tier::as_str),
+                    tiers.planning.map(Tier::as_str),
+                    tiers.lighter_json().to_string()
+                ]
+                .to_vec(),
+            );
+        }
+    }
+    insert(
+        writes,
+        "INSERT OR REPLACE",
+        "page_tiers (claim, version, testing_tier, planning_tier, lighter)",
+        &rows,
     );
 }
 

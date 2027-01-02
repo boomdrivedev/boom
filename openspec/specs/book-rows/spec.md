@@ -1,7 +1,7 @@
 # book-rows Specification
 
 ## Purpose
-The pages of a store's design book as rows, which Boom's judge writes as it takes each event, so that a reader that runs no judge opens any page with queries alone: each level with the claims that bind it, and the paragraphs, the included claims, the notes and the relationship of each version of every claim.
+The pages of a store's design book as rows, which Boom's judge writes as it takes each event, so that a reader that runs no judge opens any page with queries alone: each level with the claims that bind it, and the paragraphs, the included claims, the notes, the relationship and the tiers of each version of every claim.
 
 ## Requirements
 
@@ -141,7 +141,26 @@ After each event, `page_relationships` SHALL hold one row for each version of ea
 #### Scenario: A relationship that is accepted
 
 - **WHEN** a person then accepts the version
-- **THEN** no statement of the event names a table of the six
+- **THEN** no statement of the event names a table of the seven
+
+### Requirement: The rows give the tiers of each version of a context
+
+After each event, `page_tiers` SHALL hold one row for each version of each context, whatever the version's status, by its `claim` and `version`. The row SHALL give `testing_tier` and `planning_tier`, each null where the version gives none, and `lighter`, the list of the judge's page of the version as JSON. It SHALL hold no row of a claim of another kind.
+
+#### Scenario: Two versions that wait
+
+- **WHEN** the accepted version of `payments` gives the testing tier `critical`, and boom's test folds two versions that amend it, one with `low` and one with `standard`
+- **THEN** the row of each gives its own tier, and a `lighter` from `critical` to that tier
+
+#### Scenario: The end of one's wait
+
+- **WHEN** a person then drops the version with `low`
+- **THEN** the event writes the row of that version alone among the seven tables, its `lighter` empty, and the row of the version with `standard` stays as it was
+
+#### Scenario: The accept of the other
+
+- **WHEN** a person then accepts the version with `standard`
+- **THEN** its row gives `standard` and an empty `lighter`
 
 ### Requirement: Each page opens from the rows alone
 
@@ -149,7 +168,7 @@ After every event of any log, SQL alone over the store's tables SHALL give the j
 
 #### Scenario: A log with each change of a page
 
-- **WHEN** boom's test folds a log with a registration, contexts whose repositories change, claims that bind each level, a narrative and its next version, an outline, notes, answers, an accept, a send back, a withdrawal, a supersession, a term of one word in two repositories, a term that moves to a context, and a relationship with a note and its next version
+- **WHEN** boom's test folds a log with a registration, contexts whose repositories change, claims that bind each level, a narrative and its next version, an outline, notes, answers, an accept, a send back, a withdrawal, a supersession, a term of one word in two repositories, a term that moves to a context, a relationship with a note and its next version, and a context with a tier and two versions that give its paths a lighter one
 - **THEN** after each event the levels and each page read from the rows are the judge's
 
 #### Scenario: Generated logs
@@ -164,17 +183,17 @@ After every event of any log, SQL alone over the store's tables SHALL give the j
 
 ### Requirement: An event writes only the rows that it changes
 
-An event SHALL write or delete a row of the six tables only where the row is new, differs or goes. An event that proposes no version, writes no note, registers no repository, and changes neither a context's shown version nor a note's answer SHALL write no row of them, but for the log's first event, which writes the row `system`.
+An event SHALL write or delete a row of the seven tables only where the row is new, differs or goes. An event that proposes no version, writes no note, registers no repository, and changes neither a context's shown version, nor a `lighter` of a context's version, nor a note's answer SHALL write no row of them, but for the log's first event, which writes the row `system`.
 
 #### Scenario: One version among others
 
 - **WHEN** boom's test folds one more version of an invariant, once in a store of 5 claims and once in a store of 50, each claim with a note
-- **THEN** both folds give as many statements that name a table of the six, and each names that invariant
+- **THEN** both folds give as many statements that name a table of the seven, and each names that invariant
 
 #### Scenario: Events that change no page
 
 - **WHEN** boom's test folds an accept of a decision, an entry of another tool's type and a person's added key
-- **THEN** no statement names a table of the six
+- **THEN** no statement names a table of the seven
 
 #### Scenario: A context's version with the same repositories
 
@@ -248,9 +267,9 @@ A reader of the table `book` SHALL get the rows in the book's order by an `ORDER
 
 ### Requirement: The module's tables say that it writes the pages
 
-The tables that the WebAssembly module gives SHALL name `levels`, `level_claims`, `page_paragraphs`, `page_claims`, `page_notes` and `page_relationships`, each with its columns and its primary key, exactly where the module's materializer writes them. A host SHALL need no other sign.
+The tables that the WebAssembly module gives SHALL name `levels`, `level_claims`, `page_paragraphs`, `page_claims`, `page_notes`, `page_relationships` and `page_tiers`, each with its columns and its primary key, exactly where the module's materializer writes them. A host SHALL need no other sign.
 
 #### Scenario: The tables among the module's
 
 - **WHEN** the judge's test reads the store's tables as the WebAssembly module gives them
-- **THEN** they name the six tables, each with its columns and its key, and `level_claims` and `page_notes` each with an index on `claim`
+- **THEN** they name the seven tables, each with its columns and its key, and `level_claims` and `page_notes` each with an index on `claim`

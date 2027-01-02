@@ -86,11 +86,13 @@ claims that hold.
   `page_claims` gives the claims that a narrative includes, and
   `page_notes` each note, with whether it is open.
   `page_relationships` gives how the contexts of each version of a
-  relationship relate, with its one line. An event writes only
+  relationship relate, with its one line. `page_tiers` gives the tiers of
+  each version of a context, and the globs whose paths can get a lighter
+  one by the accept of a version that waits. An event writes only
   the rows of these tables, and of `book`, that it changes. `book` has a
   row for each narrative by its name, and an `ORDER BY`, the judge's
   `view::BOOK_ORDER`, gives the book's order. No command
-  and no page of `boom page` reads the six tables: each computes its
+  and no page of `boom page` reads the seven tables: each computes its
   answer from the others.
 - **Example ledgers for each reader.** `examples/` holds the example
   ledgers that boom publishes for each reader of its store. Each one is

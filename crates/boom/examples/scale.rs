@@ -356,13 +356,14 @@ fn propose_accept(dir: &Path) {
 }
 
 /// The tables of the book's pages.
-const PAGES: [&str; 6] = [
+const PAGES: [&str; 7] = [
     "levels",
     "level_claims",
     "page_paragraphs",
     "page_claims",
     "page_notes",
     "page_relationships",
+    "page_tiers",
 ];
 
 /// How many times a measure builds the tables.
@@ -550,7 +551,7 @@ fn line(what: &str, before: f64, after: f64, decimals: usize) -> String {
 /// reader's first copy, which is a snapshot of the tables
 /// (tables-are-livestores-wherever-they-are-read), as its rows and as its
 /// megabytes with gzip. Then the spread of the times, the host's load, and
-/// the megabytes as each of the six is dropped. The time is that of the
+/// the megabytes as each of them is dropped. The time is that of the
 /// judge and SQLite in this build, without LiveStore's own work for each
 /// statement
 /// (a-speed-figure-measures-the-shipped-build-on-a-working-drive). No figure

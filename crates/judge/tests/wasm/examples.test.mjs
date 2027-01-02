@@ -332,6 +332,11 @@ function pageBySql(db, claim, version) {
   const related = db
     .query("SELECT relationship, line FROM page_relationships WHERE claim = ? AND version = ?")
     .get(claim, version);
+  const tiers = db
+    .query(
+      "SELECT testing_tier, planning_tier, lighter FROM page_tiers WHERE claim = ? AND version = ?",
+    )
+    .get(claim, version);
   return {
     claim,
     kind,
@@ -352,6 +357,7 @@ function pageBySql(db, claim, version) {
     unnamed: namedAt(null),
     others: notes.filter((note) => note.version !== version).map(({ shown }) => JSON.parse(shown)),
     ...(related && { relationship: JSON.parse(related.relationship), line: related.line }),
+    ...(tiers && { ...tiers, lighter: JSON.parse(tiers.lighter) }),
   };
 }
 

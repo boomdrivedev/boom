@@ -465,7 +465,7 @@ The store SHALL hold the tables of the context map, `map_repositories`, `map_con
 
 ### Requirement: The tables of the book's pages are for a reader that runs no judge
 
-The store SHALL hold the tables of the book's pages, `levels`, `level_claims`, `page_paragraphs`, `page_claims`, `page_notes` and `page_relationships`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them. Each SHALL compute the levels and a version's page as it did.
+The store SHALL hold the tables of the book's pages, `levels`, `level_claims`, `page_paragraphs`, `page_claims`, `page_notes`, `page_relationships` and `page_tiers`, as it holds its other tables: made from its events alone, and built again from the whole log. No command of boom and no page of `boom page` SHALL read them. Each SHALL compute the levels and a version's page as it did.
 
 #### Scenario: A paragraph's row edited by hand
 
@@ -479,5 +479,5 @@ The store SHALL hold the tables of the book's pages, `levels`, `level_claims`, `
 
 #### Scenario: Tables of a boom that wrote no page
 
-- **WHEN** a store's tables were made by a boom that had none of the six tables, and a command of this boom reads the store
-- **THEN** the tables are built again from the whole log, and the rows of the six are those that a full replay gives
+- **WHEN** a store's tables were made by a boom that had none of the seven tables, and a command of this boom reads the store
+- **THEN** the tables are built again from the whole log, and the rows of the seven are those that a full replay gives
