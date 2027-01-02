@@ -16,9 +16,13 @@ in full.
 the work at every moment, and a reviewer can check it against a change.
 See "What Boom holds" in [the skill](SKILL.md#what-boom-holds).
 
-**Fields:** a statement of one sentence, or two at most. A body is optional
-and holds examples alone: `Breaks the rule:`, then `Does not break it:`.
-Boom refuses a rule that says more.
+**The question:** would this still have to hold if the thing were built
+another way? If not, it is a decision, or a spec says it. "No answer that a
+person gives is lost" is a rule. "Answers are kept in SQLite" is a decision.
+
+**Fields:** a statement, short because an agent reads it whole with all the
+others. A body is optional and gives examples: `Breaks the rule:`, then
+`Does not break it:`.
 
 **How to write it:** load the skill `writing-decisions` first. Its chapter
 on a rule says what stands in one. The lines of a list have no blank line

@@ -401,7 +401,7 @@ fn advice_refuses_nothing() {
 
 /// Prints each Markdown file of the folder that `variable` names whose text
 /// `refusal` refuses, with its faults, then how many for each reason.
-pub(super) fn refused_in(variable: &str, refusal: impl Fn(&str) -> Option<String>) {
+fn refused_in(variable: &str, refusal: impl Fn(&str) -> Option<String>) {
     let folder = std::env::var(variable).expect("the variable names a folder");
     let mut files: Vec<_> = std::fs::read_dir(&folder)
         .unwrap()

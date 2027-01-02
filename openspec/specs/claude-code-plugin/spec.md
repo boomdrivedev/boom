@@ -139,6 +139,15 @@ The skill `writing-decisions` SHALL say when something is a rule, a decision or 
 - **WHEN** an agent proposes the example of a rule and the example of a decision that `writing-decisions` gives
 - **THEN** boom takes both
 
+### Requirement: The plugin says what a rule is by one question
+
+The skills `writing-decisions` and `proposing-claims`, with its `kinds.md`, SHALL each say what a rule is by one question, whether it would still have to hold if the thing were built another way, with an example of a rule and one of a decision. They SHALL give no number of sentences as a limit of a rule.
+
+#### Scenario: A choice that could be built another way
+
+- **WHEN** an agent with the skill has a statement that would not have to hold if the thing were built another way
+- **THEN** the skill has it write a decision, or leave the statement to a spec, and not a rule
+
 ### Requirement: The plugin has a guide to contexts and context maps
 
 The skill `proposing-claims` SHALL hold `context-maps.md`, a guide that says what a context is, what a context map says, and how to draw and change one in a design, with a part of the map of the family's own tools as its example. The skill SHALL say that a context is a part of the system with one responsibility and its own words, and SHALL send an agent that proposes a context or a relationship to the guide first. No task SHALL read the words of the guide.

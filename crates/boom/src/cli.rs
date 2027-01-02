@@ -2127,7 +2127,6 @@ fn execute(
                     })
                     .collect::<Result<Vec<_>, _>>()?,
                 kept_body: None,
-                kept_statement: false,
             },
             key.as_deref().map(|key| given_key(key, env)).as_ref(),
             keys,
@@ -3847,8 +3846,6 @@ struct Proposed {
     /// takes where `body` names no file: the body that `boom supersede`
     /// copies.
     kept_body: Option<String>,
-    /// Whether `statement` is the one that `boom supersede` copies.
-    kept_statement: bool,
 }
 
 impl Proposed {
@@ -4497,28 +4494,19 @@ fn propose(
         .map(|kept| kept.images.clone())
         .unwrap_or_default();
     let plan_words = plan_words_of(&proposed.statement, body.as_deref())?;
-    // New words of a decision hold the parts of one, and those of an
-    // invariant a rule alone. Words that `boom supersede` copies from an
-    // accepted version stay as they are, and the judge holds no entry to
-    // either.
+    // New words of a decision hold the parts of one. A body that
+    // `boom supersede` copies from an accepted version stays as it is, and
+    // the judge holds no entry to it.
+    // A rule is judged by what it says, and its length is its writer's.
     let text = body
         .as_deref()
         .and_then(|bytes| std::str::from_utf8(bytes).ok());
     let mut advice: Vec<String> = Vec::new();
-    match proposed.kind {
-        Kind::Decision if proposed.kept_body.is_none() => {
-            if let Some(refusal) = crate::decision::refusal(&proposed.name, text) {
-                return Err(Failure::Refused(refusal));
-            }
-            advice.extend(text.and_then(crate::decision::advice_on_decision));
+    if proposed.kind == Kind::Decision && proposed.kept_body.is_none() {
+        if let Some(refusal) = crate::decision::refusal(&proposed.name, text) {
+            return Err(Failure::Refused(refusal));
         }
-        Kind::Invariant => {
-            let statement = (!proposed.kept_statement).then_some(proposed.statement.as_str());
-            if let Some(refusal) = crate::rule::refusal(&proposed.name, statement, text) {
-                return Err(Failure::Refused(refusal));
-            }
-        }
-        _ => {}
+        advice.extend(text.and_then(crate::decision::advice_on_decision));
     }
     match proposed.kind {
         Kind::Context if proposed.names_its_binding() => {
@@ -5325,7 +5313,6 @@ fn supersede(
         relating: Relating::default(),
         supersedes: vec![supersedes],
         kept_body: None,
-        kept_statement: false,
     };
     let kept = state.named(new_name).first().copied().and_then(|claim| {
         let version = claim.version(claim.standing.as_deref()?)?;
@@ -5356,7 +5343,6 @@ fn supersede(
             .statement
             .clone()
             .unwrap_or_else(|| base.proposal.statement.clone());
-        proposed.kept_statement = given.statement.is_none();
         if given.body.is_none() {
             proposed.kept_body.clone_from(&base.proposal.body);
         }

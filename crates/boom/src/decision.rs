@@ -248,7 +248,7 @@ fn part(heading: &str) -> Option<usize> {
 
 /// Whether the words before a list say that it gives what breaks the
 /// decision, or what does not.
-pub fn breaks(words: &str) -> bool {
+fn breaks(words: &str) -> bool {
     let words = words.strip_prefix("what ").unwrap_or(words);
     words.starts_with("breaks") || words.starts_with("does not break")
 }

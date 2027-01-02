@@ -70,10 +70,15 @@ not, the sentence is a slogan. Make it say more.
 If the sentence holds, propose it, and retire the rules that follow from
 it. Keep an old rule only for what does not follow.
 
-Tell a truth from a choice. A truth holds whatever tool we use. A choice
-could have gone another way, and it is a decision. Load the skill
-`writing-decisions` before you write either: Boom refuses a rule that says
-more than a rule, and a decision that lacks a part.
+Tell a rule from a choice with one question: would this still have to hold
+if the thing were built another way? If not, it is a decision, or a spec
+says it. "Each loaf on the shelf is baked that day" holds with any oven and
+any baker, so it is a rule. "The bakery bakes a second batch at noon" is one
+way to keep it, so it is a decision.
+
+Load the skill `writing-decisions` before you write either. Boom refuses a
+decision that lacks a part. It refuses no rule for its length, so the
+question is yours to ask.
 
 A good round ends with fewer rules than it began with.
 
