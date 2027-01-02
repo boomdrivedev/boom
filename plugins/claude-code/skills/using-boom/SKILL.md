@@ -1,6 +1,6 @@
 ---
 name: using-boom
-description: Read and cite the claims that Boom keeps for a repository, and know which acts are a person's. Use in a repository that Boom serves, when the text of a session's start names `boom rules`, before a design or a change that a rule, a decision or a term can bind, when asked what Boom holds about a subject, or before any `boom` command. Load proposing-claims to propose, and writing-narratives to explain a design.
+description: Read and cite the claims that Boom keeps for a repository, and know which acts are a person's. Use in a repository that Boom serves, when the text of a session's start names `boom rules`, before a design or a change that a rule, a decision or a term can bind, when asked what Boom holds about a subject, or before any `boom` command. Load proposing-claims to propose, writing-decisions to write a decision, and writing-narratives to explain a design.
 ---
 
 # Using Boom
@@ -186,7 +186,8 @@ intent_show. It serves no person's act.
 
 You may propose versions. Load the skill `proposing-claims` before you
 propose an invariant, a decision, an assumption, a term, a context or a
-relationship. Its guide `context-maps.md` says how to draw and change a
+relationship. Load `writing-decisions` too before you write a decision.
+The guide `context-maps.md` of `proposing-claims` says how to draw and change a
 context map.
 `proposing-claims` also says whether a finding is a claim at all, or
 goes into the change's OpenSpec design. Load it too before you run `boom supersede`. Run it only for a

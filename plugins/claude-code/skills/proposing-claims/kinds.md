@@ -1,5 +1,9 @@
 # The kinds of a claim
 
+A rule, the kind `invariant`, says what must always be true. A decision
+says what was chosen, over what, and why, in the form of MADR. A spec says
+how it works today, and it is OpenSpec's, not Boom's.
+
 Each kind is fixed by the first version of its claim. A name is kebab
 case: lowercase letters and digits, in words that single hyphens join.
 The name says the claim in short, such as `a-new-draft-replaces-the-one-before`.
@@ -47,58 +51,39 @@ More examples: `a-claim-counts-only-when-its-signer-may-make-it`,
 
 **For:** a choice that binds the whole system or a context, or one that
 the person keeps outside OpenSpec, with the reasons written when the
-choice was made. See "What Boom holds" in
-[the skill](SKILL.md#what-boom-holds).
+choice was made.
 
-**Fields:** a statement and a body. Boom refuses a decision with no
-body.
+**Fields:** a statement, which gives the choice, and a body in the form of
+MADR. Boom refuses a decision that lacks a part of one.
 
-**How to write it:**
+**How to write it:** load the skill `writing-decisions` first. It gives
+each part, a whole example, and what Boom refuses.
 
-- The statement gives the choice, not the question.
-- The body is a MADR record, in these sections:
-  - `## Context and problem statement`: what forced the choice, and the
-    person's words with their date.
-  - `## Considered options`: each option, numbered, the chosen one
-    marked.
-  - `## Decision outcome`: what holds now, in numbered points. Each
-    option not taken says why.
-  - `## Consequences`: `Good:` and `Bad:` lines.
-- A decision that changes a rule links it with `--changes <rule>`, and
-  says Before and Now in plain words.
-- An open question of a design is a decision too. Its statement gives
-  the recommended answer, and its body gives the options.
-
-**Example:** `a-narratives-open-question-is-a-proposed-decision-included-at-its-paragraph`
+**Example:** `the-shop-takes-cards-alone`
 
 ```text
-A narrative holds no open question: its author proposes each one as a
-decision claim with its options and its recommendation, included at the
-paragraph where the question comes up
+The shop takes cards alone.
 
 ## Context and problem statement
-... On 2026-11-23 the user ruled: "A design's open question is a
-proposed decision claim, included at its paragraph."
+
+The baker counts the cash of the day for an hour each evening.
 
 ## Considered options
-1. Each open question is a proposed decision claim, included at the
-   paragraph where it comes up (chosen).
-2. A section of open questions at the end of the narrative, answered
-   in notes.
+
+1. Take cards alone.
+   - Good: the hour goes to the dough of the next day.
+2. Take cash and cards.
+   - Bad: the hour stays.
 
 ## Decision outcome
-1. **A decision at its paragraph.** ...
-2. **The person answers with the key or a note.** ...
-   - Not taken: a section of open questions (option 2). Its answers
-     stay in notes, which bind nothing.
+
+Chosen option: 1, because the hour is worth more than the sales in cash.
 
 ## Consequences
-- Good: each answer is a claim, with versions and links ...
-- Bad: a narrative with many questions proposes many claims.
-```
 
-More examples: `a-new-draft-replaces-the-one-before`,
-`each-hook-shows-the-person-one-line`.
+- Good: the baker goes home an hour sooner.
+- Bad: a customer with cash alone buys nothing.
+```
 
 ## assumption
 

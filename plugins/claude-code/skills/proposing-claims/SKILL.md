@@ -1,6 +1,6 @@
 ---
 name: proposing-claims
-description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term, a context or a relationship between two contexts, when a design draws or changes a context map, or when a claim needs a new version. Covers what Boom holds, each kind, contexts and context maps, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
+description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term, a context or a relationship between two contexts, when a design draws or changes a context map, or when a claim needs a new version. Load writing-decisions too for a decision. Covers what Boom holds, each kind, contexts and context maps, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
 ---
 
 # Proposing claims
@@ -71,7 +71,9 @@ If the sentence holds, propose it, and retire the rules that follow from
 it. Keep an old rule only for what does not follow.
 
 Tell a truth from a choice. A truth holds whatever tool we use. A choice
-could have gone another way. Write a choice as a decision, with why.
+could have gone another way, and it is a decision. Load the skill
+`writing-decisions` before you write one: Boom refuses a decision that
+lacks a part.
 
 A good round ends with fewer rules than it began with.
 
@@ -87,7 +89,7 @@ Take these steps for each finding:
 2. Run `boom search <subject>` and `boom search --all <subject>`. When a
    claim on the subject exists, amend it. Do not propose a second claim.
 3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
-   its fields, and examples from a store.
+   its fields, and examples. For a decision, load `writing-decisions`.
 4. Bind the claim wherever its sentence holds (below).
 5. Write the statement and the body in Plain (below).
 6. Find the claims that it rests on, and where it came from (below).
@@ -98,7 +100,7 @@ Take these steps for each finding:
 | Kind | It says | Fields |
 |---|---|---|
 | `invariant` | What holds of the work at every moment | A statement. A body with what breaks it, what does not, and its source |
-| `decision` | A choice made, and why | A statement and a body: context, options, outcome, consequences |
+| `decision` | A choice made, and why | Load `writing-decisions` |
 | `assumption` | Something taken as true about the world, and not checked | A statement. A body with why it is taken as true |
 | `term` | A word and its meaning in the one context that defines it, an aggregate or an event among them, with the old words it replaces | A word as its name, the meaning as its statement, `--context`, `--replaces` |
 | `context` | A part of the system with one responsibility and its own words, and the path globs that it owns | A statement of what it is responsible for, a body of what it offers its neighbours and what it leaves to them, and `--path <repository>:<glob>` |
