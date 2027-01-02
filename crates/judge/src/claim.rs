@@ -2115,13 +2115,26 @@ mod tests {
         narrative.version = narrative.fingerprint(None);
         let why = narrative.check(&[], &[]).unwrap_err();
         assert!(why.starts_with(SUPERSEDED_KINDS), "{why}");
-        // A field that a supersession does not hold is named.
-        let unknown = serde_json::from_str::<Supersedes>(
-            r#"[{"claim":"a-claim@aaaaaaaaaaaa","reason":"It follows.","by":"x"}]"#,
-        )
-        .unwrap_err()
-        .to_string();
-        assert!(unknown.contains("unknown field `by`"), "{unknown}");
+    }
+
+    /// A field that boom does not know in a supersession of a list, or in
+    /// the one object, is read past: the supersession is the same one
+    /// without it (a-reader-ignores-properties-its-pinned-set-lacks).
+    #[test]
+    fn a_supersession_is_read_past_a_field_that_boom_does_not_know() {
+        for (with, without) in [
+            (
+                r#"[{"claim":"a-claim@aaaaaaaaaaaa","reason":"It follows.","by":"x"}]"#,
+                r#"[{"claim":"a-claim@aaaaaaaaaaaa","reason":"It follows."}]"#,
+            ),
+            (
+                r#"{"claim":"a-claim@aaaaaaaaaaaa","by":"x"}"#,
+                r#"{"claim":"a-claim@aaaaaaaaaaaa"}"#,
+            ),
+        ] {
+            let read = |text| serde_json::from_str::<Supersedes>(text).unwrap();
+            assert_eq!(read(with), read(without));
+        }
     }
 
     #[test]

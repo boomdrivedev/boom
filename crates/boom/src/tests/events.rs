@@ -1635,7 +1635,11 @@ impl Seeded {
 
     fn entry(&mut self, which: u64) -> boom::entry::Entry {
         let at = self.next() >> 32;
-        let rules = u32::try_from(self.below(u64::from(boom::judge::RULES) + 1)).unwrap();
+        // Half of them name no rule set, rule set 0, which the signed part
+        // leaves out, so each act has entries of both.
+        let sets = u64::from(boom::judge::RULES) + 1;
+        let rules = self.below(2 * sets);
+        let rules = u32::try_from(if rules < sets { rules } else { 0 }).unwrap();
         let actor = self.actor();
         let read = self.some(|s| boom::entry::Read {
             read_up_to: boom::entry::ReadUpTo {
@@ -1725,7 +1729,7 @@ fn without_nulls(value: &mut Value) {
 
 /// The names of the events whose definition holds `entry`, the oldest
 /// version first. A version that names its intents is no `v1.Proposed`, one
-/// with a correlation id neither that nor a `v5.Proposed`, a relationship
+/// with a correlation id neither that nor a `v5.Proposed`, a relationship,
 /// a version that gives a tier and one that lists the claims it supersedes
 /// are a `v8.Proposed` alone, a version whose origin is an elaboration is
 /// neither a `v7.Proposed` nor a `v8.Proposed`, and one that names a
@@ -2822,6 +2826,11 @@ fn of_version_8(kind: boom::claim::Kind, name: &str) -> Value {
         claim.paths = vec!["shop:src/**".to_owned()];
         claim.version = claim.fingerprint(None);
     }
+    // A context binds the repositories of its globs, as boom writes one.
+    let attach = (kind == boom::claim::Kind::Context).then(|| boom::entry::Attach {
+        repositories: vec!["shop".to_owned()],
+        contexts: Vec::new(),
+    });
     let entry = Entry {
         at: 1_763_424_600,
         rules: 10,
@@ -2832,7 +2841,7 @@ fn of_version_8(kind: boom::claim::Kind, name: &str) -> Value {
         act: Act::Proposed {
             claim: Box::new(claim),
             imported: None,
-            attach: None,
+            attach,
             correlation: None,
         },
     };
@@ -3153,6 +3162,97 @@ fn version_8_a_list_of_superseded_claims() {
         })
         .collect();
     assert_eq!(given, two);
+}
+
+/// Ada's proposal of a version that supersedes two accepted claims, each
+/// of whose supersessions holds a field `by` that boom does not know, signed
+/// whole by her key. Brought by the sync, it counts as the same entry
+/// without the fields, and `boom log --json` gives the signed part as
+/// written. Without the signature of those bytes it counts for nothing, and
+/// boom commits no such event, naming each field's place.
+#[test]
+fn version_8_a_list_with_a_field_that_boom_does_not_know() {
+    let proposal = |place: &super::support::Place| {
+        let (ada, two) = two_accepted(place);
+        let mut entry = naming_intents(&[]);
+        entry.actor = boom::entry::Actor::Person("ada".to_owned());
+        entry.read = Some(place.opened().reading("ada").unwrap());
+        let Act::Proposed { claim, .. } = &mut entry.act else {
+            unreachable!("a proposal");
+        };
+        claim.supersedes = Some(boom::claim::Supersedes::List(
+            two.iter()
+                .map(|target| boom::claim::Supersession {
+                    claim: target.clone(),
+                    reason: Some("It follows.".to_owned()),
+                })
+                .collect(),
+        ));
+        claim.version = claim.fingerprint(None);
+        let target = format!("{}@{}", claim.name, claim.version);
+        let without = entry.signed_part();
+        let mut signed: Value = serde_json::from_str(&without).unwrap();
+        for at in 0..2 {
+            signed["claim"]["supersedes"][at]["by"] = json!("ultramarine");
+        }
+        let signature = |signed: &str| {
+            place
+                .keys
+                .sign_with(std::path::Path::new(&ada), "boom", signed.as_bytes())
+        };
+        let signed = signed.to_string();
+        let whole = signature(&signed);
+        (target, two, signed, whole, signature(&without))
+    };
+
+    let place = super::support::Place::new();
+    let (target, two, signed, whole, _) = proposal(&place);
+    let event = boom::entry::Event::of(&signed, Some(&whole), &[]);
+    assert_eq!(event.name, "v8.Proposed");
+    let rows = place.rows();
+    let refused = place
+        .opened()
+        .commit_events(std::slice::from_ref(&event))
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    for named in [
+        "v8.Proposed",
+        "/claim/supersedes/0/by",
+        "/claim/supersedes/1/by",
+    ] {
+        assert!(why.contains(named), "{named}: {why}");
+    }
+    assert!(!why.contains("ultramarine"), "{why}");
+    assert_eq!(place.rows(), rows);
+
+    place.synced_by_hand(&[event]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(logged["signed"], signed.as_str());
+    let shown = place.show(&target);
+    assert_eq!(shown["status"], "proposed", "{shown}");
+    let given: Vec<String> = shown["supersedes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            format!(
+                "{}@{}",
+                one["claim"].as_str().unwrap(),
+                one["version"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(given, two);
+
+    // The signature of the entry without the fields is none of these bytes.
+    let place = super::support::Place::new();
+    let (_, _, signed, _, short) = proposal(&place);
+    place.synced_by_hand(&[boom::entry::Event::of(&signed, Some(&short), &[])]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false, "{logged}");
 }
 
 /// A version that supersedes, proposed with `BOOM_CORRELATION` set, is one

@@ -114,12 +114,22 @@ fn an_old_rule_stays() {
             "baked-today",
             "fresh",
             LONG,
+            "--reason",
+            "a duplicate",
             "--provenance",
             "run-1",
         ],
         "Mend these 1 and",
     );
-    place.json(&["supersede", "baked-today", "fresh", "--provenance", "run-1"]);
+    place.json(&[
+        "supersede",
+        "baked-today",
+        "fresh",
+        "--reason",
+        "a duplicate",
+        "--provenance",
+        "run-1",
+    ]);
     assert_eq!(place.show("fresh")["accepted"], old.as_str());
     let verified = place.run(&["verify"]);
     assert_eq!(verified.code, 0, "{verified:?}");

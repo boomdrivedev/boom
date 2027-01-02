@@ -370,7 +370,15 @@ fn an_old_decision_stays() {
     place.accepted("noon", &other, &ada);
     let amended = proposed(&place, "decision", NO_PART, &["--amends", &version]);
     assert_eq!(amended.code, 2, "{amended:?}");
-    place.json(&["supersede", "noon", "card-alone", "--provenance", "run-1"]);
+    place.json(&[
+        "supersede",
+        "noon",
+        "card-alone",
+        "--reason",
+        "a duplicate",
+        "--provenance",
+        "run-1",
+    ]);
     assert_eq!(place.show("card-alone")["accepted"], version.as_str());
     let verified = place.run(&["verify"]);
     assert_eq!(verified.code, 0, "{verified:?}");

@@ -206,7 +206,15 @@ fn a_supersession_that_copies_an_accepted_claim() {
         place.accepted(old.name, &version, &ada);
         let other = of_an_older_boom(&place, old.kind, "other", old.statement, old.body);
         place.accepted("other", &other, &ada);
-        place.json(&["supersede", "other", old.name, "--provenance", "run-1"]);
+        place.json(&[
+            "supersede",
+            "other",
+            old.name,
+            "--reason",
+            "a duplicate",
+            "--provenance",
+            "run-1",
+        ]);
         let copied = place.last_proposal(old.name);
         assert_ne!(copied.version, version);
         old.stands(&place, &copied.version, "proposed");
