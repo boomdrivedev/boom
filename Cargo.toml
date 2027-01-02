@@ -41,6 +41,10 @@ jsonschema = { version = "=0.60.2", default-features = false }
 # serde_json, and neither SQLite, a runtime nor a network client
 # (booms-judge-crate-takes-no-sqlite-runtime-or-network).
 weir-instance = { git = "https://github.com/boomdrivedev/weir", rev = "70d0b89d4db2c2aec039d5c0e6114fc7338c1015" }
+# weir's one reader of a length of time
+# (a-length-of-time-is-a-whole-number-and-one-unit), at the revision that
+# boom takes weir at. It has no dependency of its own.
+weir-duration = { git = "https://github.com/boomdrivedev/weir", rev = "70d0b89d4db2c2aec039d5c0e6114fc7338c1015" }
 # weir's one signer and check of a person's act, in the namespace that its
 # caller gives, which boom gives as `boom`
 # (weir-sign-signs-and-checks-a-persons-act-in-its-callers-namespace), at

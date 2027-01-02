@@ -281,13 +281,18 @@ fn at_line(line: usize, why: &str) -> String {
     format!("line {line} of the outline's text: {why}")
 }
 
+/// The line of `text` that holds the byte `at`, counted from 1.
+pub(crate) fn line_at(text: &str, at: usize) -> usize {
+    let before = &text.as_bytes()[..at.min(text.len())];
+    before.iter().filter(|byte| **byte == b'\n').count() + 1
+}
+
 /// The text that is read, for the line of each part of it.
 struct Source<'t>(&'t str);
 
 impl Source<'_> {
     fn line(&self, span: &Range<usize>) -> usize {
-        let before = &self.0.as_bytes()[..span.start.min(self.0.len())];
-        before.iter().filter(|byte| **byte == b'\n').count() + 1
+        line_at(self.0, span.start)
     }
 
     fn refused(&self, span: &Range<usize>, why: &str) -> String {
