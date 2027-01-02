@@ -132,7 +132,7 @@ The skill `proposing-claims` SHALL say that a claim and a narrative name no step
 
 ### Requirement: The plugin teaches an agent to write a rule or a decision
 
-The skill `writing-decisions` SHALL say when something is a rule, a decision or a part of a spec, and how to write each part of a decision that `boom propose` asks for, and what stands in a rule, with one whole example of each that `boom propose` takes. `proposing-claims` SHALL send an agent that proposes a rule or a decision to it.
+The skill `writing-decisions` SHALL say when something is a rule, a decision or a part of a spec, and how to write each part of a decision that `boom propose` asks for, and what stands in a rule, with one whole example of each that `boom propose` takes. `writing-decisions` and `proposing-claims`, with its `kinds.md`, SHALL each say what a rule is by one question, whether it would still have to hold if the thing were built another way, with an example of a rule and one of a decision, and SHALL give no number of sentences as a limit of a rule. `proposing-claims` SHALL send an agent that proposes a rule or a decision to `writing-decisions`.
 
 #### Scenario: The examples of the skill
 

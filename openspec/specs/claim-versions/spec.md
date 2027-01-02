@@ -670,7 +670,7 @@ The refusal of a decision SHALL name every fault at once, each in one sentence t
 
 ### Requirement: A decision that a log holds stays as it is
 
-The judge SHALL hold no entry to the parts of a decision. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file.
+The judge SHALL hold no entry to the parts of a decision. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file. No accept, reject, note, `boom show`, `boom rules`, `boom search` or sync SHALL ask a decision for its parts.
 
 #### Scenario: A decision of an older boom
 
@@ -696,51 +696,14 @@ Where the outcome of a decision does not say `because`, `boom propose` SHALL wri
 - **WHEN** an agent proposes with `--json` a whole decision whose outcome does not say `because`
 - **THEN** boom exits 0 and appends the version, and `advice` gives one line that says so
 
-### Requirement: A rule is refused where it says more than a rule
+### Requirement: Boom refuses no rule for its length or its details
 
-`boom propose`, the MCP tool `propose` and `boom supersede` SHALL read the new words of an invariant, and SHALL refuse the version where:
+`boom propose`, the MCP tool `propose` and `boom supersede` SHALL refuse no invariant for the number of its sentences or for what its body holds beside them, and SHALL give no warning and no count of either.
 
-- its statement is more than two sentences;
-- its body holds anything but what breaks the rule, what does not, and the claims that it comes from, each under a heading or a line that says so.
+#### Scenario: A rule of three sentences with details
 
-Boom SHALL refuse before a key signs, and SHALL append nothing.
-
-#### Scenario: A rule with its examples
-
-- **WHEN** an agent proposes an invariant of one sentence whose body holds `Breaks the rule:` and `Does not break it:`, each with a list
-- **THEN** boom exits 0 and appends the version
-
-### Requirement: The sentences of a rule
-
-A sentence of a rule SHALL end at a full stop, a question mark or an exclamation mark before a space or the end. Boom SHALL count none inside code, after a known short form or a single letter, or at an ellipsis. Where boom is in doubt, the words SHALL pass.
-
-#### Scenario: A short form ends no sentence
-
-- **WHEN** an agent proposes an invariant with the statement "A loaf, e.g. a roll, is baked that day, i.e. today. No. 4 is no loaf of ours."
-- **THEN** boom exits 0 and appends the version
-
-### Requirement: The refusal of a rule names both faults at once
-
-The refusal of a rule SHALL name both faults at once, with the line of the first paragraph that is no example, SHALL say `Move how it works into the spec of its part.` and what belongs in a decision, and SHALL name the skill `boom:writing-decisions`. It SHALL quote no word of the version.
-
-#### Scenario: A rule that explains itself
-
-- **WHEN** an agent proposes an invariant of three sentences whose body starts with a paragraph that says how it works
-- **THEN** boom exits 2 and names both faults, one line each, and the log stays as it was
-
-### Requirement: A rule that a log holds stays as it is
-
-The judge SHALL hold no entry to what a rule may say. A rule that a log holds SHALL stay as it is, and boom SHALL NOT read a statement or a body that `boom supersede` copies. No accept, reject, note, `boom show`, `boom rules`, `boom search`, sync or import SHALL ask it of a rule, nor the parts of a decision of a decision.
-
-#### Scenario: A rule that waited before the check
-
-- **WHEN** a log holds a proposed invariant of three sentences whose body says how it works, and a person notes it and accepts it
-- **THEN** each act is appended, and `boom show`, `boom rules` and `boom search` give the rule with its words as they stand
-
-#### Scenario: An old rule
-
-- **WHEN** a log holds an accepted invariant of three sentences, and an agent runs `boom supersede` of another rule by it with no new statement
-- **THEN** boom exits 0 and appends the version with the statement as it stands
+- **WHEN** an agent proposes an invariant of three sentences whose body says how it works and then gives examples
+- **THEN** boom exits 0 and appends the version with its words as they stand
 
 ### Requirement: The author withdraws a proposed version
 

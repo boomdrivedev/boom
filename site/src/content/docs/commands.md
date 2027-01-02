@@ -84,8 +84,8 @@ one `--scenario` saying how one would know it holds; a decision takes
 its context, options, outcome and consequences from `--body`. Boom
 refuses a decision that lacks one of them, or whose outcome names its
 option and gives no reason, names each fault at once with
-an example, and writes nothing. It refuses an invariant of more than two
-sentences, or with a body that holds more than examples, the same way. With no
+an example, and writes nothing. It refuses no invariant for its length or for
+what its body holds. With no
 `--attach`, a claim attaches to the context of the repository it was
 proposed from. `--amends` proposes a new version of the standing claim
 `<name>`.

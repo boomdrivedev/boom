@@ -1,7 +1,8 @@
-//! What a decision and a rule need, `boom propose` and the MCP tool
-//! `propose` ask of new words alone. A claim of an older boom that would be
-//! refused today is read, answered, synced and copied as it stands, and an
-//! import proposes each record in the words of its file.
+//! What a decision needs, `boom propose` and the MCP tool `propose` ask of
+//! new words alone. A claim of an older boom, a decision that would be
+//! refused today or a rule of any length, is read, answered, synced and
+//! copied as it stands, and an import proposes each record in the words of
+//! its file.
 
 use super::decisions::{event_of_an_older_boom, of_an_older_boom};
 use super::support;
@@ -10,7 +11,7 @@ use boom::claim::Kind;
 use serde_json::json;
 use support::Place;
 
-/// The words of a claim that `boom propose` refuses today.
+/// The words of a claim of an older boom.
 struct Old {
     kind: Kind,
     name: &'static str,
@@ -53,21 +54,20 @@ impl Old {
     }
 }
 
-/// The words of each claim here are refused when they are new, so the tests
-/// after this one show that nothing else asks.
+/// The words of the decision here are refused when they are new, so the
+/// tests after this one show that nothing else asks.
 #[test]
 fn new_words_are_asked() {
-    for old in &OLD {
-        let place = Place::new();
-        place.made();
-        let body = place.file("body.md", old.body);
-        let kind = old.kind.as_str();
-        let args = ["propose", kind, old.name, old.statement, "--body", &body];
-        place.refused(
-            &[&args[..], &["--provenance", "run-1"]].concat(),
-            "and nothing is written",
-        );
-    }
+    let [old, _] = &OLD;
+    let place = Place::new();
+    place.made();
+    let body = place.file("body.md", old.body);
+    let kind = old.kind.as_str();
+    let args = ["propose", kind, old.name, old.statement, "--body", &body];
+    place.refused(
+        &[&args[..], &["--provenance", "run-1"]].concat(),
+        "and nothing is written",
+    );
 }
 
 #[test]

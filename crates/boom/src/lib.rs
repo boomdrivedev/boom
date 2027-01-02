@@ -44,7 +44,6 @@ pub mod mcp;
 pub mod outline;
 pub mod page;
 pub mod repository;
-pub mod rule;
 pub mod rules;
 pub mod search;
 pub mod send;

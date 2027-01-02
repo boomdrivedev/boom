@@ -271,8 +271,8 @@ claims that hold.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
   and consequences. `boom propose` refuses a decision that lacks one of
-  them, as the text below says. An invariant's body is optional and holds
-  examples alone: what breaks it, then what does not. An assumption's body is optional and says what would
+  them, as the text below says. An invariant's body is optional and gives
+  examples: what breaks it, then what does not. An assumption's body is optional and says what would
   challenge it. A new version has no scenarios. An old version keeps
   the scenarios it was written with.
 - **An agent proposes; a person accepts.** An agent's proposal names
@@ -958,13 +958,12 @@ claims that hold.
   only its next words are read. Where an outcome does not say `because`,
   Boom says so in one line, which `--json` gives in `advice`, and takes the
   version.
-- **A rule is refused where it says more than a rule.** `boom propose`
-  refuses an invariant of more than two sentences, and one whose body holds
-  anything but what breaks it, what does not and the claims that it comes
-  from. The refusal says to move how it works into the spec of its part, and
-  that the reasons belong in a decision. A rule that a log holds already
-  stays as it is. Nothing but `boom propose`, the MCP tool `propose` and new
-  words of `boom supersede` asks this of a rule or a decision.
+- **A rule is its writer's to judge.** Boom refuses no invariant for its
+  length or for what its body holds. The plugin's skills give the question
+  that tells a rule from a decision or a part of a spec: would this still
+  have to hold if the thing were built another way? Nothing but
+  `boom propose`, the MCP tool `propose` and new words of `boom supersede`
+  asks a decision for its parts.
 
 ```sh
 boom init --person ada --key ~/.ssh/id_ed25519_sk

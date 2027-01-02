@@ -1,6 +1,6 @@
 ---
 name: writing-decisions
-description: Write a rule or a decision for Boom. A rule is one or two sentences with examples alone. A decision is in the form of MADR, with its context, two or more options with their good and bad sides, the outcome with because, and its consequences. Use before you propose or amend a claim of the kind invariant or decision, when a person chooses between ways to do something, when you cannot tell whether a finding is a rule, a decision or part of a spec, when a design has an open question, or when `boom propose` refuses a rule or a decision. Load proposing-claims too for the level, the links and the batch.
+description: Write a rule or a decision for Boom. A rule is what must still hold if the thing were built another way. A decision is in the form of MADR, with its context, two or more options with their good and bad sides, the outcome with because, and its consequences. Use before you propose or amend a claim of the kind invariant or decision, when a person chooses between ways to do something, when you cannot tell whether a finding is a rule, a decision or part of a spec, when a design has an open question, or when `boom propose` refuses a decision. Load proposing-claims too for the level, the links and the batch.
 ---
 
 # Writing rules and decisions
@@ -16,29 +16,34 @@ skill says what stands in a rule and in a decision.
   form of MADR.
 - A **spec** says how it works today. It is OpenSpec's, and never Boom's.
 
-Ask which question the sentence answers. "May this ever be false?" makes a
-rule. "Why this way and not the other?" makes a decision. "What does it do
-when I press the button?" makes a spec.
+One question finds a rule: would this still have to hold if the thing were
+built another way? If not, it is a decision, or a spec says it. "Why this way
+and not the other?" makes a decision. "What does it do when I press the
+button?" makes a spec.
 
 One finding can hold more than one of them. Part them. "Each loaf on the
-shelf is baked that day" is a rule. "We bake a second batch at noon" is the
-decision that keeps it. "The oven beeps when the batch is done" is a spec.
+shelf is baked that day" is a rule: it holds with any oven and any baker.
+"We bake a second batch at noon" sounds like a rule, and it is the decision
+that keeps one: a bakery with two ovens could bake all day. "The oven beeps
+when the batch is done" is a spec.
 
 ## Writing a rule
 
-An agent holds many rules in mind at once and keeps each one true. So a
-rule is short: one sentence, or two at most.
+An agent holds many rules in mind at once and keeps each one true. Short is
+good, because a short rule is read whole. Use the words that the rule needs:
+a choice cut short is still no rule.
 
 - Say what is always true, in the present tense. A reviewer can point at a
   change and say that it breaks the sentence.
 - Say nothing of how it works. That is a spec.
 - Give no reasons. They stand in the decision that the rule comes from,
   which `--source` links.
-- Where two sentences are not enough, you hold two rules or a spec.
+- Where it grows long, ask the question again of each sentence. You may hold
+  two rules, or a rule and a part of a spec.
 
-The body holds examples alone. Leave it out where nobody can misread the
+The body gives examples. Leave it out where nobody can misread the
 rule. Give first what breaks it, then what does not, one example to an
-item. An example asks for no more than the sentence does.
+item. An example asks for no more than the rule does.
 
 The name is `each-loaf-on-the-shelf-is-baked-that-day`. The statement is
 "Each loaf on the shelf is baked that day." The body:
@@ -240,16 +245,8 @@ headings of their own. A line in bold is no heading. `TBD` alone, or a
 template's own text, counts as nothing. Boom asks for no length. A decision
 that is accepted or waits already stays as it is.
 
-They refuse a rule too, where:
-
-- its statement is more than two sentences;
-- its body holds anything but what breaks it and what does not. A line
-  `Source:` with the claims that it comes from passes.
-
-Move how it works into the spec of its part, and the reasons to a
-decision. An old rule that says more stays as it is. When you amend it, its
-new words are read: write it in this form, and put what it loses into the
-spec of its part in the same change.
+Boom refuses no rule for its length or its body. Whether it is a rule is
+yours to judge, with the question above.
 
 ## The command
 
