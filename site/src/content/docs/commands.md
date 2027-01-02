@@ -39,6 +39,7 @@ the event fills the tables from the whole log and goes on.
 | [`boom wait`](#boom-wait) | Waits until the person's round on a version, or on each version of an origin, ends, and gives each act with each note. |
 | [`boom acts`](#boom-acts) | Gives each act on an origin's versions after a reader's position, the versions that wait now, and the log's last settled entry. |
 | [`boom withdraw`](#boom-withdraw) | Withdraws proposed versions, with a reason and no key. Their author's. |
+| [`boom deprecate`](#boom-deprecate) | Takes one or more accepted claims of any kind out of force in one sign, with a reason and nothing in their place. A person's. |
 | [`boom supersede`](#boom-supersede) | Proposes a version that supersedes an accepted claim: a new claim, or the accepted claim to keep, whose words it copies. A person's accept takes the claim out of force. |
 | [`boom note`](#boom-note) | Writes a note on one paragraph of a version of any claim, its statement or a paragraph of its body, with the words selected in it. A person's. |
 | [`boom send`](#boom-send) | Sends every note of the person not yet sent, in one act with no key that changes no claim. A person's. |
@@ -599,6 +600,46 @@ $ boom withdraw cash-only@5c6d7e8f9a0b --reason "a duplicate" --provenance run-2
 cash-only@5c6d7e8f9a0b is withdrawn
 withdrawn by its author: a duplicate, by entry 15
 ```
+
+## `boom deprecate`
+
+```text
+boom deprecate <name>@<version>... --reason <text> [--key <key>]
+```
+
+A person takes one or more accepted claims out of force, with nothing in
+their place. The claims are of any kind, and the reason is one line for all
+of them. The person's security key signs one time, and every claim leaves
+force or none does. Where one version is not the accepted one of its claim,
+Boom names it, asks for no key and appends nothing. With no `--key`, it
+signs with the key of Boom's settings. No agent runs it.
+
+Each version is then `deprecated`. Its claim has no accepted version and
+binds nothing, so `boom rules`, `boom query`, `boom search` and the start of
+a session leave it out. `boom show` still gives it, with who took it out of
+force, when and why. The name comes back only as a first version.
+
+Before the key signs, Boom gives each claim with its statement, the reason,
+and each version, accepted or waiting, that still names the claim, such as a
+narrative that includes it. Those stay as they are, and their link to the
+claim is out of date. A context goes only with each accepted relationship
+and each accepted term that names it: name them in the same command.
+
+```console
+$ boom deprecate cash-only@5c6d7e8f9a0b --reason "The shop takes cards now."
+This act takes 1 claim out of force, with nothing in its place:
+  invariant cash-only@5c6d7e8f9a0b
+    The shop takes cash only.
+    still there: narrative how-a-buyer-pays@0c9d8e7f6a5b, accepted, includes it
+Why: The shop takes cards now.
+cash-only@5c6d7e8f9a0b is deprecated
+  still there: narrative how-a-buyer-pays@0c9d8e7f6a5b, accepted, includes it
+deprecated by ada: The shop takes cards now., by entry 16
+```
+
+With `--json`, the answer is `boom-deprecate/1`: `deprecated`, each version
+with its `kind`, its `status` and `named_by`, then `by`, `reason` and
+`entry`.
 
 ## `boom supersede`
 

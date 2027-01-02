@@ -49,9 +49,10 @@ claims that hold.
   claim that carries a correlation id, and `v7.RepositorySet`, which boom
   does not read yet. Version 8 holds `v8.Proposed`, as which
   boom writes a relationship, a version of a context that gives a
-  tier and a version that supersedes, each with its correlation id where it has one, and `v8.Deprecated` and `v8.RepositorySet`, which boom does not read
-  yet. Five events of the set stop boom's tables: `v3.Recorded`,
-  `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and
+  tier and a version that supersedes, each with its correlation id where it has one, `v8.Deprecated`, a person's act that
+  takes accepted claims out of force, and `v8.RepositorySet`, which boom does not read
+  yet. Four events of the set stop boom's tables: `v3.Recorded`,
+  `v6.IntentAnswered`, `v7.RepositorySet` and
   `v8.RepositorySet`. An accept
   is a `v1.Accepted` or a
   `v2.Accepted` event, and a reject a `v1.Rejected` or a `v2.Rejected`,
@@ -349,9 +350,17 @@ claims that hold.
   give it, and the log keeps each entry. boom refuses an accept that
   takes a claim out of force that a narrative of the same accept
   includes.
+- **A person takes a claim out of force with nothing in its place.**
+  `boom deprecate <name>@<version>... --reason <text>` takes accepted
+  claims of any kind out of force with one act that the person's key signs,
+  all of them or none. The person reads first each claim, its statement,
+  the reason and each version that still names it. Each is `deprecated`
+  and binds nothing, and `boom show` gives who took it out, when and why.
+  A context goes only with each relationship and each term that names it.
+  No agent deprecates a claim: it tells the person which one, and why.
 - **A link to a claim that left force is out of date.** boom marks each
   edge, each included claim and each covered claim that names it, and
-  names the version that superseded it. The name comes back as a first
+  names the version that superseded it, or says that it is deprecated. The name comes back as a first
   version, with no `--amends` and with other content, which a person
   accepts as any other.
 - **The acts of the lineage that boom owns.** Each entry has an act

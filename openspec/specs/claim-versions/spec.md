@@ -242,9 +242,10 @@ A version's status SHALL come from the log's entries before a stop of the tables
 - `superseded`, after a later version of its claim is accepted, or a new draft amends it while proposed.
 - `rejected`, after a person rejects it.
 - `withdrawn`, after its author withdraws it.
+- `deprecated`, after a person takes it out of force with nothing in its place.
 - For accepted history, the status of its file.
 
-No act gives `deprecated` yet. The log SHALL keep each entry.
+The log SHALL keep each entry.
 
 #### Scenario: Proposed, standing, replaced
 

@@ -305,6 +305,26 @@ any other, and the old claim holds until the person accepts it. Only an
 invariant, a decision or an assumption is superseded. To change the
 words of a claim, amend it with `--amends`.
 
+## A claim that ought to leave with nothing in its place
+
+Only a person takes an accepted claim out of force, with `boom deprecate`
+and their key. You never run it, and Boom holds no proposal of it. When an
+accepted claim of any kind no longer serves and no claim takes its place,
+tell the person, with the command ready to run:
+
+`boom deprecate <name>@<version> --reason "<why, in one line>"`
+
+- Name the accepted version, from `boom show <name>`, and say in your own
+  words why the claim ought to leave.
+- Name several claims in one command only where one reason holds for each.
+- Say what still names the claim: a narrative that includes it, a claim
+  that names it as its source. Propose the new version of each that the
+  person wants to keep.
+- A context goes only with each accepted relationship and each accepted
+  term that names it. Put them in the same command.
+
+The claim holds until the person signs.
+
 ## Batches
 
 The person signs a batch once. Boom computes the batches from the

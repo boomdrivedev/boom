@@ -433,7 +433,7 @@ Boom's judge SHALL give each event's name one of three readings: read, where the
 #### Scenario: The events that stop boom's tables
 
 - **WHEN** boom's judge's tests give each name of the generated Rust its reading
-- **THEN** `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and `v8.RepositorySet` stop, none is skipped, and each other name is read
+- **THEN** `v3.Recorded`, `v6.IntentAnswered`, `v7.RepositorySet` and `v8.RepositorySet` stop, none is skipped, and each other name is read
 
 #### Scenario: An event that a set marks skippable
 
