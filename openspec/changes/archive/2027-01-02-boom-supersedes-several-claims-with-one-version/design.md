@@ -183,6 +183,12 @@ change builds.
   (`the-cloud-runs-a-booms-judge-that-reads-each-version-it-accepts`).
 - [An older boom on another machine stops at the first entry of rule set
   16] → the machines of a drive take the version together.
+- [A boom built after a context's tiers and before this change writes rule
+  set 16 with the one object, and this boom counts that entry for nothing]
+  → no live drive runs such a build: the two changes reach a drive in one
+  version of boom.
+- [The cloud's page refuses a field of a batch that it does not name] → its
+  form of a batch gains `leaves_force` in the change that takes this judge.
 - [Rollway reads `supersedes` of `boom show` as one object] → Rollway takes
   a reader of the list before its computer takes this boom.
 - [`boom supersede` in a script with no `--reason` fails] → the refusal
