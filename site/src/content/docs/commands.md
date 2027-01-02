@@ -72,7 +72,8 @@ the event fills the tables from the whole log and goes on.
 ```text
 boom propose <kind> <name> <statement> --scenario <text>...
              [--attach <part>]... [--body <file>] [--check <rule>]
-             [--amends] [--provenance <text>]
+             [--amends] [--supersedes <name>@<version>=<reason>]...
+             [--provenance <text>]
              [--testing-tier low|standard|critical]
              [--planning-tier none|auto|manual]
 ```
@@ -106,6 +107,48 @@ recorded in shop-ledger at 2f6d9b1
   "commit": "2f6d9b1"
 }
 ```
+
+`--supersedes <name>@<version>=<reason>` names an accepted claim that
+the version supersedes, and why, in one line, any number of times, each
+claim one time. The words after the first `=` are the reason. An
+invariant, a decision or an assumption supersedes claims of these three
+kinds. Boom refuses a version that is not the accepted one of its claim,
+and `--supersedes` beside an origin of an elaboration. Each claim stays
+accepted until a person accepts the version, and one accept takes them
+all out of force, or none.
+
+```console
+$ boom propose invariant refund-within-payment \
+    "A refund is never more than what is left of its payment." \
+    --supersedes "no-refund-over-the-total@c9eb54c4520d=It follows from this one." \
+    --supersedes "a-refund-names-its-payment@3f2a9c1d7e4b=The payment bounds the refund, so each refund names it." \
+    --provenance run-2
+```
+
+With `--json`, the answer is `boom-propose/2`. Its `supersedes` lists
+each claim, empty where the version supersedes none:
+
+```json
+"supersedes": [
+  { "claim": "no-refund-over-the-total", "version": "c9eb54c4520d", "reason": "It follows from this one." },
+  { "claim": "a-refund-names-its-payment", "version": "3f2a9c1d7e4b", "reason": "The payment bounds the refund, so each refund names it." }
+]
+```
+
+Before the key signs, the person reads each claim that leaves force,
+with its reason:
+
+```console
+$ boom accept refund-within-payment@7a1b2c3d4e5f --key ~/.ssh/id_ed25519_sk
+This accept takes 1 version in one entry:
+  invariant refund-within-payment@7a1b2c3d4e5f, which supersedes 2 claims:
+    invariant no-refund-over-the-total@c9eb54c4520d: It follows from this one.
+    invariant a-refund-names-its-payment@3f2a9c1d7e4b: The payment bounds the refund, so each refund names it.
+```
+
+A claim that left force comes back as a first version, with no
+`--amends` and with other content. Boom refuses a version that amends
+one that was in force.
 
 A launcher sets `BOOM_CORRELATION` to say which elaboration, or which
 place that no elaboration started, a session runs. Each version that the
@@ -274,7 +317,9 @@ cause and each proposed version that names it with `boom propose
 --cause`. `--correlation` takes each proposed version that carries the
 correlation id, and what each narrative among them includes, and Boom
 refuses an id that no proposed version carries. Before the key signs, boom lists each version that the entry
-takes.
+takes, and under it each claim that it takes out of force, with the
+reason. Boom refuses an accept that takes out of force a claim that a
+narrative of the same accept includes.
 
 The versions of an elaboration are accepted together or one at a time:
 name some of them, and the others go on waiting. Where one of those named
@@ -302,8 +347,16 @@ in `remains` of the JSON answer. Send the narrative back, or drop it.
 gives it: each elaboration, two proposed versions or more of one
 correlation id, each narrative with the claims that it includes, each
 revision with its cause, and each other proposed claim alone, a ruling,
-each with the one command that accepts it, and one command for every
-batch. With `--key`, it accepts each of them in one sign.
+each with the claims that its accept takes out of force and the one
+command that accepts it, and one command for every batch. With `--key`,
+it accepts each of them in one sign. With `--json` and no key, the answer
+is `boom-waiting/1`, whose batches each list those claims as
+`leaves_force`.
+
+With `--json`, the answer of an accept is `boom-accept/3`. Its
+`supersedes` lists each claim that the accept took out of force, with its
+`claim`, its `version` and its `reason`, null where the version gives
+none.
 
 With no `--key`, `boom accept`, `boom reject`, `boom approve`, `boom
 register` and `boom repo` sign with the key of Boom's settings, in
@@ -551,7 +604,7 @@ withdrawn by its author: a duplicate, by entry 15
 
 ```text
 boom supersede <name> <new-name> [<statement>] [--kind <kind>] [--body <file>]
-               [--reason <text>] [--answers <note>=<words>]...
+               --reason <text> [--answers <note>=<words>]...
                [--intent <intent>... | --no-intent]
                (--provenance <text> | --key <key>)
 ```
@@ -564,6 +617,8 @@ its content, so the person signs them with the rest. It only waits:
 `<name>` stays accepted until a person accepts the version. Boom refuses
 a `<name>` with no accepted version, and a `<new-name>` that is
 `<name>`, which a new version amends with `boom propose --amends`.
+`--reason` is required. To supersede several claims with one version, run
+[`boom propose`](#boom-propose) with `--supersedes`.
 
 It takes one of two cases from the store:
 
@@ -635,20 +690,24 @@ supersedes and the reason.
 ```
 
 The person's accept takes the claim out of force. Before the key signs,
-`boom accept` lists the version that each version supersedes. Once the
+`boom accept` lists each claim that each version supersedes, with its
+reason. Once the
 accept counts, that version is `superseded` and its claim has no
 accepted version, so `boom query`, `boom search` and the hooks no longer
 give it. The log keeps each entry. Boom refuses the accept where that
 version is no longer the accepted one, or where the accept also names a
 version of that claim. `boom show <name>` gives the versions that
 supersede a claim under `superseded_by`, and
-`boom show <name>@<version>` gives the edge `supersedes` with its
-reason.
+`boom show <name>@<version>` gives each claim that the version supersedes
+under `supersedes`, with its statement and its reason. A link to a claim
+that left force is out of date, and boom names the version that
+superseded the claim.
 
 ```console
 $ boom accept invoice-writers@6f5583f4232b --key ~/.ssh/id_ed25519_sk
 This accept takes 1 version in one entry:
-  invariant invoice-writers@6f5583f4232b, which supersedes billing-owns-invoices@8b4f037293f0
+  invariant invoice-writers@6f5583f4232b, which supersedes 1 claim:
+    invariant billing-owns-invoices@8b4f037293f0: Refunds issue their own credit notes.
 invoice-writers@6f5583f4232b is accepted, accepted by ada, by entry 5, and it superseded billing-owns-invoices@8b4f037293f0
 ```
 
@@ -1232,10 +1291,13 @@ $ boom show one-way@4d5e6f7a8b9c --paragraphs
 ¶2 text: The shop needs one way.
 ```
 
-With `--json`, the answer is `boom-show/3`. A version gives
+With `--json`, the answer is `boom-show/4`. A version gives
 `paragraphs`, each with its `number`, `fingerprint`, `kind` and
-`words`, and `notes`, each with its `claim` and its `selected` words, or
-null. Each answer gives `stopped`.
+`words`, `notes`, each with its `claim` and its `selected` words, or
+null, and `supersedes`, a list of the claims that it supersedes, each
+with its `claim`, `version`, `statement` and `reason`. Each link to a
+claim gives `accepted`, `out_of_date` and `superseded_by`, the version
+that took the claim out of force, or null. Each answer gives `stopped`.
 
 Each version of a context gives its two tiers in lines, `testing tier:
 critical` and `planning tier: the policy file's`. With `--json`, it

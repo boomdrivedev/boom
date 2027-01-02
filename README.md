@@ -48,8 +48,8 @@ claims that hold.
   writes in place of version 6's answer, `v7.Proposed`, the version of a
   claim that carries a correlation id, and `v7.RepositorySet`, which boom
   does not read yet. Version 8 holds `v8.Proposed`, as which
-  boom writes a relationship and a version of a context that gives a
-  tier, each with its correlation id where it has one, and `v8.Deprecated` and `v8.RepositorySet`, which boom does not read
+  boom writes a relationship, a version of a context that gives a
+  tier and a version that supersedes, each with its correlation id where it has one, and `v8.Deprecated` and `v8.RepositorySet`, which boom does not read
   yet. Five events of the set stop boom's tables: `v3.Recorded`,
   `v6.IntentAnswered`, `v7.RepositorySet`, `v8.Deprecated` and
   `v8.RepositorySet`. An accept
@@ -336,11 +336,22 @@ claims that hold.
   `--kind` says otherwise, and it binds what `<name>` binds. With an
   accepted claim of the same kind, such as the claim to keep of two
   that say the same thing, the version amends it and copies its
-  statement, its body and its sources. Only an invariant, a decision or
-  an assumption supersedes or is superseded. `<name>` stays accepted
-  until a person accepts the version. That accept takes `<name>` out of
-  force: it is superseded and has no accepted version, so the query, the
-  search and the hooks no longer give it, and the log keeps each entry.
+  statement, its body and its sources. `boom propose --supersedes
+  <name>@<version>=<reason>` names the claims that a version supersedes,
+  any number of them, each with its reason. Only an invariant, a
+  decision or an assumption supersedes or is superseded. Each claim
+  stays accepted until a person accepts the version, and the person
+  reads each claim with its reason before the key signs. That one accept
+  takes them all out of force or none: each is superseded and has no
+  accepted version, so the query, the search and the hooks no longer
+  give it, and the log keeps each entry. boom refuses an accept that
+  takes a claim out of force that a narrative of the same accept
+  includes.
+- **A link to a claim that left force is out of date.** boom marks each
+  edge, each included claim and each covered claim that names it, and
+  names the version that superseded it. The name comes back as a first
+  version, with no `--amends` and with other content, which a person
+  accepts as any other.
 - **The acts of the lineage that boom owns.** Each entry has an act
   hash, the SHA-256 of its signed part, and a link names an entry that
   the log holds by its act hash. `boom approve <plan>` records a
