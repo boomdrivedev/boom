@@ -847,6 +847,21 @@ pub fn narrative_page(
         let refusal =
             crate::batch::refusal_on(conn, context.signing.person().unwrap_or_default(), &takes)?;
         main.push_str("<h2>To accept</h2>\n");
+        // The batch of its own that this version heads, where it heads one.
+        let waiting = crate::batch::waiting(conn, context.signing.person())?;
+        let own = waiting.batches.iter().find(|batch| {
+            matches!(
+                batch.shape,
+                crate::batch::Shape::Narrative | crate::batch::Shape::Ruling
+            ) && batch.head.name == name
+                && batch.head.version == shown.proposal.version
+        });
+        // Before the first command that accepts it, as on the view "Waiting
+        // on you" and a context's own page: the accept takes each context
+        // that the narrative includes.
+        if let Some(batch) = own {
+            main.push_str(&waiting::lighter_tiers_html(conn, batch, base)?);
+        }
         if let Some(why) = refusal {
             let _ = writeln!(
                 main,
@@ -881,27 +896,17 @@ pub fn narrative_page(
         // The acts that end the round on the batch of its own that this
         // version heads, as the view "Waiting on you" gives them, or the
         // link to the elaboration that it waits with.
-        let waiting = crate::batch::waiting(conn, context.signing.person())?;
         main.push_str(&made_in::batch_link_html(
             base,
             &waiting.batches,
             name,
             &version,
         ));
-        if let Some(batch) = waiting.batches.iter().find(|batch| {
-            matches!(
-                batch.shape,
-                crate::batch::Shape::Narrative | crate::batch::Shape::Ruling
-            ) && batch.head.name == name
-                && batch.head.version == shown.proposal.version
-        }) {
+        if let Some(batch) = own {
             let _ = writeln!(
                 main,
-                "<div id=\"{}\">{}{}</div>",
+                "<div id=\"{}\">{}</div>",
                 escape(&waiting::anchor(batch)),
-                // Before the acts, as on the view "Waiting on you": the
-                // accept takes each context that the narrative includes.
-                waiting::lighter_tiers_html(conn, batch, base)?,
                 waiting::acts_html(batch, &waiting, context)
             );
             // The box that the page script shows at the acts' form, which
