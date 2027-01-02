@@ -68,6 +68,7 @@ mod parts;
 mod persons;
 mod pins;
 mod plan_words;
+mod policy_check;
 mod published;
 mod query;
 mod relationships;

@@ -1,0 +1,6 @@
+exit 2
+--- standard output
+{"format":"boom-refused/1","refused":{"reason":"1 of 1 policy does not hold","faults":[{"file":"plugin.toml","line":null,"place":null,"words":"critical asks less than standard at main: #check-accessibility is missing","tier":"critical","below":"standard","gate":"main","missing":"#check-accessibility"}]}}
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+plugin.toml: critical asks less than standard at main: #check-accessibility is missing

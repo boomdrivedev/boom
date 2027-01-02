@@ -42,6 +42,7 @@ pub mod managed;
 pub mod mcp;
 pub mod outline;
 pub mod page;
+pub mod policy;
 pub mod repository;
 pub mod rules;
 pub mod search;
