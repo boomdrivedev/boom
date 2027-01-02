@@ -37,4 +37,4 @@ Rules for every task:
 
 ## 5. The files touched
 
-- [ ] 5.1 The Rust that the tasks wrote is formatted and has no warning, and each new file has a formatter or a named exclude: `sluice exec main -- moon run boom:lint` and `treefmt --ci` pass
+- [x] 5.1 The Rust that the tasks wrote is formatted and has no warning, and each new file has a formatter or a named exclude: `sluice exec main -- moon run boom:lint` and `treefmt --ci` pass
