@@ -566,6 +566,7 @@
       }
     ],
     "page_relationships": [],
+    "page_tiers": [],
     "search": [
       {
         "name": "money-has-currency",
@@ -767,7 +768,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [

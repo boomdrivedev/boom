@@ -7,7 +7,7 @@
 
 use std::cell::{Cell, RefCell};
 
-use boom::claim::{Answer, Binding, Kind, Proposal, Supersession, BOOK};
+use boom::claim::{Answer, Binding, Kind, Proposal, Supersedes, Supersession, BOOK};
 use boom::db::{Db, Row, SqlValue, Sqlite};
 use boom::entry::{
     self, Act, Actor, Attach, Blob, Change, ChangeFile, Event, File, Form, Imported, IntentAnswer,
@@ -579,10 +579,10 @@ impl Probe<'_> {
             "A basket names its holder.",
             None,
         );
-        successor.supersedes = Some(Supersession {
+        successor.supersedes = Some(Supersedes::List(vec![Supersession {
             claim: target.to_owned(),
             reason: Some("A holder need not buy.".to_owned()),
-        });
+        }]));
         let successor = self.proposed(
             "an invariant that supersedes",
             successor,

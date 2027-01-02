@@ -1147,6 +1147,7 @@
     "page_claims": [],
     "page_notes": [],
     "page_relationships": [],
+    "page_tiers": [],
     "search": [
       {
         "name": "currencies-are-named-by-iso-code",
@@ -1603,7 +1604,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1630,7 +1632,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1657,7 +1660,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1684,7 +1688,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [

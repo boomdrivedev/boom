@@ -695,7 +695,7 @@ fn tables_of_a_boom_that_wrote_no_map() {
 }
 
 /// The tables of a boom that wrote no page of the book as rows, which had
-/// none of the six tables, are built again from the whole log.
+/// none of the seven tables, are built again from the whole log.
 #[test]
 fn tables_of_a_boom_that_wrote_no_page() {
     let place = Place::new();
@@ -739,6 +739,7 @@ fn tables_of_a_boom_that_wrote_no_page() {
         "page_claims",
         "page_notes",
         "page_relationships",
+        "page_tiers",
     ];
     let drops = pages.map(|table| format!("DROP TABLE {table};")).concat();
     place.sqlite().execute_batch(&drops).unwrap();

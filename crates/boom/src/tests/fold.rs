@@ -8,7 +8,9 @@
 
 use std::cell::RefCell;
 
-use boom::claim::{Answer, History, HistoryStatus, Kind, Origin, Proposal, Supersession};
+use boom::claim::{
+    Answer, History, HistoryStatus, Kind, Origin, Proposal, Supersedes, Supersession,
+};
 use boom::db::{Db, Row, SqlStatement, SqlValue};
 use boom::entry::{Act, Actor, Attach, Blob, Entry, Event, Named, Round};
 use boom::ledger::{self, Logged};
@@ -1266,6 +1268,46 @@ pub(super) fn of_another_tool() -> Entry {
     }
 }
 
+/// The rows follow each claim of a version that supersedes several: one that
+/// moves on refuses the batch, and a narrative is refused where the version
+/// beside it takes an included claim out of force, both as the judge says it.
+#[test]
+fn the_rows_follow_each_superseded_claim() {
+    let place = Place::new();
+    let ada = place.made();
+    let three = place.three_of_shop(&ada);
+    let retiring = place.retiring(&three);
+    let refused = |head: &str| {
+        let fold = folded(&place);
+        support::held_to_the_judges_batches(&fold.tables, head);
+        fold.waiting()
+            .into_iter()
+            .find(|(_, at, _, _)| at == head)
+            .unwrap_or_else(|| panic!("no batch of {head}"))
+            .3
+    };
+    assert_eq!(refused(&retiring), None);
+    // The narrative includes the last claim of the list and its successor.
+    let story = narrating(&place, "the-refunds", &[&three[2], &retiring]);
+    let why = refused(&story).expect("an include leaves force");
+    assert!(why.contains(&three[2]), "{why}");
+    place.json(&[
+        "withdraw",
+        &story,
+        "--reason",
+        "Said elsewhere.",
+        "--provenance",
+        "run-1",
+    ]);
+    assert_eq!(refused(&retiring), None);
+    // The second claim of the list moves on.
+    let (name, version) = three[1].split_once('@').unwrap();
+    let next = place.amended(name, "Each refund names one payment.", version);
+    place.accepted(name, &next, &ada);
+    let why = refused(&retiring).expect("a superseded claim moved on");
+    assert!(why.contains(&three[1]), "{why}");
+}
+
 #[test]
 fn a_record_writes_the_batches_of_its_claims_alone() {
     let place = Place::new();
@@ -1549,10 +1591,16 @@ impl Making<'_> {
                 .filter(|one| one.kind == "invariant" && one.status == "accepted")
                 .collect();
             if !stands.is_empty() && self.below(2) == 0 {
-                proposal.supersedes = Some(Supersession {
-                    claim: stands[self.below(stands.len())].target(),
-                    reason: None,
-                });
+                let first = self.below(stands.len());
+                let claims = 1 + self.below(stands.len().min(3));
+                proposal.supersedes = Some(Supersedes::List(
+                    (0..claims)
+                        .map(|more| Supersession {
+                            claim: stands[(first + more) % stands.len()].target(),
+                            reason: Some("It follows.".to_owned()),
+                        })
+                        .collect(),
+                ));
             }
         }
         if self.below(3) > 0 {

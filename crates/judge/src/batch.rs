@@ -13,7 +13,9 @@
 //! way from the versions that the act decided
 //! (`booms-judge-crate-gives-the-batches-that-each-accept-or-reject-closed`).
 //! Each batch that waits gives the notes that a send back of it names
-//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch).
+//! (booms-judge-crate-gives-the-book-and-the-notes-of-each-page-and-batch),
+//! and the claims that its accept takes out of force
+//! (boom-supersede-retires-an-accepted-claim).
 //! boom's commands and `boom page` compute the batches here at each read.
 //! For a reader that runs no judge, the materializer writes the same
 //! batches as rows, judged for no person (`batch_rows`), which no command
@@ -143,6 +145,78 @@ impl Beside {
             self.why
         )
     }
+}
+
+/// A claim that an accept takes out of force: the version that stands
+/// until then, and the version of the accept that supersedes it, with its
+/// reason.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Leaving {
+    /// The claim's name.
+    pub name: String,
+    /// The version that leaves force.
+    pub version: String,
+    /// The claim's kind.
+    pub kind: Kind,
+    /// The statement of that version.
+    pub statement: String,
+    /// Why, as the version that supersedes it says; none where an older
+    /// entry gave none.
+    pub reason: Option<String>,
+    /// The version that supersedes it, `<name>@<version>`.
+    pub by: String,
+}
+
+impl Leaving {
+    /// `<name>@<version>`.
+    pub fn target(&self) -> String {
+        format!("{}@{}", self.name, self.version)
+    }
+
+    /// The claim in the JSON form that a batch's `leaves_force` lists.
+    pub fn json(&self) -> serde_json::Value {
+        serde_json::json!({
+            "claim": self.name,
+            "version": self.version,
+            "kind": self.kind.as_str(),
+            "statement": self.statement,
+            "reason": self.reason,
+            "by": self.by,
+        })
+    }
+}
+
+/// Each claim that a version of `versions` supersedes, in the order of
+/// the versions and then of each version's own list, as `state` holds
+/// them. A claim that an amendment moves to a new version stays in force
+/// and is not among them.
+pub fn leaving<'a>(
+    state: &State,
+    versions: impl IntoIterator<Item = (&'a str, &'a str)>,
+) -> Vec<Leaving> {
+    let mut all = Vec::new();
+    for (name, version) in versions {
+        let Some(by) = found(state, name, version) else {
+            continue;
+        };
+        for supersession in by.proposal.supersessions() {
+            let Some((target, meant)) = supersession.claim.split_once('@') else {
+                continue;
+            };
+            let Some(leaves) = found(state, target, meant) else {
+                continue;
+            };
+            all.push(Leaving {
+                name: target.to_owned(),
+                version: meant.to_owned(),
+                kind: leaves.proposal.kind,
+                statement: leaves.proposal.statement.clone(),
+                reason: supersession.reason.clone(),
+                by: format!("{name}@{version}"),
+            });
+        }
+    }
+    all
 }
 
 /// What one accept takes, as a batch or a command computes it.
@@ -297,7 +371,7 @@ fn superseded(state: &State) -> Vec<String> {
         .values()
         .flat_map(|claim| &claim.versions)
         .filter(|version| version.status == Status::Proposed)
-        .filter_map(|version| version.proposal.supersedes.as_ref())
+        .flat_map(|version| version.proposal.supersessions())
         .filter_map(|supersession| supersession.claim.split_once('@'))
         .map(|(name, _)| name.to_owned())
         .collect()
@@ -468,6 +542,10 @@ pub struct Batch {
     /// on a narrative of another batch that the send back takes too
     /// ([`Waiting::sent_back_with`]).
     pub notes: Vec<Shown>,
+    /// Each claim that its accept takes out of force, in the order of the
+    /// versions that it takes, less those that it leaves waiting, and then
+    /// of each version's list.
+    pub leaves_force: Vec<Leaving>,
 }
 
 impl Batch {
@@ -537,6 +615,7 @@ impl Batch {
             "accepted": named(&self.takes.accepted),
             "closed": named(&self.takes.closed),
             "notes": self.notes.iter().map(Shown::json).collect::<Vec<_>>(),
+            "leaves_force": self.leaves_force.iter().map(Leaving::json).collect::<Vec<_>>(),
         });
         if !self.remains().is_empty() {
             json["remains"] = self.remains().iter().map(Beside::json).collect();
@@ -1359,10 +1438,20 @@ fn headed(state: &State, accepter: &str, group: &Group<'_>, takes: Takes) -> Bat
         proposer: version.proposer.clone(),
         repositories: version.repositories.clone(),
         refusal: refusal(state, accepter, &takes),
+        leaves_force: Vec::new(),
         takes,
         since: group.since,
         notes: Vec::new(),
     };
+    batch.leaves_force = leaving(
+        state,
+        batch
+            .takes
+            .versions
+            .iter()
+            .filter(|named| !batch.remains().iter().any(|left| left.named == **named))
+            .map(|named| (named.name.as_str(), named.version.as_str())),
+    );
     batch.notes = state
         .left_open(&batch.proposed())
         .into_iter()

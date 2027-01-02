@@ -14,7 +14,7 @@ use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
 use weir_instance::{Checkers, Refused};
 
-use crate::claim::{Kind, Proposal};
+use crate::claim::{Kind, Proposal, Supersedes};
 use crate::events::{v1, v2, v5, v6, v7, v8};
 use crate::tier::{PlanningTier, TestingTier, Tier as _};
 
@@ -1641,8 +1641,7 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 
 /// Each part of the proposal `value` that a published version of the
 /// store's schema holds and this boom does not, in words: the form that
-/// version 5 gives a relationship, an example and a list of superseded
-/// claims. Passed over in silence, each would say less here than its
+/// version 5 gives a relationship and an example. Passed over in silence, each would say less here than its
 /// author wrote.
 fn not_held_of(value: &serde_json::Value) -> Vec<String> {
     let Some(claim) = value.get("claim") else {
@@ -1659,15 +1658,6 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
         }
         _ => {}
     }
-    if claim
-        .get("supersedes")
-        .is_some_and(serde_json::Value::is_array)
-    {
-        parts.push(
-            "its claim holds a list of superseded claims, and this boom reads no list of superseded claims"
-                .to_owned(),
-        );
-    }
     parts
 }
 
@@ -1679,8 +1669,8 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
 /// intent's version is version 7's
 /// (a-person-accepts-rejects-or-splits-an-intents-version); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
-/// [`Event::of`] writes a relationship and a version that gives a tier as a
-/// `v8.Proposed`, any other that
+/// [`Event::of`] writes a relationship, a version that gives a tier and a
+/// version that lists the claims it supersedes as a `v8.Proposed`, any other that
 /// names a correlation id as a `v7.Proposed` and any other whose claim names
 /// its intents as a `v5.Proposed`. boom writes a person's accept and reject
 /// as version 1, which their host reports; the cloud writes a member's as version 2,
@@ -2265,10 +2255,11 @@ impl Event {
             .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
-        // A relationship and a version of a context that gives a tier are a
-        // `v8.Proposed`, any other version with a correlation id a
-        // `v7.Proposed`, any other that names its intents a `v5.Proposed`,
-        // and any other a `v1.Proposed`.
+        // A relationship, a version of a context that gives a tier and a
+        // version that lists the claims it supersedes are a `v8.Proposed`,
+        // any other version with a correlation id a `v7.Proposed`, any other
+        // that names its intents a `v5.Proposed`, and any other a
+        // `v1.Proposed`.
         let claim = value.as_ref().and_then(|value| value.get("claim"));
         let relates = claim
             .and_then(|claim| claim.get("kind")?.as_str())
@@ -2276,17 +2267,19 @@ impl Event {
         let gives_a_tier = [TestingTier::FIELD, PlanningTier::FIELD]
             .iter()
             .any(|field| claim.is_some_and(|claim| claim[*field].is_string()));
-        let names_intents = claim
-            .and_then(|claim| claim.get("intents")?.as_array())
-            .is_some_and(|intents| !intents.is_empty());
+        let lists = |field: &str| {
+            claim
+                .and_then(|claim| claim.get(field)?.as_array())
+                .is_some_and(|list| !list.is_empty())
+        };
         let correlated = value
             .as_ref()
             .is_some_and(|value| value.get("correlation").is_some());
-        let name = if act == "proposed" && (relates || gives_a_tier) {
+        let name = if act == "proposed" && (relates || gives_a_tier || lists("supersedes")) {
             v8::Proposed::NAME
         } else if act == "proposed" && correlated {
             v7::Proposed::NAME
-        } else if act == "proposed" && names_intents {
+        } else if act == "proposed" && lists("intents") {
             v5::Proposed::NAME
         } else {
             event_name(&act)
@@ -2419,8 +2412,9 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is one of the entry's act's, a relationship or a version that
-    /// gives a tier a `v8.Proposed`, a
+    /// name is one of the entry's act's, a relationship, a version that
+    /// gives a tier or one that lists the claims it supersedes a
+    /// `v8.Proposed`, a
     /// version with a correlation id a `v7.Proposed` or a `v8.Proposed`, a
     /// version that names its intents no `v1.Proposed`, each blob it carries
     /// hashes to its fingerprint, and, where it lists its files, each blob is a
@@ -2455,11 +2449,21 @@ impl Event {
                     v8::Proposed::NAME
                 ));
             }
-            if self.name == v8::Proposed::NAME && claim.supersedes.is_some() {
-                return Err(format!(
-                    "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
-                    self.name
-                ));
+            match &claim.supersedes {
+                Some(Supersedes::List(_)) if self.name != v8::Proposed::NAME => {
+                    return Err(format!(
+                        "it is a {} whose claim lists the claims it supersedes: a version that lists them is a {}",
+                        self.name,
+                        v8::Proposed::NAME
+                    ));
+                }
+                Some(Supersedes::One(_)) if self.name == v8::Proposed::NAME => {
+                    return Err(format!(
+                        "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
+                        self.name
+                    ));
+                }
+                _ => {}
             }
             if correlation.is_some()
                 && ![v7::Proposed::NAME, v8::Proposed::NAME].contains(&self.name.as_str())
@@ -4058,21 +4062,9 @@ mod tests {
     #[test]
     fn a_part_of_version_8_that_boom_does_not_read() {
         let signed = proposal().signed_part();
-        for (from, to, words) in [
-            (
-                r#""kind":"invariant""#,
-                r#""kind":"example""#,
-                "this boom holds no example",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
-                "this boom reads no list of superseded claims",
-            ),
-        ] {
-            let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
-            assert!(why.contains(words), "{words}: {why}");
-        }
+        let example = signed.replacen(r#""kind":"invariant""#, r#""kind":"example""#, 1);
+        let why = Entry::parse(&example).unwrap_err();
+        assert!(why.contains("this boom holds no example"), "{why}");
     }
 
     /// A proposal with a correlation id.
@@ -4135,11 +4127,6 @@ mod tests {
                 r#""kind":"invariant""#,
                 r#""kind":"relationship""#,
                 "a relationship is a v8.Proposed",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
-                "this boom reads no list of superseded claims",
             ),
         ] {
             let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
@@ -4268,6 +4255,61 @@ mod tests {
                         .to_owned()
                 )
             );
+        }
+    }
+
+    /// A version that lists the claims it supersedes is a `v8.Proposed`,
+    /// whether it names its intents or not, and no other event; one that
+    /// names one claim outside a list, as an older boom wrote it, is none.
+    #[test]
+    fn a_version_that_supersedes_is_a_v8_proposed() {
+        for intents in [
+            Vec::new(),
+            vec!["orders-ship-in-a-day@0123456789ab".to_owned()],
+        ] {
+            let mut entry = proposal();
+            entry.rules = crate::judge::SUPERSESSIONS;
+            let Act::Proposed { claim, .. } = &mut entry.act else {
+                panic!("a proposal");
+            };
+            let one = crate::claim::Supersession {
+                claim: "no-refund-over-the-total@c9eb54c4520d".to_owned(),
+                reason: Some("It follows.".to_owned()),
+            };
+            claim.intents = intents;
+            claim.supersedes = Some(Supersedes::List(vec![one.clone()]));
+            claim.version = claim.fingerprint(None);
+            let signed = entry.signed_part();
+            let event = Event::of(&signed, None, &[]);
+            assert_eq!(event.name, "v8.Proposed");
+            assert_eq!(event.check(&entry), Ok(()));
+            assert_eq!(held_to_definition("v8.Proposed", &signed), Ok(()));
+            assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
+            for name in ["v1.Proposed", "v5.Proposed", "v7.Proposed"] {
+                let other = Event {
+                    name: name.to_owned(),
+                    ..event.clone()
+                };
+                let why = other.check(&entry).unwrap_err();
+                assert!(
+                    why.ends_with("a version that lists them is a v8.Proposed"),
+                    "{why}"
+                );
+            }
+            let Act::Proposed { claim, .. } = &mut entry.act else {
+                panic!("a proposal");
+            };
+            claim.supersedes = Some(Supersedes::One(one));
+            claim.version = claim.fingerprint(None);
+            let older = Event::of(&entry.signed_part(), None, &[]);
+            assert_ne!(older.name, "v8.Proposed");
+            assert_eq!(older.check(&entry), Ok(()));
+            let in_version_8 = Event {
+                name: "v8.Proposed".to_owned(),
+                ..older
+            };
+            let why = in_version_8.check(&entry).unwrap_err();
+            assert!(why.contains("outside a list"), "{why}");
         }
     }
 }

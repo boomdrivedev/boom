@@ -1293,6 +1293,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "tiers",
         description: "The tiers of contexts: an accepted context that gives both, one that gives its testing tier alone and one that gives neither, a version of the first that waits, gives its path a lighter testing tier and holds a note, and a version of rule set 15 that gives a tier, which counts for nothing.",
         run: tiers,
+    },
+    Scenario {
+        name: "supersessions",
+        description: "Versions that supersede several claims, each with its reason: one whose accept took two invariants and a decision out of force, one that supersedes an invariant and a decision and waits, and one whose accept counts for nothing, since a claim that it supersedes moved on.",
+        run: supersessions,
     }]
 }
 
@@ -2801,6 +2806,86 @@ fn tiers(place: &Place) -> &'static str {
     "ada"
 }
 
+/// The example `supersessions`: ada accepts two invariants and a decision
+/// of `shop`, and then an invariant that supersedes the three; an
+/// invariant that supersedes an accepted invariant and an accepted
+/// decision waits; and ada accepts a newer version of one of two claims
+/// that another version supersedes, so her accept of that version counts
+/// for nothing
+/// (boom-publishes-example-ledgers-that-its-tests-replay).
+fn supersessions(place: &Place) -> &'static str {
+    let ada = place.made();
+    let accepted = |kind: &str, name: &str, words: &str| {
+        let claim = place.of_shop(kind, name, words, &[]);
+        ran(place, &["accept", &claim, "--key", &ada]);
+        claim
+    };
+    let superseding = |name: &str, words: &str, claims: [(&str, &str); 2]| {
+        let given = claims.map(|(claim, reason)| format!("{claim}={reason}"));
+        place.of_shop(
+            "invariant",
+            name,
+            words,
+            &["--supersedes", &given[0], "--supersedes", &given[1]],
+        )
+    };
+    let three = place.three_of_shop(&ada);
+    let retiring = place.retiring(&three);
+    ran(place, &["accept", &retiring, "--key", &ada]);
+    // One version supersedes an invariant and a decision, and waits.
+    let shown = accepted(
+        "invariant",
+        "prices-are-shown-with-tax",
+        "Each price is shown with its tax.",
+    );
+    let monthly = accepted(
+        "decision",
+        "prices-change-each-month",
+        "The shop changes its prices one time each month.",
+    );
+    superseding(
+        "the-catalog-gives-each-price",
+        "Each price that a buyer sees is the catalog's price at that moment.",
+        [
+            (&shown, "The catalog's price holds its tax."),
+            (&monthly, "The catalog changes a price at any moment."),
+        ],
+    );
+    // One of the two claims that a version supersedes moves on, so ada's
+    // accept of the version, which another program commits, counts for
+    // nothing.
+    let stock = accepted(
+        "invariant",
+        "stock-is-counted-each-night",
+        "The stock is counted each night.",
+    );
+    let shelves = accepted(
+        "invariant",
+        "each-shelf-has-one-product",
+        "Each shelf holds one product.",
+    );
+    let counting = superseding(
+        "each-sale-changes-the-stock",
+        "Each sale changes the count of its product at once.",
+        [
+            (&stock, "Each sale counts the stock."),
+            (&shelves, "The count is by product, not by shelf."),
+        ],
+    );
+    let (name, version) = shelves.split_once('@').unwrap();
+    let next = place.amended(name, "Each shelf holds one product or none.", version);
+    place.accepted(name, &next, &ada);
+    let (name, version) = counting.split_once('@').unwrap();
+    place.append_by_hand(
+        &persons(
+            "ada",
+            boom::entry::Act::accepted(name, version),
+            boom::judge::RULES,
+        ),
+        Some(Path::new(&ada)),
+    );
+    "ada"
+}
 /// The example `sends`: chuck accepts an agent's invariant and an agent's
 /// narrative, writes a note on the invariant's statement with selected
 /// words and a note on a paragraph of the narrative, and sends both with
@@ -4732,6 +4817,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut superseded_intent = false;
     let mut second_intent = false;
     let mut uncounted_intent = false;
+    let mut leaving = false;
     for (_, example) in examples {
         levels.read(example);
         tiers.read(example);
@@ -4847,6 +4933,9 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
             batch_noted |= batch["notes"]
                 .as_array()
                 .is_some_and(|notes| !notes.is_empty());
+            leaving |= batch["leaves_force"]
+                .as_array()
+                .is_some_and(|claims| !claims.is_empty());
         }
         for batch in example["closed"].as_array().into_iter().flatten() {
             closed_shapes.insert(batch["shape"].as_str().unwrap_or_default().to_owned());
@@ -4976,6 +5065,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
         (sent, "a send"),
         (unsent, "a note not yet sent"),
         (batch_noted, "a batch that waits with a note"),
+        (leaving, "a batch that takes claims out of force"),
         (other_noted, "a page with a note of another version"),
         (passkey_act, "a person's act signed by a passkey"),
         (
@@ -5102,7 +5192,8 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// each shape, with a batch that an accept closed and a batch that a
 /// reject closed, a send back that names a note and a drop, a note that its
 /// person's key signed, a note with no signature and a send back that names
-/// one, each of which counts, a send and a note not yet sent, a batch that waits with a note and a page with a
+/// one, each of which counts, a send and a note not yet sent, a batch that waits with a note,
+/// a batch that takes claims out of force and a page with a
 /// note of another version; a note on a
 /// claim that is not a narrative, a note on a statement, a note that
 /// holds selected words, and a version of a claim that is not a narrative
@@ -5583,6 +5674,110 @@ fn a_waiting_batchs_note_that_no_example_holds() {
         }
     }
     assert_eq!(not_held(&examples), ["a batch that waits with a note"]);
+}
+
+/// With the `leaves_force` of each batch that waits emptied in every
+/// example, the check of what the examples hold names a batch that takes
+/// claims out of force.
+#[test]
+fn a_list_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for batch in example["waiting"].as_array_mut().into_iter().flatten() {
+            batch["leaves_force"] = Value::Array(Vec::new());
+        }
+    }
+    assert_eq!(
+        not_held(&examples),
+        ["a batch that takes claims out of force"]
+    );
+}
+
+/// Together, the examples hold a batch that waits whose `leaves_force`
+/// names an invariant and a decision, an accept that counts after which
+/// three claims of one version's list are superseded, an accept that
+/// counts for nothing whose judgment names the claim that moved on, and a
+/// `v1.Proposed` that counts whose `supersedes` is one object.
+#[test]
+fn supersessions_among_the_examples() {
+    let (mut waits, mut retired, mut moved_on, mut older) = (false, false, false, false);
+    for (_, example) in &examples() {
+        for batch in example["waiting"].as_array().into_iter().flatten() {
+            let kinds: Vec<&str> = batch["leaves_force"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|left| left["kind"].as_str())
+                .collect();
+            waits |= kinds.contains(&"invariant") && kinds.contains(&"decision");
+        }
+        let counted = counted_of(example);
+        let superseded = |claim: &str| {
+            example["tables"]["versions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|row| {
+                    claim
+                        == format!(
+                            "{}@{}",
+                            row["name"].as_str().unwrap(),
+                            row["version"].as_str().unwrap()
+                        )
+                        && row["status"] == "superseded"
+                })
+        };
+        // The claims that each version's list names, by the version.
+        let mut lists: std::collections::BTreeMap<String, Vec<String>> =
+            std::collections::BTreeMap::new();
+        for event in example["events"].as_array().into_iter().flatten() {
+            let number = event["number"].as_u64().unwrap();
+            let signed = signed_of(event);
+            let supersedes = &signed["claim"]["supersedes"];
+            older |= event["name"] == "v1.Proposed"
+                && supersedes.is_object()
+                && counted.contains(&number);
+            if let Some(list) = supersedes.as_array() {
+                lists.insert(
+                    signed["claim"]["version"].as_str().unwrap().to_owned(),
+                    list.iter()
+                        .map(|one| one["claim"].as_str().unwrap().to_owned())
+                        .collect(),
+                );
+            }
+            if signed["act"] != "accepted" {
+                continue;
+            }
+            let Some(list) = signed["version"].as_str().and_then(|at| lists.get(at)) else {
+                continue;
+            };
+            if counted.contains(&number) {
+                retired |= list.len() == 3 && list.iter().all(|claim| superseded(claim));
+            } else {
+                let judged = example["tables"]["judgments"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|row| row["seq"] == number)
+                    .unwrap();
+                let reason = judged["reason"].as_str().unwrap();
+                moved_on |= list
+                    .iter()
+                    .filter_map(|claim| Some((claim, claim.split_once('@')?.0)))
+                    .any(|(claim, name)| superseded(claim) && reason.contains(name));
+            }
+        }
+    }
+    assert!(
+        waits,
+        "no batch takes an invariant and a decision out of force"
+    );
+    assert!(retired, "no accept took three claims out of force");
+    assert!(
+        moved_on,
+        "no accept counts for nothing by a claim that moved on"
+    );
+    assert!(older, "no v1.Proposed holds one superseded claim");
 }
 
 /// With the `others` of each page emptied in every example, the check of

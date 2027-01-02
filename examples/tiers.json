@@ -537,6 +537,36 @@
       }
     ],
     "page_relationships": [],
+    "page_tiers": [
+      {
+        "claim": "billing",
+        "version": "2287ee5bf267",
+        "testing_tier": "standard",
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "payments",
+        "version": "009eda12381d",
+        "testing_tier": "critical",
+        "planning_tier": "manual",
+        "lighter": "[]"
+      },
+      {
+        "claim": "payments",
+        "version": "317293228329",
+        "testing_tier": "standard",
+        "planning_tier": "manual",
+        "lighter": "[{\"tier\":\"testing_tier\",\"glob\":\"shop:src/payments/**\",\"from\":\"critical\",\"to\":\"standard\"}]"
+      },
+      {
+        "claim": "search",
+        "version": "44103bda73c7",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      }
+    ],
     "search": [
       {
         "name": "billing",
@@ -816,7 +846,8 @@
           "status": "open",
           "answer": null
         }
-      ]
+      ],
+      "leaves_force": []
     }
   ],
   "closed": [

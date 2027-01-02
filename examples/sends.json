@@ -695,6 +695,7 @@
       }
     ],
     "page_relationships": [],
+    "page_tiers": [],
     "search": [
       {
         "name": "amounts-in-cents",

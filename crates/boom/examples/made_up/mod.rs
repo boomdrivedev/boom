@@ -95,6 +95,8 @@ struct Made {
     waiting: Option<String>,
     /// Its newest version, whatever became of it.
     newest: String,
+    /// What its newest version includes, where it is a narrative.
+    includes: Vec<String>,
     /// The names of its notes that no version answers.
     open: Vec<String>,
 }
@@ -232,6 +234,7 @@ impl Making<'_> {
             standing: None,
             waiting: None,
             newest: String::new(),
+            includes: Vec::new(),
             open: Vec::new(),
         });
         self.next_version(self.claims.len() - 1);
@@ -289,6 +292,7 @@ impl Making<'_> {
             standing: None,
             waiting: None,
             newest: String::new(),
+            includes: Vec::new(),
             open: Vec::new(),
         });
         self.next_version(self.claims.len() - 1);
@@ -382,6 +386,7 @@ impl Making<'_> {
         } else {
             Proposal::new(kind, &name, &statement, Vec::new(), fingerprint, base, None)
         };
+        self.claims[at].includes.clone_from(&includes);
         proposal.includes = includes;
         proposal.relationship = self.claims[at].relationship.clone();
         if kind == Kind::Outline {
@@ -470,10 +475,34 @@ impl Making<'_> {
         text
     }
 
-    /// The person's accept of the versions that have waited longest.
+    /// Whether the accept of the waiting version of the claim at `amended`
+    /// takes out of force a version that the waiting narrative at
+    /// `narrative` includes, so that no one accept takes the two.
+    fn takes_an_include(&self, amended: usize, narrative: usize) -> bool {
+        let claim = &self.claims[amended];
+        claim.standing.as_ref().is_some_and(|standing| {
+            let target = format!("{}@{standing}", claim.name);
+            self.claims[narrative].includes.contains(&target)
+        })
+    }
+
+    /// The person's accept of the versions that have waited longest. Of a
+    /// narrative and a newer version of a claim that it includes, the one
+    /// that has waited longer goes, and the other waits for the next accept.
     fn accept(&mut self) {
-        let count = ACCEPTED_AT_ONCE.min(self.waiting.len());
-        let accepted: Vec<usize> = self.waiting.drain(..count).collect();
+        let mut accepted: Vec<usize> = Vec::new();
+        for &at in &self.waiting {
+            if accepted.len() == ACCEPTED_AT_ONCE {
+                break;
+            }
+            let apart = accepted
+                .iter()
+                .any(|&with| self.takes_an_include(at, with) || self.takes_an_include(with, at));
+            if !apart {
+                accepted.push(at);
+            }
+        }
+        self.waiting.retain(|at| !accepted.contains(at));
         let mut versions = Vec::new();
         for at in accepted {
             let claim = &mut self.claims[at];

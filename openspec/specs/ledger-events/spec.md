@@ -280,7 +280,7 @@ Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.Intent
 
 ### Requirement: A version that names its intents is a v5.Proposed
 
-Boom SHALL write a `proposed` entry of a relationship, or of a context that gives a tier, as a `v8.Proposed`, any other that names a correlation id as a `v7.Proposed`, any other whose claim names its intents as a `v5.Proposed`, and any other as a `v1.Proposed`. Boom SHALL judge a `v5.Proposed` as it judges a `v1.Proposed`, by the same rules. A `v5.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that a relationship is a `v8.Proposed`.
+Boom SHALL write a `proposed` entry of a relationship, of a context that gives a tier, or of a version that supersedes, as a `v8.Proposed`, any other that names a correlation id as a `v7.Proposed`, any other whose claim names its intents as a `v5.Proposed`, and any other as a `v1.Proposed`. Boom SHALL judge a `v5.Proposed` as it judges a `v1.Proposed`, by the same rules. A `v5.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that a relationship is a `v8.Proposed`.
 
 #### Scenario: A version of version 5 that names no intent
 
@@ -341,7 +341,7 @@ Boom's judge SHALL hold each event to the file of its version that the Rust that
 
 ### Requirement: Each act is one event
 
-Each entry SHALL be one event of the drive's store, named `v<N>.<Name>` for its act: version 2's `KeyAdded` and `KeyRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, `v7.IntentAnswered` for its answer; `v8.Proposed` for a relationship or a context's tier; `v5.Proposed` for another that names intents; and version 1's event of each other act, `Appended` for another tool's. An event that boom reads whose name is not its act's SHALL count for nothing.
+Each entry SHALL be one event of the drive's store, named `v<N>.<Name>` for its act: version 2's `KeyAdded` and `KeyRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, `v7.IntentAnswered` for its answer; `v8.Proposed` for a relationship, a tier or a supersession; `v5.Proposed` for another that names intents; and version 1's for each other act, `Appended` for another tool's. An event that boom reads whose name is not its act's SHALL count for nothing.
 
 #### Scenario: A proposal's event
 
@@ -556,7 +556,7 @@ No command, file, event or table of Boom SHALL hold a list of private names, and
 
 ### Requirement: Boom judges a v8.Proposed by the rules of its kind
 
-Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` SHALL count for nothing where it is of the kind `example`, or names superseded claims, and boom SHALL name each part that it does not read.
+Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` of the kind `example` SHALL count for nothing, and boom SHALL say that it holds no example.
 
 #### Scenario: A decision of version 8
 
@@ -580,8 +580,8 @@ Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.P
 
 #### Scenario: A list of superseded claims
 
-- **WHEN** another program commits a `v8.Proposed` event of an invariant whose `supersedes` names two claims
-- **THEN** the entry counts for nothing, and `boom log --json` says that this boom reads no list of superseded claims
+- **WHEN** another program commits a `v8.Proposed` event of an invariant of rule set 16 whose `supersedes` names two accepted claims, each with a reason
+- **THEN** the entry counts, and `boom show` gives the version with both under `supersedes`
 
 ### Requirement: A signed part counts by the fields that boom knows
 
@@ -736,3 +736,32 @@ Boom SHALL write each `proposed` entry whose claim gives a testing tier or a pla
 
 - **WHEN** the sync brings a `v8.Proposed` event of a context whose claim holds `testing_tier` as null, or as a word that is no testing tier
 - **THEN** the entry counts for nothing
+
+### Requirement: A version that supersedes is a v8.Proposed
+
+Boom SHALL write each `proposed` entry whose claim supersedes as a `v8.Proposed`, whether `boom propose` or `boom supersede` makes it, and whether it names its intents or a correlation id or neither. Its `supersedes` SHALL be a list, of one item for one claim. A list in a `proposed` entry of another version, and one superseded claim outside a list in a `v8.Proposed`, SHALL each count for nothing.
+
+#### Scenario: One claim superseded
+
+- **WHEN** an agent runs `boom supersede` of an accepted invariant with a reason
+- **THEN** the store holds one new event, named `v8.Proposed`, whose signed part holds `supersedes` as a list of one, with its `claim` and its `reason`
+
+#### Scenario: A supersession that names its intents
+
+- **WHEN** an agent proposes an invariant with `--supersedes` two times and `--intent orders-ship-in-a-day`
+- **THEN** the store holds one new event, named `v8.Proposed`, whose claim holds both `supersedes` and `intents`
+
+#### Scenario: Every supersession that boom writes
+
+- **WHEN** boom's property test writes entries of versions that supersede one to six claims, with each field that may be left out both written and left out
+- **THEN** each entry's signed part holds to version 8's `proposed_entry`
+
+#### Scenario: A supersession with a correlation id
+
+- **WHEN** an agent runs `boom propose` with `--supersedes` and with `BOOM_CORRELATION` set
+- **THEN** the event is a `v8.Proposed` that holds both, and the new version is `proposed`
+
+#### Scenario: A supersession where the store does not speak version 8
+
+- **WHEN** the store offers the events of version 1 alone, and an agent runs `boom supersede` of an accepted claim
+- **THEN** boom refuses, naming `v8.Proposed`, and appends nothing

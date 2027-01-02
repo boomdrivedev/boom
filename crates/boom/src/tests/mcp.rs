@@ -216,7 +216,8 @@ fn a_tools_arguments_are_its_commands() {
                 "downstream",
                 "upstream_roles",
                 "downstream_roles",
-                "terms"
+                "terms",
+                "supersedes"
             ]),
             names(&["kind", "name", "statement"])
         )
@@ -235,6 +236,7 @@ fn a_tools_arguments_are_its_commands() {
         "upstream_roles",
         "downstream_roles",
         "terms",
+        "supersedes",
     ] {
         assert_eq!(properties_of(propose)[edge]["type"], "array", "{edge}");
         assert_eq!(
@@ -1323,4 +1325,31 @@ fn a_context_with_its_tiers_through_its_tool() {
     let claim = place.last_signed()["claim"].clone();
     assert_eq!(claim["testing_tier"], "critical");
     assert_eq!(claim["planning_tier"], "manual");
+}
+
+/// The tool `propose` with `supersedes`: the entry holds each claim with
+/// its reason.
+#[test]
+fn a_claim_that_supersedes_two_through_its_tool() {
+    let place = Place::new();
+    let ada = place.made();
+    let [n1, p1, _] = place.three_of_shop(&ada);
+    let result = place.call(
+        "propose",
+        json!({
+            "kind": "invariant",
+            "name": support::RETIRING,
+            "statement": support::RETIRING_WORDS,
+            "supersedes": [format!("{n1}=It follows."), format!("{p1}=It follows.")],
+            "provenance": "run-1",
+        }),
+    );
+    assert_eq!(result["isError"], false, "{result}");
+    assert_eq!(
+        place.last_signed()["claim"]["supersedes"],
+        json!([
+            {"claim": n1, "reason": "It follows."},
+            {"claim": p1, "reason": "It follows."},
+        ])
+    );
 }

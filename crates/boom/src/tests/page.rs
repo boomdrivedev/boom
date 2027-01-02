@@ -4103,3 +4103,174 @@ fn a_narrative_that_includes_the_context() {
     let said = html.find(&item).unwrap_or_else(|| panic!("{html}"));
     assert!(said < html.find("boom accept").unwrap(), "{html}");
 }
+
+// The page names each claim that an accept takes out of force.
+
+mod leaves_force {
+    use super::super::support::{Place, NARRATIVE, RETIRED, RETIRING, RETIRING_WORDS};
+    use super::{after_body, html, served, version, NAME, TITLE};
+
+    /// The item of `claim`, `<name>@<version>`, in a list of the claims
+    /// that leave force under the token of `base`, with its reason.
+    fn item(base: &str, claim: &str) -> String {
+        let (kind, _, statement, reason) = RETIRED
+            .into_iter()
+            .find(|(_, name, _, _)| claim.starts_with(&format!("{name}@")))
+            .unwrap();
+        format!(
+            "<li>{kind} <a href=\"{base}/claims/{claim}\"><code>{claim}</code></a><br>{statement}<br><span class=\"why\">Why: {reason}</span></li>"
+        )
+    }
+
+    /// The items stand in `html` in the order of `claims`.
+    fn listed(html: &str, base: &str, claims: &[String]) {
+        let at: Vec<usize> = claims
+            .iter()
+            .map(|claim| {
+                let item = item(base, claim);
+                html.find(&item)
+                    .unwrap_or_else(|| panic!("no {item}: {html}"))
+            })
+            .collect();
+        assert!(at.is_sorted(), "{at:?}");
+    }
+
+    #[test]
+    fn a_ruling_that_retires_three_claims() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        let r1 = place.retiring(&three);
+        let page = served(&place, &[]);
+        let html = page.at("waiting").body;
+        let said = html
+            .find("This accept takes 3 claims out of force:")
+            .unwrap_or_else(|| panic!("{html}"));
+        listed(&html[said..], &page.base(), &three);
+        let acts = html[said..].find(&format!("boom accept {r1}"));
+        let last = html[said..].find(&item(&page.base(), &three[2]));
+        assert!(last < acts, "{last:?} {acts:?}: {html}");
+    }
+
+    #[test]
+    fn a_narratives_accept_that_retires_a_claim() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        let r1 = place.retiring(&three);
+        let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", &r1]));
+        let html = after_body(&html(&place, NAME, Some(&story), Some("ada")));
+        let beside = html
+            .find(&format!("<li>invariant <code>{r1}</code>"))
+            .unwrap_or_else(|| panic!("{html}"));
+        listed(&html[beside..], "/t", &three);
+    }
+
+    #[test]
+    fn the_page_of_the_version() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        let r1 = place.retiring(&three);
+        let page = served(&place, &[]);
+        let at = format!("claims/{r1}");
+        let waits = page.at(&at).body;
+        assert!(
+            waits.contains("This accept takes 3 claims out of force:"),
+            "{waits}"
+        );
+        listed(&waits, &page.base(), &three);
+        place.json(&["accept", &r1, "--key", &ada]);
+        let accepted = page.at(&at).body;
+        assert!(accepted.contains("It supersedes:"), "{accepted}");
+        listed(&accepted, &page.base(), &three);
+    }
+
+    #[test]
+    fn a_reason_that_holds_markup() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        place.of_shop(
+            "invariant",
+            RETIRING,
+            RETIRING_WORDS,
+            &["--supersedes", &format!("{}=<b>It follows.</b>", three[0])],
+        );
+        let html = served(&place, &[]).at("waiting").body;
+        assert!(
+            html.contains("Why: &lt;b&gt;It follows.&lt;/b&gt;"),
+            "{html}"
+        );
+        assert!(!html.contains("<b>It follows."), "{html}");
+    }
+
+    #[test]
+    fn a_batch_that_retires_nothing() {
+        let place = Place::new();
+        place.made();
+        place.of_shop("invariant", RETIRING, RETIRING_WORDS, &[]);
+        let html = served(&place, &[]).at("waiting").body;
+        assert!(html.contains(RETIRING_WORDS), "{html}");
+        assert!(!html.contains("out of force"), "{html}");
+    }
+}
+
+// The page marks a link to a claim that left force.
+
+mod left_force {
+    use super::super::support::{Place, NARRATIVE, RETIRED};
+    use super::{between, html, served, version, NAME, TITLE};
+
+    /// A store with ada and `no-refund-over-the-total@<n1>`, accepted;
+    /// gives ada's key and the claim.
+    fn a_total(place: &Place) -> (String, String) {
+        let ada = place.made();
+        let (kind, name, statement, _) = RETIRED[0];
+        let n1 = place.of_shop(kind, name, statement, &[]);
+        place.json(&["accept", &n1, "--key", &ada]);
+        (ada, n1)
+    }
+
+    /// `refund-within-payment@<r1>`, accepted, which superseded `claim`.
+    fn taken_out(place: &Place, key: &str, claim: &str) -> String {
+        let r1 = place.retiring(&[claim.to_owned()]);
+        place.json(&["accept", &r1, "--key", key]);
+        r1
+    }
+
+    #[test]
+    fn an_included_claim_that_left_force() {
+        let place = Place::new();
+        let (ada, n1) = a_total(&place);
+        let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", &n1]));
+        place.accepted(NAME, &story, &ada);
+        let r1 = taken_out(&place, &ada, &n1);
+        let html = html(&place, NAME, Some(&story), Some("ada"));
+        let head = between(&html, "<div class=\"box claim\">", "</div>");
+        assert!(head.contains(&n1), "{head}");
+        assert!(
+            head.contains(&format!("out of date: superseded by {r1}")),
+            "{head}"
+        );
+    }
+
+    #[test]
+    fn the_edges_of_a_claims_page() {
+        let place = Place::new();
+        let (ada, n1) = a_total(&place);
+        let name = "refunds-are-checked-by-hand";
+        let decision = place.of_shop("decision", name, "A person checks.", &["--source", &n1]);
+        let r1 = taken_out(&place, &ada, &n1);
+        let page = served(&place, &[]);
+        let late = format!("out of date: superseded by {r1}");
+        let html = page.at(&format!("claims/{decision}")).body;
+        let sources = between(&html, "Sources", "</ul>");
+        assert!(sources.contains(&n1), "{sources}");
+        assert!(sources.contains(&late), "{sources}");
+        let html = page.at(&format!("claims/{n1}")).body;
+        let named = between(&html, "<ul class=\"edges\" id=\"named-by\">", "</ul>");
+        let item = between(&named, &format!("<li data-claim=\"{name}\">"), "</li>");
+        assert!(item.contains(&late), "{item}");
+    }
+}

@@ -189,6 +189,17 @@ function replay(events, accepter, pages, acts) {
   return made;
 }
 
+/** The claims that the version `?@?` supersedes, in the order of its list. */
+const leaves = `SELECT held.target_name AS claim, held.target_version AS version, claims.kind, gone.statement,
+  coalesce(json_extract(own.proposal, '$.supersedes[' || held.position || '].reason'),
+    json_extract(own.proposal, '$.supersedes.reason')) AS reason
+  FROM edges AS held
+  JOIN versions AS own ON own.name = held.name AND own.version = held.version
+  JOIN versions AS gone ON gone.name = held.target_name AND gone.version = held.target_version
+  JOIN claims ON claims.name = gone.name AND claims.term = gone.term
+  WHERE held.edge = 'supersedes' AND held.name = ? AND held.version = ?
+  ORDER BY held.position`;
+
 /**
  * The batches that the rows of `db` give, by SQL alone, as a page reads
  * them: those that wait, each in the form of an example's `waiting`, and
@@ -222,6 +233,16 @@ function batchesBySql(db) {
         accepted: versions.filter(({ status }) => status === "accepted"),
         closed: versions.filter(({ status }) => !["proposed", "accepted"].includes(status)),
         notes: notes.map(({ shown }) => JSON.parse(shown)),
+        // No example's batch leaves a version waiting, so the accept takes
+        // each proposed one.
+        leaves_force: versions
+          .filter(({ status }) => status === "proposed")
+          .flatMap(({ claim, version }) =>
+            db
+              .query(leaves)
+              .all(claim, version)
+              .map((left) => ({ ...left, by: `${claim}@${version}` })),
+          ),
       };
     });
   const closed = db
@@ -311,6 +332,11 @@ function pageBySql(db, claim, version) {
   const related = db
     .query("SELECT relationship, line FROM page_relationships WHERE claim = ? AND version = ?")
     .get(claim, version);
+  const tiers = db
+    .query(
+      "SELECT testing_tier, planning_tier, lighter FROM page_tiers WHERE claim = ? AND version = ?",
+    )
+    .get(claim, version);
   return {
     claim,
     kind,
@@ -331,6 +357,7 @@ function pageBySql(db, claim, version) {
     unnamed: namedAt(null),
     others: notes.filter((note) => note.version !== version).map(({ shown }) => JSON.parse(shown)),
     ...(related && { relationship: JSON.parse(related.relationship), line: related.line }),
+    ...(tiers && { ...tiers, lighter: JSON.parse(tiers.lighter) }),
   };
 }
 

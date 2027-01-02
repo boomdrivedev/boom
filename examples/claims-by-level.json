@@ -1314,6 +1314,22 @@
       }
     ],
     "page_relationships": [],
+    "page_tiers": [
+      {
+        "claim": "billing",
+        "version": "6814419a3b8b",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "ledger",
+        "version": "37d1fd0d971a",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      }
+    ],
     "search": [
       {
         "name": "a-store-keeps-one-log",
@@ -1781,7 +1797,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [

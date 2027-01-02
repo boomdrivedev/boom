@@ -22,7 +22,7 @@ use std::collections::BTreeMap;
 
 use ssh_key::PublicKey;
 
-use crate::claim::{self, Binding, Kind, Proposal};
+use crate::claim::{self, Binding, Kind, Proposal, Supersedes};
 use crate::entry::{Act, Actor, Attach, Entry, Form, Imported, Named, Round, Selected};
 use crate::layout::Layout;
 use crate::relationship::Relationship;
@@ -162,6 +162,13 @@ pub fn check_correlation(id: &str) -> Result<(), String> {
 /// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, a
 /// proposal that gives a tier counts for nothing.
 pub const TIERS: u32 = 16;
+
+/// The rule set from which a version names the claims that it supersedes
+/// in a list, each with its reason; an accept takes no version out of
+/// force that a narrative of it includes; and no version amends a claim
+/// that left force (boom-supersede-retires-an-accepted-claim). Under an
+/// earlier rule set, a version names one superseded claim, outside a list.
+pub const SUPERSESSIONS: u32 = 16;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -439,6 +446,20 @@ impl Claim {
             base = found.proposal.base.as_deref();
         }
         None
+    }
+
+    /// Whether `version` stood, or a version in its line of bases did.
+    fn builds_on_stood(&self, version: &str) -> bool {
+        self.version(version)
+            .is_some_and(|found| found.stood() || self.accepted_base(found).is_some())
+    }
+
+    /// Whether the claim left force: it has no accepted version, and a
+    /// version of it stood, which the accept of another claim's version
+    /// superseded (boom-supersede-retires-an-accepted-claim), or, for a
+    /// term, moved to a context.
+    pub fn left_force(&self) -> bool {
+        self.standing.is_none() && self.versions.iter().any(Version::stood)
     }
 
     fn version_mut(&mut self, version: &str) -> Option<&mut Version> {
@@ -1070,6 +1091,7 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
     check_context_terms_rule_set(entry)?;
     check_correlation_of(entry)?;
     check_tiers_rule_set(entry)?;
+    check_supersessions_rule_set(entry)?;
     check_form(&entry.act)?;
     check_outline_holds(entry)?;
     if let Act::Other { act, .. } = &entry.act {
@@ -1224,6 +1246,26 @@ fn check_tiers_rule_set(entry: &Entry) -> Result<(), String> {
         Act::Proposed { claim, .. } if entry.rules < TIERS && claim.gives_a_tier() => Err(format!(
             "a context gives its tiers from rule set {TIERS}: this one is of rule set {}",
             entry.rules
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// A version names the claims it supersedes in the form of its rule set:
+/// in a list from rule set [`SUPERSESSIONS`], and one claim outside a list
+/// before it.
+fn check_supersessions_rule_set(entry: &Entry) -> Result<(), String> {
+    let Act::Proposed { claim, .. } = &entry.act else {
+        return Ok(());
+    };
+    match &claim.supersedes {
+        Some(Supersedes::List(_)) if entry.rules < SUPERSESSIONS => Err(format!(
+            "a list of superseded claims comes with rule set {SUPERSESSIONS}: this one is of rule set {}",
+            entry.rules
+        )),
+        Some(Supersedes::One(one)) if entry.rules >= SUPERSESSIONS => Err(format!(
+            "rule set {SUPERSESSIONS} names superseded claims in a list, each with its reason: this one names {} outside a list",
+            one.claim
         )),
         _ => Ok(()),
     }
@@ -1961,6 +2003,9 @@ fn check_accepts(
                 .map_err(|why| naming(&named.name, &named.version, why))?,
         );
     }
+    if rules >= SUPERSESSIONS {
+        check_includes_stay(state, versions)?;
+    }
     let verdict = whole("accept", "accepted", versions, &verdicts)?;
     if verdict == Verdict::Counts {
         check_accepted_relationships(state, versions)?;
@@ -2109,32 +2154,79 @@ pub fn check_accepted(
     check_accepts(state, accepter, versions, RULES)
 }
 
+/// The version that `named` names, where the state holds it.
+fn version_of<'a>(state: &'a State, named: &crate::entry::Named) -> Option<&'a Version> {
+    state
+        .holding(&named.name, &named.version)?
+        .version(&named.version)
+}
+
+/// The narratives of one accept: none includes a version that the same
+/// accept takes out of force, where a version of the accept supersedes
+/// its claim, the accept names a newer version of its claim, or a version
+/// of the accept moves it, a term, to a context. The narrative would explain a rule that no longer holds as soon as it is
+/// accepted.
+fn check_includes_stay(state: &State, versions: &[crate::entry::Named]) -> Result<(), String> {
+    for narrative in versions {
+        let Some(found) = version_of(state, narrative) else {
+            continue;
+        };
+        for include in &found.proposal.includes {
+            let (target, meant) = claim::edge(include)?;
+            // Only the accepted version of a claim leaves force.
+            let Some(included) = state
+                .holding(target, meant)
+                .filter(|claim| claim.standing.as_deref() == Some(meant))
+            else {
+                continue;
+            };
+            // Two terms of one name, each of its own binding, are two
+            // claims, so a claim is told by its key.
+            let Some(by) = versions.iter().find(|named| {
+                let amends = named.version != meant
+                    && state
+                        .holding(&named.name, &named.version)
+                        .is_some_and(|claim| claim.key() == included.key());
+                amends
+                    || superseded_by(state, &named.name, &named.version)
+                        .iter()
+                        .any(|left| left.key() == included.key())
+            }) else {
+                continue;
+            };
+            return Err(format!(
+                "the narrative {}@{} includes {include}, which {}@{} takes out of force in the same accept: an accept takes no claim out of force that its narrative includes",
+                narrative.name, narrative.version, by.name, by.version
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// The supersessions of one accept: no version it names supersedes a
 /// claim of which it names a version too, and no two versions it names
 /// supersede one claim, since the accept of a version that supersedes
-/// takes the claim it names out of force. Each version is judged
+/// takes each claim it names out of force. Each version is judged
 /// against the state before the entry, so an accept of both would take
 /// out of force a version that the person did not name.
 fn check_supersessions_of(state: &State, versions: &[crate::entry::Named]) -> Result<(), String> {
     let mut superseding: Vec<(&crate::entry::Named, &str, &str)> = Vec::new();
     for named in versions {
-        let Some(supersession) = state
-            .holding(&named.name, &named.version)
-            .and_then(|claim| claim.version(&named.version))
-            .and_then(|version| version.proposal.supersedes.as_ref())
-        else {
-            continue;
-        };
-        let Ok((target, meant)) = claim::edge(&supersession.claim) else {
-            continue;
-        };
-        if let Some((other, _, _)) = superseding.iter().find(|(_, named, _)| *named == target) {
-            return Err(format!(
-                "{}@{} and {}@{} each supersede {target}: an accept takes one version that supersedes a claim",
-                other.name, other.version, named.name, named.version
-            ));
+        let supersessions = version_of(state, named)
+            .map(|version| version.proposal.supersessions())
+            .unwrap_or_default();
+        for supersession in supersessions {
+            let Ok((target, meant)) = claim::edge(&supersession.claim) else {
+                continue;
+            };
+            if let Some((other, _, _)) = superseding.iter().find(|(_, named, _)| *named == target) {
+                return Err(format!(
+                    "{}@{} and {}@{} each supersede {target}: an accept takes one version that supersedes a claim",
+                    other.name, other.version, named.name, named.version
+                ));
+            }
+            superseding.push((named, target, meant));
         }
-        superseding.push((named, target, meant));
     }
     for (named, target, meant) in &superseding {
         if let Some(also) = versions.iter().find(|also| also.name == *target) {
@@ -2526,6 +2618,15 @@ fn check_proposal(
                 proposal.version, version.proposed_in
             ));
         }
+        // The content of a version that left force is its version again,
+        // which no accept takes: nothing would wait on a person.
+        if rules >= SUPERSESSIONS && held.left_force() && version.stood() {
+            return Err(format!(
+                "{name}@{} left force{}: the claim comes back in a version of other content, as a first version",
+                proposal.version,
+                superseded_words(state, held)
+            ));
+        }
         if same_binding(&version.repositories, &version.contexts, attach) {
             return Ok(Verdict::Repeats(version.proposed_in));
         }
@@ -2579,6 +2680,15 @@ fn check_proposal(
                     "{name}@{base} is superseded by the newer draft {name}@{newer}: amend that draft, with --amends {newer}"
                 ));
             }
+            // A claim that left force comes back as a first version: no
+            // accept takes a version that builds on one that stood and is
+            // no longer accepted.
+            if rules >= SUPERSESSIONS && claim.left_force() && claim.builds_on_stood(base) {
+                return Err(format!(
+                    "the claim {name} left force{}: propose it with no --amends, as a first version",
+                    superseded_words(state, claim)
+                ));
+            }
             moved = state.moved_by(claim, base).map(|(wider, _)| wider);
         }
         (Some(base), _) => {
@@ -2623,7 +2733,7 @@ fn check_proposal(
             }
         }
     }
-    if let Some(supersession) = &proposal.supersedes {
+    for supersession in proposal.supersessions() {
         check_superseded(state, &supersession.claim)?;
     }
     if proposal.kind == Kind::Narrative && rules >= ONE_LEVEL {
@@ -3130,10 +3240,11 @@ fn check_accept(
             ));
         }
     }
-    // A version that supersedes is accepted while the version it names
+    // A version that supersedes is accepted while each version it names
     // is still the accepted version of its claim, and its accept takes
-    // that claim out of force (boom-supersede-retires-an-accepted-claim).
-    if let Some(supersession) = &found.proposal.supersedes {
+    // each of those claims out of force
+    // (boom-supersede-retires-an-accepted-claim).
+    for supersession in found.proposal.supersessions() {
         let (target, meant) = claim::edge(&supersession.claim)?;
         let (superseded, _) = find(state, target, meant)
             .map_err(|why| format!("it supersedes {}: {why}", supersession.claim))?;
@@ -3836,16 +3947,16 @@ fn apply_accept(state: &mut State, seq: u64, actor: Option<String>, name: &str, 
     accepted.status = Status::Accepted;
     accepted.decided_by = actor;
     accepted.decided_in = Some(seq);
-    let supersedes = accepted.proposal.supersedes.clone();
+    let supersedes = accepted.proposal.supersessions().to_vec();
     claim.standing = Some(version.to_owned());
-    // The version it supersedes, or moves to a context, leaves force, where
-    // it is still the accepted version of its claim; its own entry stays as
-    // it is (boom-supersede-retires-an-accepted-claim).
+    // Each version it supersedes, or the one it moves to a context, leaves
+    // force, where it is still the accepted version of its claim; its own
+    // entry stays as it is (boom-supersede-retires-an-accepted-claim).
     let retired = supersedes
-        .as_ref()
-        .and_then(|supersession| supersession.claim.split_once('@'))
-        .or_else(|| Some((name, moved.as_deref()?)));
-    if let Some((target, meant)) = retired {
+        .iter()
+        .filter_map(|supersession| supersession.claim.split_once('@'))
+        .chain(moved.as_deref().map(|moved| (name, moved)));
+    for (target, meant) in retired {
         if let Some(superseded) = state
             .holding_mut(target, meant)
             .filter(|claim| claim.standing.as_deref() == Some(meant))
@@ -3858,18 +3969,59 @@ fn apply_accept(state: &mut State, seq: u64, actor: Option<String>, name: &str, 
     }
 }
 
-/// The claim that the accept of the version `name@version` of `state`
-/// takes out of force: the one that it supersedes, or the wider term that
-/// it moves to a context, where it does one of the two and `state` holds
-/// it.
-pub fn superseded_by<'a>(state: &'a State, name: &str, version: &str) -> Option<&'a Claim> {
-    let claim = state.holding(name, version)?;
-    let found = claim.version(version)?;
-    let Some(supersession) = found.proposal.supersedes.as_ref() else {
-        return state.moved_from(claim, found).map(|(wider, _)| wider);
+/// Each claim that the accept of the version `name@version` of `state`
+/// takes out of force, where `state` holds it: those that it supersedes, in
+/// the order that it names them, or the wider term that it moves to a
+/// context.
+pub fn superseded_by<'a>(state: &'a State, name: &str, version: &str) -> Vec<&'a Claim> {
+    let Some((claim, found)) = state
+        .holding(name, version)
+        .and_then(|claim| Some((claim, claim.version(version)?)))
+    else {
+        return Vec::new();
     };
-    let (target, meant) = supersession.claim.split_once('@')?;
-    state.holding(target, meant)
+    found
+        .proposal
+        .supersessions()
+        .iter()
+        .filter_map(|supersession| supersession.claim.split_once('@'))
+        .filter_map(|(target, meant)| state.holding(target, meant))
+        .chain(state.moved_from(claim, found).map(|(wider, _)| wider))
+        .collect()
+}
+
+/// The version, `<name>@<version>`, whose accept took the claim `left` out
+/// of force, where `state` holds it: the one that stood and names the
+/// version of `left` that a person accepted last.
+fn superseding_of(state: &State, left: &Claim) -> Option<String> {
+    let last = left
+        .versions
+        .iter()
+        .filter(|version| version.stood())
+        .max_by_key(|version| version.decided_in)?;
+    let target = format!("{}@{}", left.name, last.proposal.version);
+    state.claims.values().find_map(|claim| {
+        claim
+            .versions
+            .iter()
+            .filter(|version| version.stood())
+            .find(|version| {
+                version
+                    .proposal
+                    .supersessions()
+                    .iter()
+                    .any(|one| one.claim == target)
+            })
+            .map(|version| format!("{}@{}", claim.name, version.proposal.version))
+    })
+}
+
+/// What took the claim `left` out of force, as a refusal says it after
+/// `left force`: `, superseded by <name>@<version>`.
+fn superseded_words(state: &State, left: &Claim) -> String {
+    superseding_of(state, left)
+        .map(|by| format!(", superseded by {by}"))
+        .unwrap_or_default()
 }
 
 /// A refusal of `name@version` that names it.
@@ -5158,6 +5310,446 @@ mod tests {
                 Verdict::Refused(format!(
                     "a correlation id has 1 to 128 characters: this one has {characters}"
                 ))
+            );
+        }
+    }
+
+    const REASON: &str = "It follows.";
+
+    /// A version of the claim `name` with `statement`, that amends `base`
+    /// and supersedes `claims`, each `<name>@<version>`, in a list.
+    fn version(
+        kind: Kind,
+        name: &str,
+        statement: &str,
+        base: Option<&str>,
+        claims: &[&str],
+    ) -> Proposal {
+        let mut proposal = Proposal::new(
+            kind,
+            name,
+            statement,
+            Vec::new(),
+            matches!(kind, Kind::Decision | Kind::Narrative).then(|| "a".repeat(64)),
+            base.map(str::to_owned),
+            None,
+        );
+        if !claims.is_empty() {
+            proposal.supersedes = Some(Supersedes::List(
+                claims
+                    .iter()
+                    .map(|claim| claim::Supersession {
+                        claim: (*claim).to_owned(),
+                        reason: Some(REASON.to_owned()),
+                    })
+                    .collect(),
+            ));
+        }
+        proposal.version = proposal.fingerprint(None);
+        proposal
+    }
+
+    /// The judgment of an agent's proposal of `proposal` under `rules`.
+    fn judged_under(state: &State, proposal: &Proposal, rules: u32) -> Verdict {
+        let entry = Entry {
+            at: 1,
+            rules,
+            read: None,
+            actor: Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: Act::Proposed {
+                claim: Box::new(proposal.clone()),
+                imported: None,
+                attach: None,
+                correlation: None,
+            },
+        };
+        judge(state, &entry, &entry.signed_part(), Proof::Unsigned)
+    }
+
+    /// Why the judge refuses the proposal of `proposal` under `rules`.
+    fn refused_under(state: &State, proposal: &Proposal, rules: u32) -> String {
+        match judged_under(state, proposal, rules) {
+            Verdict::Refused(why) => why,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// `state` with `proposal` proposed, whatever the judge says of it;
+    /// gives `<name>@<version>`.
+    fn put(state: &mut State, proposal: Proposal) -> String {
+        let target = format!("{}@{}", proposal.name, proposal.version);
+        state.next += 1;
+        let proposed_in = state.next;
+        if let Some(base) = &proposal.base {
+            let claim = state.holding_mut(&proposal.name, base).unwrap();
+            let base = claim.version_mut(base).unwrap();
+            if base.status == Status::Proposed {
+                base.status = Status::Superseded;
+            }
+        }
+        state
+            .claims
+            .entry(key(&proposal.name, None))
+            .or_insert_with(|| Claim {
+                name: proposal.name.clone(),
+                kind: proposal.kind,
+                binding: Binding::System,
+                standing: None,
+                versions: Vec::new(),
+                whole: true,
+            })
+            .versions
+            .push(Version {
+                proposal,
+                repositories: Vec::new(),
+                contexts: Vec::new(),
+                proposer: Actor::Agent {
+                    provenance: "run-1".to_owned(),
+                },
+                proposed_in,
+                status: Status::Proposed,
+                decided_by: None,
+                decided_in: None,
+                reason: None,
+                imported: None,
+                correlation: None,
+            });
+        target
+    }
+
+    fn named(target: &str) -> Named {
+        let (name, version) = target.split_once('@').unwrap();
+        Named {
+            name: name.to_owned(),
+            version: version.to_owned(),
+        }
+    }
+
+    /// The judge's word on ada's accept of `targets` under `rules`.
+    fn accepting(state: &State, targets: &[&str], rules: u32) -> Result<Verdict, String> {
+        let versions: Vec<Named> = targets.iter().map(|target| named(target)).collect();
+        check_accepts(state, "ada", &versions, rules)
+    }
+
+    /// Ada's accept of `targets`, which counts, applied to `state`.
+    fn accept(state: &mut State, targets: &[&str]) {
+        assert_eq!(accepting(state, targets, RULES), Ok(Verdict::Counts));
+        state.next += 1;
+        let seq = state.next;
+        for target in targets {
+            let Named { name, version } = named(target);
+            apply_accept(state, seq, Some("ada".to_owned()), &name, &version);
+        }
+    }
+
+    /// The version of the claim `name` that `state` holds accepted.
+    fn standing(state: &State, name: &str) -> Option<String> {
+        state.named(name)[0].standing.clone()
+    }
+
+    /// A state with an accepted invariant, decision and assumption, each
+    /// as `<name>@<version>`, in that order.
+    fn three() -> (State, [String; 3]) {
+        let mut state = State::default();
+        let claims = [
+            (Kind::Invariant, "no-refund-over-the-total"),
+            (Kind::Decision, "refunds-are-checked-by-hand"),
+            (Kind::Assumption, "a-refund-names-its-payment"),
+        ]
+        .map(|(kind, name)| put(&mut state, version(kind, name, "It holds.", None, &[])));
+        for claim in &claims {
+            accept(&mut state, &[claim]);
+        }
+        (state, claims)
+    }
+
+    /// The first version of `refund-within-payment`, which supersedes
+    /// `claims`.
+    fn within(claims: &[&str]) -> Proposal {
+        version(
+            Kind::Invariant,
+            "refund-within-payment",
+            "A refund is within its payment.",
+            None,
+            claims,
+        )
+    }
+
+    #[test]
+    fn several_claims_of_the_three_kinds_leave_force_by_one_accept() {
+        let (mut state, [n1, h1, p1]) = three();
+        let proposal = within(&[&n1, &h1, &p1]);
+        assert_eq!(judged_under(&state, &proposal, RULES), Verdict::Counts);
+        let r1 = put(&mut state, proposal);
+        accept(&mut state, &[&r1]);
+        for claim in [&n1, &h1, &p1] {
+            let Named { name, version } = named(claim);
+            let claim = state.named(&name)[0];
+            assert_eq!(claim.standing, None, "{name}");
+            assert_eq!(claim.version(&version).unwrap().status, Status::Superseded);
+            assert!(claim.left_force());
+        }
+        let left: Vec<&str> = superseded_by(&state, "refund-within-payment", &named(&r1).version)
+            .iter()
+            .map(|claim| claim.name.as_str())
+            .collect();
+        assert_eq!(
+            left,
+            [
+                "no-refund-over-the-total",
+                "refunds-are-checked-by-hand",
+                "a-refund-names-its-payment"
+            ]
+        );
+    }
+
+    #[test]
+    fn several_claims_of_which_one_moved_on_all_stay() {
+        let (mut state, [n1, h1, p1]) = three();
+        let r1 = put(&mut state, within(&[&n1, &h1, &p1]));
+        let h2 = put(
+            &mut state,
+            version(
+                Kind::Decision,
+                "refunds-are-checked-by-hand",
+                "It holds again.",
+                Some(&named(&h1).version),
+                &[],
+            ),
+        );
+        accept(&mut state, &[&h2]);
+        let why = accepting(&state, &[&r1], RULES).unwrap_err();
+        assert!(why.contains(&format!("{h2} is accepted")), "{why}");
+        assert!(why.contains(&r1), "{why}");
+        for claim in [&n1, &h2, &p1] {
+            assert_eq!(
+                standing(&state, &named(claim).name),
+                Some(named(claim).version)
+            );
+        }
+        // A proposal that names the version that moved on is refused too.
+        let why = refused_under(&state, &within(&[&n1, &h1]), RULES);
+        assert!(
+            why.contains(&format!("{h2} is accepted, not {h1}")),
+            "{why}"
+        );
+    }
+
+    #[test]
+    fn several_versions_that_supersede_one_claim_among_others() {
+        let (mut state, [n1, h1, p1]) = three();
+        let r1 = put(&mut state, within(&[&h1, &n1]));
+        let o1 = put(
+            &mut state,
+            version(
+                Kind::Invariant,
+                "payments-own-refunds",
+                "A payment owns its refunds.",
+                None,
+                &[&p1, &n1],
+            ),
+        );
+        let why = accepting(&state, &[&r1, &o1], RULES).unwrap_err();
+        for words in [&r1, &o1, "each supersede no-refund-over-the-total"] {
+            assert!(why.contains(words), "{words}: {why}");
+        }
+    }
+
+    #[test]
+    fn several_claims_beside_a_version_of_one_of_them() {
+        let (mut state, [n1, h1, p1]) = three();
+        let r1 = put(&mut state, within(&[&n1, &h1, &p1]));
+        let p2 = put(
+            &mut state,
+            version(
+                Kind::Assumption,
+                "a-refund-names-its-payment",
+                "It holds again.",
+                Some(&named(&p1).version),
+                &[],
+            ),
+        );
+        for targets in [[&r1, &p2], [&p2, &r1]] {
+            let why = accepting(&state, &targets.map(String::as_str), RULES).unwrap_err();
+            for words in [r1.as_str(), &p1, &p2, "not both"] {
+                assert!(why.contains(words), "{words}: {why}");
+            }
+        }
+    }
+
+    /// A list comes with rule set 16 and one claim outside a list ends
+    /// with rule set 15, and a version of the older form that waits is
+    /// accepted under rule set 16.
+    #[test]
+    fn several_rule_sets_hold_one_form_each_and_an_older_version_is_accepted() {
+        let (mut state, [n1, h1, _]) = three();
+        let list = within(&[&n1, &h1]);
+        assert_eq!(
+            refused_under(&state, &list, 15),
+            "a list of superseded claims comes with rule set 16: this one is of rule set 15"
+        );
+        let mut older = within(&[]);
+        older.supersedes = Some(Supersedes::One(claim::Supersession {
+            claim: n1.clone(),
+            reason: None,
+        }));
+        older.version = older.fingerprint(None);
+        let why = refused_under(&state, &older, RULES);
+        assert!(
+            why.starts_with("rule set 16 names superseded claims in a list"),
+            "{why}"
+        );
+        assert_eq!(judged_under(&state, &older, 15), Verdict::Counts);
+        let r1 = put(&mut state, older);
+        accept(&mut state, &[&r1]);
+        assert_eq!(standing(&state, "no-refund-over-the-total"), None);
+        assert!(standing(&state, "refunds-are-checked-by-hand").is_some());
+    }
+
+    /// A narrative that includes `claims`.
+    fn narrative(claims: &[&str]) -> Proposal {
+        let mut narrative = version(
+            Kind::Narrative,
+            "refunds-end-to-end",
+            "Refunds end to end",
+            None,
+            &[],
+        );
+        narrative.includes = claims.iter().map(|&claim| claim.to_owned()).collect();
+        narrative.version = narrative.fingerprint(None);
+        narrative
+    }
+
+    #[test]
+    fn an_include_superseded_in_the_same_accept_refuses_it() {
+        let (mut state, [n1, h1, _]) = three();
+        let r1 = put(&mut state, within(&[&h1, &n1]));
+        let e1 = put(&mut state, narrative(&[&n1, &r1]));
+        for targets in [[&e1, &r1], [&r1, &e1]] {
+            let why = accepting(&state, &targets.map(String::as_str), RULES).unwrap_err();
+            for words in [&e1, &n1, &r1] {
+                assert!(why.contains(words.as_str()), "{words}: {why}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_include_amended_in_the_same_accept_refuses_it() {
+        let (mut state, [n1, ..]) = three();
+        let e1 = put(&mut state, narrative(&[&n1]));
+        let n2 = put(
+            &mut state,
+            version(
+                Kind::Invariant,
+                "no-refund-over-the-total",
+                "It holds again.",
+                Some(&named(&n1).version),
+                &[],
+            ),
+        );
+        let why = accepting(&state, &[&e1, &n2], RULES).unwrap_err();
+        for words in [&e1, &n1, &n2] {
+            assert!(why.contains(words.as_str()), "{words}: {why}");
+        }
+        // The narrative of the newer version is accepted with it.
+        let mut later = narrative(&[&n2]);
+        later.name = "refunds-again".to_owned();
+        later.version = later.fingerprint(None);
+        let e2 = put(&mut state, later);
+        assert_eq!(accepting(&state, &[&e2, &n2], RULES), Ok(Verdict::Counts));
+    }
+
+    #[test]
+    fn an_include_that_stays_leaves_the_accept_as_it_is() {
+        let (mut state, [n1, h1, p1]) = three();
+        let r1 = put(&mut state, within(&[&n1, &h1]));
+        let e1 = put(&mut state, narrative(&[&r1, &p1]));
+        accept(&mut state, &[&e1, &r1]);
+        assert_eq!(standing(&state, "no-refund-over-the-total"), None);
+        assert_eq!(
+            standing(&state, "a-refund-names-its-payment"),
+            Some(named(&p1).version)
+        );
+    }
+
+    #[test]
+    fn an_include_taken_out_of_force_under_rule_set_15_counts() {
+        let (mut state, [n1, ..]) = three();
+        let r1 = put(&mut state, within(&[&n1]));
+        let e1 = put(&mut state, narrative(&[&n1, &r1]));
+        assert_eq!(accepting(&state, &[&e1, &r1], 15), Ok(Verdict::Counts));
+        assert!(accepting(&state, &[&e1, &r1], 16).is_err());
+    }
+
+    const TOTAL: &str = "no-refund-over-the-total";
+
+    /// A state where `no-refund-over-the-total@<n1>` left force by
+    /// `refund-within-payment@<r1>`, with a draft `<n2>` that amends
+    /// `<n1>` and waited then; gives the three.
+    fn left() -> (State, [String; 3]) {
+        let (mut state, [n1, ..]) = three();
+        let r1 = put(&mut state, within(&[&n1]));
+        let n2 = put(&mut state, again("It waits.", Some(&n1)));
+        accept(&mut state, &[&r1]);
+        (state, [n1, n2, r1])
+    }
+
+    /// A version of `no-refund-over-the-total` that amends `base`.
+    fn again(statement: &str, base: Option<&str>) -> Proposal {
+        let base = base.map(|base| named(base).version);
+        version(Kind::Invariant, TOTAL, statement, base.as_deref(), &[])
+    }
+
+    #[test]
+    fn a_claim_that_left_force_is_not_amended() {
+        let (state, [n1, n2, r1]) = left();
+        for base in [&n1, &n2] {
+            let why = refused_under(&state, &again("It comes back.", Some(base)), RULES);
+            assert_eq!(
+                why,
+                format!("the claim {TOTAL} left force, superseded by {r1}: propose it with no --amends, as a first version")
+            );
+        }
+    }
+
+    #[test]
+    fn a_claim_that_left_force_comes_back_as_a_first_version() {
+        let (mut state, _) = left();
+        let first = again("It comes back.", None);
+        assert_eq!(judged_under(&state, &first, RULES), Verdict::Counts);
+        let m1 = put(&mut state, first);
+        let draft = again("It comes back well.", Some(&m1));
+        assert_eq!(judged_under(&state, &draft, RULES), Verdict::Counts);
+        let m2 = put(&mut state, draft);
+        accept(&mut state, &[&m2]);
+        assert_eq!(standing(&state, TOTAL), Some(named(&m2).version));
+        assert!(!state.named(TOTAL)[0].left_force());
+    }
+
+    #[test]
+    fn a_claim_that_left_force_takes_its_old_content_no_more() {
+        let (state, [n1, _, r1]) = left();
+        let old = again("It holds.", None);
+        assert_eq!(format!("{TOTAL}@{}", old.version), n1);
+        assert_eq!(
+            refused_under(&state, &old, RULES),
+            format!("{n1} left force, superseded by {r1}: the claim comes back in a version of other content, as a first version")
+        );
+        assert!(matches!(
+            judged_under(&state, &old, 15),
+            Verdict::Repeats(_)
+        ));
+    }
+
+    #[test]
+    fn a_claim_that_left_force_is_amended_under_rule_set_15() {
+        let (state, [n1, n2, _]) = left();
+        for base in [&n1, &n2] {
+            assert_eq!(
+                judged_under(&state, &again("It comes back.", Some(base)), 15),
+                Verdict::Counts
             );
         }
     }

@@ -15,7 +15,10 @@ use crate::db::Db;
 use std::fmt::Write as _;
 
 use super::claims::lighter_html;
-use super::{actor_words, escape, made_in, segment, shell, Context, Shell, WAITING};
+use super::{
+    actor_words, escape, leaving_html, made_in, segment, shell, takes_words, Context, Shell,
+    WAITING,
+};
 use crate::batch::{self, Batch, Beside, Named, Shape, Waiting};
 use crate::notes::Shown;
 use crate::settings::Signing;
@@ -370,6 +373,12 @@ pub fn batch_html(
     );
     html.push_str(&versions_html(conn, batch, base)?);
     html.push_str(&before_accept_html(conn, batch, base)?);
+    html.push_str(&leaving_html(
+        &batch.leaves_force,
+        &takes_words(batch.leaves_force.len()),
+        batch.takes.accepts().len() == 1,
+        base,
+    ));
     // Before the batch's acts, so that no person accepts a lighter tier
     // unseen.
     html.push_str(&lighter_tiers_html(conn, batch, base)?);

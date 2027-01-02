@@ -429,6 +429,7 @@
     ],
     "page_notes": [],
     "page_relationships": [],
+    "page_tiers": [],
     "search": [],
     "waiting": [
       {
@@ -585,7 +586,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [],

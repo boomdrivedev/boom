@@ -1332,7 +1332,7 @@ impl Seeded {
     }
 
     fn proposal(&mut self) -> boom::claim::Proposal {
-        use boom::claim::{Answer, History, HistoryStatus, Kind, Proposal, Supersession};
+        use boom::claim::{Answer, History, HistoryStatus, Kind, Origin, Proposal, Supersedes};
         use boom::tier::{PlanningTier, TestingTier, Tier as _};
         let kinds = [
             Kind::Invariant,
@@ -1357,6 +1357,18 @@ impl Seeded {
                 self.some(|s| s.below(tiers as u64) as usize)
                     .filter(|_| kind == Kind::Context)
             });
+        let supersedes = self.some(|s| {
+            if s.coin() {
+                // Each claim of a list gives its reason, from rule set 16.
+                let claims = 1 + s.below(6);
+                Supersedes::List((0..claims).map(|_| s.supersession(true)).collect())
+            } else {
+                let reason = s.coin();
+                Supersedes::One(s.supersession(reason))
+            }
+        });
+        // An origin of version 8 names no elaboration.
+        let listed = matches!(supersedes, Some(Supersedes::List(_)));
         let mut proposal = Proposal {
             name: self.kebab(),
             kind,
@@ -1374,7 +1386,11 @@ impl Seeded {
             }),
             source: self.list(Self::edge),
             changes: self.list(Self::edge),
-            origin: self.list(Self::origin),
+            origin: self
+                .list(Self::origin)
+                .into_iter()
+                .filter(|origin| !listed || !matches!(origin, Origin::Elaboration { .. }))
+                .collect(),
             includes: self.list(Self::edge),
             answers: self.list(|s| Answer {
                 note: s.hex(12),
@@ -1383,10 +1399,7 @@ impl Seeded {
             view: self.some(|_| "book".to_owned()),
             narratives: self.list(Self::edge),
             cause: self.some(Self::edge),
-            supersedes: self.some(|s| Supersession {
-                claim: s.edge(),
-                reason: s.some(Self::words),
-            }),
+            supersedes,
             intents: self.list(Self::edge),
             relationship: relates.then(|| self.relationship()),
             testing_tier: testing_tier.map(|at| TestingTier::ALL[at]),
@@ -1396,12 +1409,21 @@ impl Seeded {
             // A relationship and a version that gives a tier are a
             // `v8.Proposed` alone, whose claim gives
             // `supersedes` as a list and names no elaboration.
-            proposal.supersedes = None;
+            proposal.supersedes = proposal
+                .supersedes
+                .filter(|supersedes| matches!(supersedes, Supersedes::List(_)));
             proposal
                 .origin
                 .retain(|origin| !matches!(origin, boom::claim::Origin::Elaboration { .. }));
         }
         proposal
+    }
+
+    fn supersession(&mut self, reason: bool) -> boom::claim::Supersession {
+        boom::claim::Supersession {
+            claim: self.edge(),
+            reason: reason.then(|| format!("It follows: {}", self.words())),
+        }
     }
 
     fn intent(&mut self, split_from: Option<boom::entry::Named>) -> boom::entry::IntentVersion {
@@ -1613,7 +1635,11 @@ impl Seeded {
 
     fn entry(&mut self, which: u64) -> boom::entry::Entry {
         let at = self.next() >> 32;
-        let rules = u32::try_from(self.below(u64::from(boom::judge::RULES) + 1)).unwrap();
+        // Half of them name no rule set, rule set 0, which the signed part
+        // leaves out, so each act has entries of both.
+        let sets = u64::from(boom::judge::RULES) + 1;
+        let rules = self.below(2 * sets);
+        let rules = u32::try_from(if rules < sets { rules } else { 0 }).unwrap();
         let actor = self.actor();
         let read = self.some(|s| boom::entry::Read {
             read_up_to: boom::entry::ReadUpTo {
@@ -1703,10 +1729,11 @@ fn without_nulls(value: &mut Value) {
 
 /// The names of the events whose definition holds `entry`, the oldest
 /// version first. A version that names its intents is no `v1.Proposed`, one
-/// with a correlation id neither that nor a `v5.Proposed`, a relationship
-/// and a version that gives a tier are a `v8.Proposed` alone, a version whose origin is an elaboration is
-/// neither a `v7.Proposed` nor a `v8.Proposed`, and one that supersedes a
-/// claim is no `v8.Proposed`.
+/// with a correlation id neither that nor a `v5.Proposed`, a relationship,
+/// a version that gives a tier and one that lists the claims it supersedes
+/// are a `v8.Proposed` alone, a version whose origin is an elaboration is
+/// neither a `v7.Proposed` nor a `v8.Proposed`, and one that names a
+/// superseded claim outside a list is no `v8.Proposed`.
 fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
     boom::entry::events_of(entry.act.name())
         .iter()
@@ -1715,7 +1742,8 @@ fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
             boom::entry::Act::Proposed {
                 claim, correlation, ..
             } => {
-                let of_version_8 = claim.relationship.is_some() || claim.gives_a_tier();
+                let listed = matches!(claim.supersedes, Some(boom::claim::Supersedes::List(_)));
+                let of_version_8 = claim.relationship.is_some() || claim.gives_a_tier() || listed;
                 let elaborates = claim
                     .origin
                     .iter()
@@ -1726,7 +1754,7 @@ fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
                     }
                     "v5.Proposed" => !of_version_8 && correlation.is_none(),
                     "v7.Proposed" => !of_version_8 && !elaborates,
-                    "v8.Proposed" => claim.supersedes.is_none() && !elaborates,
+                    "v8.Proposed" => (claim.supersedes.is_none() || listed) && !elaborates,
                     other => unreachable!("{other} holds no proposal"),
                 }
             }
@@ -1793,12 +1821,13 @@ fn contexts_with_each_tier(seeded: &mut Seeded) {
 /// and each signed part holds to the definition of the entry of each of
 /// its act's events: an accept to `accepted_entry` of version 1 and of
 /// version 2, which the cloud writes, a reject to `rejected_entry` of
-/// each, a relationship, and a context that gives a tier, to
+/// each, a relationship, a context that gives a tier and a version that
+/// lists the claims it supersedes, to
 /// `proposed_entry` of version 8 alone, another
 /// proposal with no correlation id to that of version 5, and of version 1
 /// where its claim names no intent, a proposal with an id or with none to
 /// that of version 7 where it names no elaboration, and of version 8 where
-/// it supersedes no claim either, and each act on an intent to the
+/// it names no superseded claim outside a list either, and each act on an intent to the
 /// definition of its event of version 6.
 #[test]
 fn every_entry_that_boom_writes() {
@@ -1874,6 +1903,8 @@ fn every_entry_that_boom_writes() {
         ("v7.Proposed", "/attach", "attach"),
         ("v8.Proposed", "/claim", "claim"),
         ("v8.Proposed", "/claim/history", "history"),
+        ("v8.Proposed", "/claim/supersedes", "supersession"),
+        ("v8.Proposed", "/claim/origin", "origin"),
         ("v8.Proposed", "/claim/answers", "answer"),
         (
             "v8.Proposed",
@@ -1899,15 +1930,14 @@ fn every_entry_that_boom_writes() {
     ] {
         objects.push((event, path.to_owned(), definition));
     }
-    // The parts of versions 7 and 8 that this boom neither reads nor writes:
-    // version 7 gives a relationship's parts in its claim, and this boom
+    // The parts of version 7 that this boom neither reads nor writes:
+    // it gives a relationship's parts in its claim, and this boom
     // writes each relationship as version 8 does.
     let not_read = [
         ("v7.Proposed", "/claim/pattern"),
         ("v7.Proposed", "/claim/upstream"),
         ("v7.Proposed", "/claim/downstream"),
         ("v7.Proposed", "/claim/terms"),
-        ("v8.Proposed", "/claim/supersedes"),
     ];
     let empty = std::collections::BTreeSet::new();
     for (event, path, definition) in &objects {
@@ -2422,6 +2452,168 @@ fn payments_proposed(place: &super::support::Place, extra: &[&str]) -> (String, 
 
 /// A context proposed with a tier is one new event, a `v8.Proposed` whose
 /// signed part holds to version 8's `proposed_entry`.
+/// A store with ada, the intent `orders-ship-in-a-day` proposed by an
+/// agent, and two accepted invariants of `shop`, each `<name>@<version>`;
+/// gives ada's key and the two.
+fn two_accepted(place: &super::support::Place) -> (String, [String; 2]) {
+    let ada = place.made();
+    place.json(&[
+        "intent",
+        "propose",
+        "orders-ship-in-a-day",
+        "Each order ships in a day.",
+        "--provenance",
+        "run-1",
+    ]);
+    let claims = [
+        ("no-refund-over-the-total", "No refund is over the total."),
+        ("a-refund-names-its-payment", "A refund names its payment."),
+    ]
+    .map(|(name, words)| {
+        let version = place.proposed(name, words);
+        place.accepted(name, &version, &ada);
+        format!("{name}@{version}")
+    });
+    (ada, claims)
+}
+
+/// The claim that the signed part of the store's last event holds, and
+/// the event's name.
+fn last_proposal(place: &super::support::Place) -> (String, Value) {
+    let (_, name, args) = events_of(place).pop().unwrap();
+    let signed: Value = serde_json::from_str(args["signed"].as_str().unwrap()).unwrap();
+    (name, signed["claim"].clone())
+}
+
+/// `boom supersede` of an accepted invariant commits one event,
+/// `v8.Proposed`, whose `supersedes` is a list of one.
+#[test]
+fn version_8_one_claim_superseded() {
+    let place = super::support::Place::new();
+    let (_, [total, _]) = two_accepted(&place);
+    let before = events_of(&place).len();
+    place.json(&[
+        "supersede",
+        "no-refund-over-the-total",
+        "refund-within-payment",
+        "A refund is within its payment.",
+        "--reason",
+        "It follows.",
+        "--provenance",
+        "run-2",
+    ]);
+    assert_eq!(events_of(&place).len(), before + 1);
+    let (name, claim) = last_proposal(&place);
+    assert_eq!(name, "v8.Proposed");
+    assert_eq!(
+        claim["supersedes"],
+        json!([{"claim": total, "reason": "It follows."}])
+    );
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["act"], "proposed");
+    assert_eq!(logged["counted"], true, "{logged}");
+}
+
+/// A version with `--supersedes` two times and `--intent` is one
+/// `v8.Proposed` that holds both.
+#[test]
+fn version_8_a_supersession_that_names_its_intents() {
+    let place = super::support::Place::new();
+    let (_, [total, names]) = two_accepted(&place);
+    let before = events_of(&place).len();
+    place.json(&[
+        "propose",
+        "invariant",
+        "refund-within-payment",
+        "A refund is within its payment.",
+        "--supersedes",
+        &format!("{total}=It follows."),
+        "--supersedes",
+        &format!("{names}=The payment bounds it."),
+        "--intent",
+        "orders-ship-in-a-day",
+        "--provenance",
+        "run-2",
+    ]);
+    assert_eq!(events_of(&place).len(), before + 1);
+    let (name, claim) = last_proposal(&place);
+    assert_eq!(name, "v8.Proposed");
+    assert_eq!(claim["supersedes"].as_array().unwrap().len(), 2, "{claim}");
+    assert_eq!(claim["intents"].as_array().unwrap().len(), 1, "{claim}");
+}
+
+/// Entries of versions that supersede one to six claims, from a seed, each
+/// field that may be left out both written and left out: each is a
+/// `v8.Proposed`, and its signed part holds to version 8's
+/// `proposed_entry` and reads back as it was.
+#[test]
+fn version_8_every_supersession_that_boom_writes() {
+    let mut seeded = Seeded(0x0b00_8e17);
+    let mut lengths = std::collections::BTreeSet::new();
+    let (mut written, mut left_out) = (
+        std::collections::BTreeSet::new(),
+        std::collections::BTreeSet::new(),
+    );
+    for at in 0..300 {
+        let mut claim = seeded.proposal();
+        claim
+            .origin
+            .retain(|origin| !matches!(origin, boom::claim::Origin::Elaboration { .. }));
+        // A seeded tier or relationship stays: each is a `v8.Proposed` too.
+        let claims = 1 + at % 6;
+        lengths.insert(claims);
+        claim.supersedes = Some(boom::claim::Supersedes::List(
+            (0..claims).map(|_| seeded.supersession(true)).collect(),
+        ));
+        let entry = boom::entry::Entry {
+            at: 1_763_424_600,
+            rules: boom::judge::RULES,
+            read: None,
+            actor: seeded.actor(),
+            act: boom::entry::Act::Proposed {
+                claim: Box::new(claim),
+                imported: seeded.some(|s| Box::new(s.imported())),
+                attach: None,
+                correlation: None,
+            },
+        };
+        let signed = entry.signed_part();
+        let event = boom::entry::Event::of(&signed, None, &[]);
+        assert_eq!(event.name, "v8.Proposed");
+        assert_eq!(
+            boom::entry::held_to_definition("v8.Proposed", &signed),
+            Ok(()),
+            "{signed}"
+        );
+        assert_eq!(boom::entry::Entry::parse(&signed), Ok(entry));
+        let value: Value = serde_json::from_str(&signed).unwrap();
+        for field in [
+            "scenarios",
+            "images",
+            "replaces",
+            "paths",
+            "history",
+            "source",
+            "changes",
+            "origin",
+            "intents",
+            "includes",
+            "answers",
+            "view",
+            "narratives",
+            "cause",
+        ] {
+            if value["claim"].get(field).is_some() {
+                written.insert(field);
+            } else {
+                left_out.insert(field);
+            }
+        }
+    }
+    assert_eq!(lengths.into_iter().collect::<Vec<_>>(), [1, 2, 3, 4, 5, 6]);
+    assert_eq!(written.len(), 14, "{written:?}");
+    assert_eq!(left_out.len(), 14, "{left_out:?}");
+}
 #[test]
 fn version_8_a_context_with_a_tier() {
     let place = super::support::Place::new();
@@ -2531,6 +2723,29 @@ fn a_tier_where_the_store_does_not_speak_version_8() {
     assert_eq!(events_of(&place), before);
 }
 
+/// Where the store does not speak version 8, `boom supersede` is refused,
+/// naming the event, and the store holds the same events.
+#[test]
+fn a_supersession_where_the_store_does_not_speak_version_8() {
+    let mut place = super::support::Place::new();
+    two_accepted(&place);
+    place.env.store_speaks = super::support::SPEAKS_1;
+    let before = events_of(&place);
+    let outcome = place.run(&[
+        "supersede",
+        "no-refund-over-the-total",
+        "refund-within-payment",
+        "A refund is within its payment.",
+        "--reason",
+        "It follows.",
+        "--provenance",
+        "run-2",
+    ]);
+    assert_ne!(outcome.code, 0, "{outcome:?}");
+    assert!(outcome.stderr.contains("v8.Proposed"), "{outcome:?}");
+    assert_eq!(events_of(&place), before);
+}
+
 /// A `v1.Proposed` event whose claim holds a field `colour`, and whose
 /// version is another than the fingerprint of the fields that boom knows,
 /// as a newer boom would name it with the field under the fingerprint,
@@ -2611,6 +2826,11 @@ fn of_version_8(kind: boom::claim::Kind, name: &str) -> Value {
         claim.paths = vec!["shop:src/**".to_owned()];
         claim.version = claim.fingerprint(None);
     }
+    // A context binds the repositories of its globs, as boom writes one.
+    let attach = (kind == boom::claim::Kind::Context).then(|| boom::entry::Attach {
+        repositories: vec!["shop".to_owned()],
+        contexts: Vec::new(),
+    });
     let entry = Entry {
         at: 1_763_424_600,
         rules: 10,
@@ -2621,7 +2841,7 @@ fn of_version_8(kind: boom::claim::Kind, name: &str) -> Value {
         act: Act::Proposed {
             claim: Box::new(claim),
             imported: None,
-            attach: None,
+            attach,
             correlation: None,
         },
     };
@@ -2903,16 +3123,164 @@ fn version_8_a_tier_that_is_none() {
     }
 }
 
-/// A `v8.Proposed` of an invariant whose `supersedes` names two claims
-/// counts for nothing.
+/// A `v8.Proposed` of rule set 16 that another program commits, whose
+/// `supersedes` names two accepted claims, each with a reason, counts, and
+/// `boom show` gives both.
 #[test]
 fn version_8_a_list_of_superseded_claims() {
-    let mut signed = of_version_8(boom::claim::Kind::Invariant, "a-price-is-in-cents");
-    signed["claim"]["supersedes"] = json!([
-        {"claim": "amounts-are-floats@0123456789ab", "reason": "Floats round."},
-        {"claim": "amounts-are-strings@ba9876543210", "reason": "Strings do not add."},
+    let place = super::support::Place::new();
+    let (_, two) = two_accepted(&place);
+    let mut entry = naming_intents(&[]);
+    entry.rules = 16;
+    let boom::entry::Act::Proposed { claim, .. } = &mut entry.act else {
+        unreachable!("a proposal");
+    };
+    claim.supersedes = Some(boom::claim::Supersedes::List(
+        two.iter()
+            .map(|target| boom::claim::Supersession {
+                claim: target.clone(),
+                reason: Some("It follows.".to_owned()),
+            })
+            .collect(),
+    ));
+    claim.version = claim.fingerprint(None);
+    let target = format!("{}@{}", claim.name, claim.version);
+    let logged = committed_by_another_program(&place, "v8.Proposed", &entry.signed_part());
+    assert_eq!(logged["counted"], true, "{logged}");
+    let shown = place.show(&target);
+    let given: Vec<String> = shown["supersedes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            assert_eq!(one["reason"], "It follows.", "{shown}");
+            format!(
+                "{}@{}",
+                one["claim"].as_str().unwrap(),
+                one["version"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(given, two);
+}
+
+/// Ada's proposal of a version that supersedes two accepted claims, each
+/// of whose supersessions holds a field `by` that boom does not know, signed
+/// whole by her key. Brought by the sync, it counts as the same entry
+/// without the fields, and `boom log --json` gives the signed part as
+/// written. Without the signature of those bytes it counts for nothing, and
+/// boom commits no such event, naming each field's place.
+#[test]
+fn version_8_a_list_with_a_field_that_boom_does_not_know() {
+    let proposal = |place: &super::support::Place| {
+        let (ada, two) = two_accepted(place);
+        let mut entry = naming_intents(&[]);
+        entry.actor = boom::entry::Actor::Person("ada".to_owned());
+        entry.read = Some(place.opened().reading("ada").unwrap());
+        let Act::Proposed { claim, .. } = &mut entry.act else {
+            unreachable!("a proposal");
+        };
+        claim.supersedes = Some(boom::claim::Supersedes::List(
+            two.iter()
+                .map(|target| boom::claim::Supersession {
+                    claim: target.clone(),
+                    reason: Some("It follows.".to_owned()),
+                })
+                .collect(),
+        ));
+        claim.version = claim.fingerprint(None);
+        let target = format!("{}@{}", claim.name, claim.version);
+        let without = entry.signed_part();
+        let mut signed: Value = serde_json::from_str(&without).unwrap();
+        for at in 0..2 {
+            signed["claim"]["supersedes"][at]["by"] = json!("ultramarine");
+        }
+        let signature = |signed: &str| {
+            place
+                .keys
+                .sign_with(std::path::Path::new(&ada), "boom", signed.as_bytes())
+        };
+        let signed = signed.to_string();
+        let whole = signature(&signed);
+        (target, two, signed, whole, signature(&without))
+    };
+
+    let place = super::support::Place::new();
+    let (target, two, signed, whole, _) = proposal(&place);
+    let event = boom::entry::Event::of(&signed, Some(&whole), &[]);
+    assert_eq!(event.name, "v8.Proposed");
+    let rows = place.rows();
+    let refused = place
+        .opened()
+        .commit_events(std::slice::from_ref(&event))
+        .unwrap_err();
+    let boom::Failure::Refused(why) = refused else {
+        panic!("{refused:?}");
+    };
+    for named in [
+        "v8.Proposed",
+        "/claim/supersedes/0/by",
+        "/claim/supersedes/1/by",
+    ] {
+        assert!(why.contains(named), "{named}: {why}");
+    }
+    assert!(!why.contains("ultramarine"), "{why}");
+    assert_eq!(place.rows(), rows);
+
+    place.synced_by_hand(&[event]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], true, "{logged}");
+    assert_eq!(logged["signed"], signed.as_str());
+    let shown = place.show(&target);
+    assert_eq!(shown["status"], "proposed", "{shown}");
+    let given: Vec<String> = shown["supersedes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| {
+            format!(
+                "{}@{}",
+                one["claim"].as_str().unwrap(),
+                one["version"].as_str().unwrap()
+            )
+        })
+        .collect();
+    assert_eq!(given, two);
+
+    // The signature of the entry without the fields is none of these bytes.
+    let place = super::support::Place::new();
+    let (_, _, signed, _, short) = proposal(&place);
+    place.synced_by_hand(&[boom::entry::Event::of(&signed, Some(&short), &[])]);
+    let logged = place.log().pop().unwrap();
+    assert_eq!(logged["counted"], false, "{logged}");
+}
+
+/// A version that supersedes, proposed with `BOOM_CORRELATION` set, is one
+/// `v8.Proposed` that holds both.
+#[test]
+fn version_8_a_supersession_with_a_correlation_id() {
+    let mut place = super::support::Place::new();
+    let (_, [total, _]) = two_accepted(&place);
+    place.env.boom_correlation = Some(RUN.into());
+    let answer = place.json(&[
+        "propose",
+        "invariant",
+        "refund-within-payment",
+        "A refund is within its payment.",
+        "--supersedes",
+        &format!("{total}=It follows."),
+        "--provenance",
+        "run-2",
     ]);
-    no_v8(&signed, "this boom reads no list of superseded claims");
+    assert_eq!(answer["status"], "proposed", "{answer}");
+    let (_, name, args) = events_of(&place).pop().unwrap();
+    assert_eq!(name, "v8.Proposed");
+    let signed: Value = serde_json::from_str(args["signed"].as_str().unwrap()).unwrap();
+    assert_eq!(signed["correlation"], RUN);
+    assert_eq!(
+        signed["claim"]["supersedes"],
+        json!([{"claim": total, "reason": "It follows."}])
+    );
 }
 
 /// An agent's proposal of a relationship between two accepted contexts

@@ -1260,6 +1260,17 @@ mod tests {
                 &["claim", "version", "relationship", "line"],
                 json!(["claim", "version"]),
             ),
+            (
+                "page_tiers",
+                &[
+                    "claim",
+                    "version",
+                    "testing_tier",
+                    "planning_tier",
+                    "lighter",
+                ],
+                json!(["claim", "version"]),
+            ),
         ] {
             let table = tables
                 .as_array()

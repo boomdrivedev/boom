@@ -1511,6 +1511,43 @@
         "line": "checkout -> shipping: customer and supplier"
       }
     ],
+    "page_tiers": [
+      {
+        "claim": "catalog",
+        "version": "367e7e265454",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "catalog",
+        "version": "60cd9e1ef7f8",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "checkout",
+        "version": "2a722346c17f",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "core-utils",
+        "version": "e2fa1d1fad99",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "shipping",
+        "version": "555a5026b6a1",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      }
+    ],
     "search": [
       {
         "name": "catalog",
@@ -2174,7 +2211,8 @@
           "status": "open",
           "answer": null
         }
-      ]
+      ],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -2201,7 +2239,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [

@@ -248,6 +248,8 @@ words>"`. A ruling's statement is the person's approved sentence.
 
 - A new version of an existing claim amends a version:
   `--amends <version>`. Never propose a second first version of a claim.
+  Only a claim that left force comes back as a first version, with no
+  `--amends` and with other content.
 - A new draft replaces the draft before it. When you amend a proposed
   version, the old draft becomes `superseded`, and the person sees only
   the newest draft.
@@ -273,8 +275,8 @@ words>"`. A ruling's statement is the person's approved sentence.
 
 ## Supersede an accepted claim
 
-`boom supersede` proposes a version that takes an accepted claim out of
-force once a person accepts it. Run it in two cases only:
+A version that supersedes takes each accepted claim that it names out of
+force once a person accepts it. Propose one in three cases only:
 
 - **A duplicate.** Two accepted claims say the same thing. Supersede
   the one to retire with the one to keep. The new version of the claim
@@ -284,6 +286,14 @@ force once a person accepts it. Run it in two cases only:
   and a new claim says what holds now. Give the new claim its name and
   its statement:
   `boom supersede <old claim> <new claim> "<statement>" --reason <why> --provenance <session>`.
+- **Rules that follow from one.** The sentence that you compressed
+  explains several accepted rules. Name each rule that it replaces in
+  one proposal, a new claim or an amendment, with
+  `--supersedes <name>@<version>=<reason>` one time for each:
+  `boom propose invariant <name> "<statement>" --supersedes <rule>@<version>=<why> --supersedes <rule>@<version>=<why> --provenance <session>`.
+  Each reason is one line that says why that rule follows from the
+  sentence. The person reads each rule with its reason, and one accept
+  retires them all or none.
 
 When the claim to keep has an open note, the version that supersedes
 answers it too: `boom supersede` takes `--answers <note>=<words>`.

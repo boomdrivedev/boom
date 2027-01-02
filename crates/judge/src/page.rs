@@ -77,13 +77,23 @@ pub struct Tiers {
 impl Tiers {
     /// The tiers of `version` of `claim`; none where it is no context.
     pub fn of(claim: &Claim, version: &Version) -> Option<Tiers> {
+        Tiers::at(claim, version, claim.standing.as_deref(), version.status)
+    }
+
+    /// The tiers of `version` of `claim` at a place of the log where the
+    /// claim's accepted version is `standing` and the version's status is
+    /// `status`; none where it is no context.
+    pub(crate) fn at(
+        claim: &Claim,
+        version: &Version,
+        standing: Option<&str>,
+        status: Status,
+    ) -> Option<Tiers> {
         (claim.kind == Kind::Context).then(|| Tiers {
             testing: version.proposal.testing_tier,
             planning: version.proposal.planning_tier,
-            lighter: if version.status == Status::Proposed {
-                let accepted = claim
-                    .standing
-                    .as_deref()
+            lighter: if status == Status::Proposed {
+                let accepted = standing
                     .and_then(|standing| claim.version(standing))
                     .map(|standing| &standing.proposal);
                 tier::lighter(accepted, &version.proposal)
@@ -91,6 +101,11 @@ impl Tiers {
                 Vec::new()
             },
         })
+    }
+
+    /// The globs of `lighter` in their one JSON form.
+    pub(crate) fn lighter_json(&self) -> Value {
+        self.lighter.iter().map(Lighter::json).collect()
     }
 }
 
@@ -200,7 +215,7 @@ impl Page {
         if let Some(tiers) = &self.tiers {
             json[TestingTier::FIELD] = tier::json_of(tiers.testing);
             json[PlanningTier::FIELD] = tier::json_of(tiers.planning);
-            json["lighter"] = tiers.lighter.iter().map(Lighter::json).collect();
+            json["lighter"] = tiers.lighter_json();
         }
         json
     }

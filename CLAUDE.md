@@ -42,11 +42,11 @@ intent's version, which boom writes in place of version 6's answer,
 id and is no relationship, and `v7.RepositorySet`, which boom does not read
 yet.
 Version 8, which the set marks `beta`, holds `v8.Proposed`, as which boom
-writes a relationship between two contexts and a version of a context that
-gives a tier, and nothing else, with its correlation id where it has one, and
+writes a relationship between two contexts, a version of a context that
+gives a tier and a version that supersedes, and nothing else, with its
+correlation id where it has one, and
 `v8.Deprecated` and `v8.RepositorySet`, which boom does not read yet. The
-judge reads a `v8.Proposed` of each kind but `example`, and refuses by name
-a list of superseded claims. Boom opens each
+judge reads a `v8.Proposed` of each kind but `example`. Boom opens each
 store offering each event of the pinned set, by the list that weir
 generates, so `boom key add` and `boom key remove` commit. boom host and a command
 that holds the store alone commit only an event that the judge reads and
@@ -128,9 +128,11 @@ draws the map or reads these rows
 (`a-stores-materializers-write-what-a-view-reads`). For the same reader it
 writes each level of the store as rows of `levels` and `level_claims`, and
 the page of each version of every claim as rows of `page_paragraphs`,
-`page_claims`, `page_notes` and, for how the contexts of a relationship
-relate, `page_relationships`: a paragraph's row has its HTML and not its
-words, and no command and no page of `boom page` reads the six. An event
+`page_claims`, `page_notes`, for how the contexts of a relationship
+relate, `page_relationships`, and, for the tiers of a context's version and
+the globs whose paths its accept can give a lighter one, `page_tiers`: a
+paragraph's row has its HTML and not its
+words, and no command and no page of `boom page` reads the seven. An event
 writes only the rows of `book` that it changes: `book` has a row for each
 narrative by its name, and `view::BOOK_ORDER` gives the book's order by
 SQL. What the judge reads and writes for an entry does not grow with the
@@ -397,9 +399,20 @@ rejects several versions in one signed entry, and `boom search
 `boom supersede <name> <new-name>` proposes a version that supersedes
 the accepted version of an invariant, a decision or an assumption, with
 a reason: a first version of a new claim, or a version of an accepted
-claim of the same kind that copies its words. The claim stays accepted
-until a person accepts the version; that accept takes the claim out of
-force, superseded and with no accepted version.
+claim of the same kind that copies its words. `boom propose` takes
+`--supersedes <name>@<version>=<reason>`, any number of times, so one
+version supersedes several claims, each with its reason. Each claim
+stays accepted until a person accepts the version; that one accept takes
+them all out of force or none, each superseded and with no accepted
+version, and `boom accept`, `boom accept --waiting`, `boom show` and the
+page name each with its reason before the key signs, from the batch's
+`leaves_force`. From rule set 16 a version names the claims that it
+supersedes in a list, and is a `v8.Proposed`, which names no elaboration as
+its origin; an accept takes no claim out of force that a narrative of it
+includes; and no version amends a claim that left force, whose name comes
+back as a first version with no `--amends`. Boom marks each link to a claim
+that left force out of date, and names the version that superseded it
+(`boom-supersede-retires-an-accepted-claim`).
 Each entry names the rule set that boom wrote it under, and boom judges
 it by those rules alone, so a rule that a later release adds never
 voids an entry or a signature that came before it.

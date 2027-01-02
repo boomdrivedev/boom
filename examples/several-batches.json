@@ -985,6 +985,7 @@
       }
     ],
     "page_relationships": [],
+    "page_tiers": [],
     "search": [
       {
         "name": "amounts-in-cents",
@@ -1323,7 +1324,8 @@
           "status": "open",
           "answer": null
         }
-      ]
+      ],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1371,7 +1373,8 @@
           "status": "open",
           "answer": null
         }
-      ]
+      ],
+      "leaves_force": []
     }
   ],
   "closed": [

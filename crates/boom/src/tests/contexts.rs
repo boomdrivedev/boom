@@ -1372,6 +1372,7 @@ mod tiers_proposed {
     fn a_tier_on_each_other_kind() {
         let place = Place::new();
         place.made();
+        let body = place.decision_body();
         for kind in [
             "invariant",
             "decision",
@@ -1393,7 +1394,13 @@ mod tiers_proposed {
                     "only a context gives a planning tier",
                 ),
             ] {
-                place.refused(&arguments(kind, "a-claim", &[tier, word]), words);
+                let mut extra = vec![tier, word];
+                // With the parts that a decision has, its one fault is the
+                // tier.
+                if kind == "decision" {
+                    extra.extend(["--body", &body]);
+                }
+                place.refused(&arguments(kind, "a-claim", &extra), words);
             }
         }
     }

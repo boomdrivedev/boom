@@ -14,7 +14,7 @@
 //! context and each accepted relationship, with the claims, the terms and
 //! the narratives of each; and the levels and the page of each version of
 //! every claim, `levels`, `level_claims`, `page_paragraphs`, `page_claims`,
-//! `page_notes` and `page_relationships`. Those rows are for a reader that
+//! `page_notes`, `page_relationships` and `page_tiers`. Those rows are for a reader that
 //! runs no judge: boom's commands and `boom page` compute the batches, the
 //! levels and the pages, draw no map, and read none of those rows. A
 //! paragraph's row has its HTML and not its words, and an event writes
@@ -291,6 +291,17 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
             .column(text("version").primary_key())
             .column(text("relationship"))
             .column(text("line")),
+        // The tiers of each version of a context, whatever the version's
+        // status, each null where the version gives none, and, as JSON,
+        // each glob whose paths can get a lighter tier by the accept of a
+        // version that waits. An entry that decides a version of the
+        // context writes `lighter` again where it changes.
+        Table::new("page_tiers")
+            .column(text("claim").primary_key())
+            .column(text("version").primary_key())
+            .column(text("testing_tier").nullable())
+            .column(text("planning_tier").nullable())
+            .column(text("lighter")),
         // The words of each claim that stands, which a search puts in its
         // table in memory.
         Table::new("search")
@@ -342,7 +353,8 @@ pub static TABLES: LazyLock<Vec<Table>> = LazyLock::new(|| {
         // its head, which its row of `waiting_batches` names, can be any
         // of them. While
         // the version waits, why no person's accept of it alone would
-        // count, and the claim that it supersedes. A narrative that the
+        // count, and the names of the claims that it supersedes, with one
+        // space between two. A narrative that the
         // batch's accept leaves waiting gives there the closed versions that
         // it includes, while the batch's own `refused` is null.
         Table::new("waiting_batch_versions")
@@ -567,7 +579,7 @@ pub fn materialize(event: &Logged, db: &dyn Db) -> Result<Vec<SqlStatement>, Fai
 }
 
 /// What [`materialize`] gives, without the levels and the pages, on tables
-/// that lack the six: what a store costs without them, for the measure of
+/// that lack their tables: what a store costs without them, for the measure of
 /// what they add. No store is filled by it.
 pub fn materialize_without_pages(
     event: &Logged,
