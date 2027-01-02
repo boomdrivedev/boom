@@ -1403,7 +1403,7 @@ fn claims(place: &Place) -> &'static str {
     let decision_body = body(
         place,
         "money-is-an-integer.md",
-        "## Context\n\nFloats round.\n\n## Decision\n\nMoney is an integer of cents.\n",
+        "## Context\n\nFloats round.\n\n## Options\n\n1. Integers of cents.\n   - Good: each sum is exact.\n2. Floats.\n   - Bad: a sum loses cents.\n\n## Decision\n\nChosen option: 1, because each sum is exact.\n\n## Consequences\n\n- Good: money is an integer of cents.\n",
     );
     let origin = body(
         place,

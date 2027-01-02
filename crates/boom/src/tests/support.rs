@@ -1153,8 +1153,24 @@ impl Place {
     }
 }
 
+/// The parts of a decision after its context, for a body whose context a
+/// test writes.
+macro_rules! after_context {
+    () => {
+        "\n## Options\n\n1. This way.\n   - Good: every part knows it.\n2. Another way.\n   - Bad: no part knows it.\n\n## Outcome\n\nChosen option: 1, because every part knows it.\n\n## Consequences\n\nEvery part follows it.\n"
+    };
+}
+#[allow(unused_imports)]
+pub(crate) use after_context;
+
 /// A decision's body: its context, options, outcome and consequences.
-pub const DECISION: &str = "## Context\n\nThe shop needs one way.\n\n## Options\n\n1. This way.\n2. Another way.\n\n## Outcome\n\nThis way.\n\n## Consequences\n\nEvery part follows it.\n";
+pub const DECISION: &str = concat!("## Context\n\nThe shop needs one way.\n", after_context!());
+
+/// The body of a decision whose context is `context`, a heading with what
+/// stands under it.
+pub fn decision_of(context: &str) -> String {
+    format!("{context}{}", after_context!())
+}
 
 impl Place {
     /// A file holding a decision's body, its path as an argument.

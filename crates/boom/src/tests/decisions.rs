@@ -145,7 +145,7 @@ fn proposal(body: &str) -> Vec<&str> {
 /// An agent's proposal of the decision `name` with the body `body`, in the
 /// log as an older boom wrote it, which asked nothing of the body. Its
 /// version.
-fn of_an_older_boom(place: &Place, name: &str, body: &str) -> String {
+pub(super) fn of_an_older_boom(place: &Place, name: &str, body: &str) -> String {
     let fingerprint = boom::sha256_hex(body.as_bytes());
     let claim = boom::claim::Proposal::new(
         boom::claim::Kind::Decision,
@@ -409,6 +409,27 @@ fn each_shape_of_the_outcome() {
         let body = with(CHOSEN, outcome);
         assert_eq!(faults(&body), Vec::<String>::new(), "{body}");
     }
+}
+
+/// An option that ends in no full stop is parted from the side under it.
+#[test]
+fn an_option_with_no_full_stop() {
+    let body = with(
+        "1. Take cards alone.\n   - Good: the hour goes to the dough of the next day.\n2. Take cash and cards.\n",
+        "1. Take cards alone\n   - Good: the hour is free\n2. Take cash and cards\n",
+    );
+    for outcome in [CHOSEN, "We take cards alone, because the hour is free."] {
+        let body = body.replace(CHOSEN, outcome);
+        assert_eq!(faults(&body), Vec::<String>::new(), "{body}");
+    }
+}
+
+/// A short decision passes: the check asks for each part, and for no
+/// length.
+#[test]
+fn a_short_decision() {
+    let body = "## Context\n\nThe till breaks.\n\n## Options\n\n- Mend it. Good: cheap.\n- Buy one. Bad: dear.\n\n## Outcome\n\nMend it, because it is cheap.\n\n## Consequences\n\nIt breaks again.\n";
+    assert_eq!(faults(body), Vec::<String>::new());
 }
 
 /// A heading or a list inside a block of code is no part of the body.

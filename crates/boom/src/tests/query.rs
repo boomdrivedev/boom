@@ -227,7 +227,7 @@ fn answered_as_json() {
 fn answered_in_words() {
     let place = Place::new();
     let (ada, money) = money_in_shop(&place);
-    let body = place.file("cents.md", support::BODY);
+    let body = place.decision_body();
     let cents = proposed(
         &place,
         "decision",
@@ -250,7 +250,7 @@ fn answered_in_words() {
              \x20 body: boom show amounts-in-cents@{cents}\n"
         )
     );
-    assert!(!outcome.stdout.contains("An amount is"), "{outcome:?}");
+    assert!(!outcome.stdout.contains("needs one way"), "{outcome:?}");
     assert_eq!(log_rows(&place), before);
 }
 

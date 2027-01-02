@@ -254,7 +254,8 @@ claims that hold.
   gets the relationships of a context at its first edit there.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
-  and consequences. An invariant's body is optional and says what it
+  and consequences. `boom propose` refuses a decision that lacks one of
+  them, as the text below says. An invariant's body is optional and says what it
   rules out. An assumption's body is optional and says what would
   challenge it. A new version has no scenarios. An old version keeps
   the scenarios it was written with.
@@ -919,6 +920,17 @@ claims that hold.
   and its line on standard error, and `--json` and the MCP tool
   `propose` give each one in `plan_words`. Boom never refuses for a
   plan word, and appends the version as before.
+- **A decision is refused without its parts.** A rule says what must
+  always be true, and a decision what was chosen, over what, and why.
+  `boom propose` refuses a decision that has no context, fewer than two
+  options, an option with neither a good nor a bad side, an outcome that
+  does not say which option or why with `because`, or no consequences. It
+  refuses one that lists what breaks it, since that list belongs to a
+  rule. The refusal names every fault at once with an example of each, and
+  writes nothing. A decision that a log holds already stays as it is, and
+  only its next words are read. Where the body of an invariant holds
+  options or consequences, `boom propose` says in one line that it reads
+  like a decision, and takes it. `--json` gives that line in `advice`.
 
 ```sh
 boom init --person ada --key ~/.ssh/id_ed25519_sk

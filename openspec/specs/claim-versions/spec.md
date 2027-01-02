@@ -40,7 +40,7 @@ A claim SHALL have one kind: `invariant`, `decision`, `assumption`, `term`, `con
 #### Scenario: A decision with no body
 
 - **WHEN** an agent proposes a decision with no `--body`
-- **THEN** boom exits 2 and says that a decision needs a body, and boom appends nothing
+- **THEN** boom exits 2, says that a decision needs a body and names each part that it lacks, and boom appends nothing
 
 #### Scenario: An old version with scenarios
 
@@ -559,6 +559,69 @@ The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user st
 
 - **WHEN** an agent's program calls the MCP tool `propose` with a statement that holds `roadmap`
 - **THEN** the result is not an error, and its `boom-propose/2` object gives `roadmap` in `plan_words`
+
+### Requirement: A decision is refused without the parts of one
+
+`boom propose`, the MCP tool `propose` and `boom supersede` with `--body` SHALL read the body of a decision for its parts, and SHALL refuse the version where it lacks one:
+
+- a context and problem, with words under it;
+- two options or more, each an item of a list or a heading of its own;
+- a good or a bad side of each option, under it or in a section of the sides of each option, where `Not taken:` is a bad side;
+- an outcome that says which option is chosen, by its number or in its words, and why, with the word `because`;
+- consequences, with words under it.
+
+It SHALL also refuse a decision that holds a list of what breaks it, or of what does not. Boom SHALL read what stands between the headings, and SHALL take each common form of a heading, of a list and of the label of a side. It SHALL ask for no length. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
+
+The judge SHALL hold no entry to this. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file.
+
+#### Scenario: Every fault at once
+
+- **WHEN** an agent proposes a decision whose body has one option with no side, an outcome that names no option and gives no reason, and a list `Breaks it:`, and has no context and no consequences
+- **THEN** boom exits 2 and names the six faults, one line each, and boom appends nothing
+
+#### Scenario: A whole decision
+
+- **WHEN** an agent proposes a decision with a context, two options that each have a side, the outcome "Chosen option: 1, because the hour is worth more than the sales in cash." and consequences
+- **THEN** boom exits 0, and the decision is `proposed`
+
+#### Scenario: A person's decision
+
+- **WHEN** a person proposes with `--key` a decision whose body lacks its parts
+- **THEN** boom exits 2, and the key signs nothing
+
+#### Scenario: A decision of an older boom
+
+- **WHEN** a log holds a decision that lacks its parts, and a person accepts it
+- **THEN** the decision is `accepted`, and `boom verify` exits 0
+
+#### Scenario: An amendment of a decision of an older boom
+
+- **WHEN** an agent amends that decision with a body that lacks its parts
+- **THEN** boom exits 2 and names each part, and boom appends nothing
+
+#### Scenario: A supersession that copies an accepted decision
+
+- **WHEN** an agent runs `boom supersede` with the name of an accepted decision that lacks its parts as the claim to keep, and no `--body`
+- **THEN** boom exits 0, and the version has the words of that decision
+
+#### Scenario: The MCP tool refuses it too
+
+- **WHEN** an agent's program calls the MCP tool `propose` for a decision whose body lacks its parts
+- **THEN** the result is an error that names each part, and boom appends nothing
+
+### Requirement: An invariant that reads like a decision is told so
+
+Where the body of an invariant holds options or consequences, `boom propose` SHALL write one line on standard error that says which of the two it holds and that it reads like a decision. With `--json`, the field `advice` SHALL give that line in a list, which is empty where boom has no advice. The advice SHALL NOT refuse, and SHALL NOT change what boom appends or how it exits.
+
+#### Scenario: An invariant with options
+
+- **WHEN** an agent proposes an invariant whose body holds the heading `Options` with a list
+- **THEN** boom exits 0 and appends the version, and standard error holds one line that starts with `advice:` and says that it reads like a decision
+
+#### Scenario: An invariant with what breaks it
+
+- **WHEN** an agent proposes with `--json` an invariant whose body holds `Breaks the rule:` with a list, and no options and no consequences
+- **THEN** `advice` is empty
 
 ### Requirement: The author withdraws a proposed version
 

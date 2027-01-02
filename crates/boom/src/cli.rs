@@ -1492,12 +1492,21 @@ where
             bytes: None,
             code: 0,
             stdout: format!("{}\n", answer.json),
-            stderr: format!("{}{}", plan_word_warnings(&answer.json), answer.words),
+            stderr: format!(
+                "{}{}{}",
+                plan_word_warnings(&answer.json),
+                advice_lines(&answer.json),
+                answer.words
+            ),
         },
         Ok(answer) => Outcome {
             bytes: None,
             code: 0,
-            stderr: plan_word_warnings(&answer.json),
+            stderr: format!(
+                "{}{}",
+                plan_word_warnings(&answer.json),
+                advice_lines(&answer.json)
+            ),
             stdout: answer.words,
         },
         Err(failure) => failed(cli.json, failure),
@@ -4447,6 +4456,23 @@ fn propose(
         .map(|kept| kept.images.clone())
         .unwrap_or_default();
     let plan_words = plan_words_of(&proposed.statement, body.as_deref())?;
+    // New words of a decision hold the parts of one, and an invariant that
+    // reads like a decision is told so. A body that `boom supersede` copies
+    // from an accepted version stays as it is, and the judge holds no entry
+    // to either.
+    let text = body
+        .as_deref()
+        .and_then(|bytes| std::str::from_utf8(bytes).ok());
+    let mut advice: Vec<String> = Vec::new();
+    match proposed.kind {
+        Kind::Decision if proposed.kept_body.is_none() => {
+            if let Some(refusal) = crate::decision::refusal(&proposed.name, text) {
+                return Err(Failure::Refused(refusal));
+            }
+        }
+        Kind::Invariant => advice.extend(text.and_then(crate::decision::advice)),
+        _ => {}
+    }
     match proposed.kind {
         Kind::Context if proposed.names_its_binding() => {
             return Err(Failure::refused(
@@ -4896,6 +4922,7 @@ fn propose(
             "serves": served.lines,
             "accept": accept,
             "plan_words": plan_words,
+            "advice": advice,
     });
     if let Some(relationship) = &proposal.relationship {
         json["relationship"] = json!(relationship);
@@ -5272,6 +5299,17 @@ fn plan_word_warnings(json: &Value) -> String {
             };
             format!("warning: \"{word}\" names a plan, {place}. A claim says what the system is.\n")
         })
+        .collect()
+}
+
+/// Each line that an answer's `advice` gives, for standard error.
+fn advice_lines(json: &Value) -> String {
+    json.get("advice")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|line| format!("advice: {line}\n"))
         .collect()
 }
 

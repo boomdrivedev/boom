@@ -3701,7 +3701,7 @@ fn a_note_sent_on_a_decisions_paragraph() {
     place.settings_key(&chuck);
     let body = place.file(
         "decision.md",
-        "## Context\n\nWe weigh the other option and take this one.\n",
+        &support::decision_of("## Context\n\nWe weigh the other option and take this one.\n"),
     );
     let v1 = version(&place.json(&[
         "propose",

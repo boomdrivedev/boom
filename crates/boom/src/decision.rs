@@ -10,7 +10,7 @@
 //! a side. Its words name a part by its line and never quote the body,
 //! which can hold a secret.
 
-use pulldown_cmark::{Event, Tag};
+use pulldown_cmark::{Event, Tag, TagEnd};
 
 use crate::narrative::{paragraphs, Paragraph};
 
@@ -72,6 +72,25 @@ const CONTEXT: &str = "the facts that forced the choice, such as \"The oven hold
 const CHOSEN: &str = "such as \"Chosen option: 1, because it needs no new oven.\"";
 const FOLLOWS: &str = "what follows from the choice, such as \"- Good: a customer after work finds bread.\" and \"- Bad: the bakery pays two more hours a day.\"";
 
+/// The refusal of the decision `name` where `body` lacks a part: every
+/// fault at once, one line each, so that its author mends them in one go.
+/// None where it holds every part.
+pub fn refusal(name: &str, body: Option<&str>) -> Option<String> {
+    let faults = faults(body.unwrap_or_default());
+    if faults.is_empty() {
+        return None;
+    }
+    let needs = match body {
+        Some(_) => "",
+        None => "a decision needs a body, with --body: ",
+    };
+    Some(format!(
+        "{needs}the decision {name} lacks parts of a decision, and nothing is written. Mend these {} and propose it again; the skill boom:writing-decisions says how:\n- {}",
+        faults.len(),
+        faults.join("\n- ")
+    ))
+}
+
 /// Each part that the body of a decision lacks or holds wrong, one sentence
 /// each, in the order of a decision: what is missing, and how it would
 /// look.
@@ -121,7 +140,9 @@ pub fn faults(body: &str) -> Vec<String> {
     let bare: Vec<String> = options
         .iter()
         .enumerate()
-        .filter(|(at, option)| !has_side(&option.words) && !has_side_apart(option, *at, &options, &sides))
+        .filter(|(at, option)| {
+            !has_side(&option.words) && !has_side_apart(option, *at, &options, &sides)
+        })
         .map(|(at, option)| format!("{} (line {})", at + 1, option.line))
         .collect();
     let for_or_against = "what speaks for it or against it, such as \"   - Good: it needs no new oven.\" or \"   - Bad: one baker stays until two o'clock.\"";
@@ -205,9 +226,11 @@ pub fn advice(body: &str) -> Option<String> {
 fn sections(body: &str) -> Vec<Section> {
     let mut sections: Vec<Section> = Vec::new();
     for paragraph in paragraphs(body) {
-        let words = paragraph.words();
+        let words = words(&paragraph);
         let line = body[..paragraph.range.start].matches('\n').count() + 1;
-        let under_a_heading = sections.last().is_some_and(|section| section.level.is_some());
+        let under_a_heading = sections
+            .last()
+            .is_some_and(|section| section.level.is_some());
         let level = level(&paragraph);
         let part = match level {
             Some(_) => part(&words),
@@ -238,6 +261,32 @@ fn sections(body: &str) -> Vec<Section> {
     sections
 }
 
+/// The words of `paragraph`, its text and its code, with a full stop
+/// before each list and each item that it holds: an option that ends in no
+/// stop is parted from the side under it, which
+/// [`Paragraph::words`] runs together. HTML is no word.
+fn words(paragraph: &Paragraph) -> String {
+    let mut words = String::new();
+    for event in &paragraph.events {
+        match event {
+            Event::Text(text) | Event::Code(text) => words.push_str(text),
+            Event::Start(Tag::List(_) | Tag::Item) if !words.is_empty() => words.push_str(" . "),
+            Event::End(
+                TagEnd::Emphasis
+                | TagEnd::Strong
+                | TagEnd::Strikethrough
+                | TagEnd::Superscript
+                | TagEnd::Subscript
+                | TagEnd::Link
+                | TagEnd::Image,
+            ) => {}
+            Event::SoftBreak | Event::HardBreak | Event::End(_) => words.push(' '),
+            _ => {}
+        }
+    }
+    words.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 /// The level of `paragraph` where it is a heading.
 fn level(paragraph: &Paragraph) -> Option<u8> {
     match paragraph.events.first() {
@@ -251,12 +300,19 @@ fn part(words: &str) -> Option<Part> {
     let plain = plain(words);
     let named = plain.trim_start_matches(|c: char| c.is_ascii_digit() || c == ' ');
     match named {
-        "context" | "context and problem" | "context and problem statement" | "problem"
-        | "problem statement" | "the problem" => Some(Part::Context),
-        "options" | "considered options" | "options considered" | "the options"
-        | "alternatives" | "considered alternatives" | "alternatives considered" => {
-            Some(Part::Options)
-        }
+        "context"
+        | "context and problem"
+        | "context and problem statement"
+        | "problem"
+        | "problem statement"
+        | "the problem" => Some(Part::Context),
+        "options"
+        | "considered options"
+        | "options considered"
+        | "the options"
+        | "alternatives"
+        | "considered alternatives"
+        | "alternatives considered" => Some(Part::Options),
         "pros and cons" | "pros and cons of the options" => Some(Part::Sides),
         "decision" | "decision outcome" | "outcome" | "the decision" => Some(Part::Outcome),
         "what does not" => Some(Part::Breaks),
@@ -428,10 +484,13 @@ fn names_an_option(outcome: &[&str], options: &[Choice]) -> bool {
         let by_name = names
             .iter()
             .any(|name| !name.is_empty() && holds(words, name));
-        let by_its_words = words.split_once("chosen option ").is_some_and(|(_, after)| {
-            let said = after.split("because").next().unwrap_or_default().trim();
-            !said.is_empty() && (options.is_empty() || names.iter().any(|name| holds(name, said)))
-        });
+        let by_its_words = words
+            .split_once("chosen option ")
+            .is_some_and(|(_, after)| {
+                let said = after.split("because").next().unwrap_or_default().trim();
+                !said.is_empty()
+                    && (options.is_empty() || names.iter().any(|name| holds(name, said)))
+            });
         by_number || by_name || by_its_words
     })
 }

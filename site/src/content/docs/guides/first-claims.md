@@ -72,15 +72,20 @@ Ada writes it in MADR's sections:
 
 ```markdown
 <!-- amounts.md -->
-## Context
+## Context and problem statement
 Prices are stored as floats, and three items at 0.10 total 0.30000000000000004.
 ## Considered options
 1. Keep floats and round for display.
+   - Good: no stored price changes.
+   - Bad: the error stays inside every sum.
 2. Store whole cents.
+   - Good: every sum is exact.
+   - Bad: each view formats the amount.
 ## Decision outcome
-Option 2: rounding for display hides the error inside every sum.
+Chosen option: 2, because rounding for display hides the error inside every sum.
 ## Consequences
-Every amount is an integer, and each view formats it.
+- Good: every amount is an integer.
+- Bad: each stored price is converted once.
 ```
 
 ```console
