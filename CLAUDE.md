@@ -797,8 +797,10 @@ Every tool runs through the shell, one command at a time:
 `devenv shell -- <command>`, and each build, check or test through
 sluice, `sluice exec main -- <command>`
 (`every-build-and-test-of-an-agent-counts-in-its-hosts-room`). moon runs the checks, tagged by layer
-(`.moon/workspace.yml`). `.config/sluice.toml` requires `#check-static`,
-`#check-fast` and `#check-openspec` of every branch, for the projects a candidate affects
+(`.moon/workspace.yml`). `.config/policy.toml` extends the
+preset `boomdrive/prototype`, and `.config/sluice.toml` requires what it
+asks, for the projects a candidate affects: `#check-static` of `bolt/*`, and
+`#check-static`, `#check-unit` and `#check-subcutaneous` of `main`
 (the person, 2026-12-18: "Agents shouldn't be running by hand. They need
 to be part of the merge sluice gate and then they could run by hand
 using `sluice exec`"). The four
@@ -806,13 +808,19 @@ archives that GitHub's machines build, `site:archive` and
 `program:dist-<system>` for each system, are off in every gate since 28
 December 2026, until a sluice that gives the new address of moon's plugins
 runs in GitHub's jobs. No slow tier is in any gate (the user,
-2026-12-03: "we do not want the slow tests running anywhere"):
+2026-12-03: "we do not want the slow tests running anywhere"). A test's
+layer is what it touches, never how long it takes, and a task that holds
+tests of two layers has both tags
+(`logic-is-tested-as-units-and-few-tests-run-the-binary`):
 
 | tag | what | who requires it |
 |---|---|---|
-| `check-static` | each project's format, lint and typecheck, where a Rust project's Clippy is its type check (`one-task-per-check`): the engine's and the program's rustfmt and clippy, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names; the site's Biome format and lint and astro check; the models' allium check; the root's treefmt and `root:schemas`, which fails a schema file of a store in the tree and a JSON file that does not parse | main and `bolt/*` |
-| `check-fast` | the engine's and the program's format (rustfmt), lint (clippy -D warnings, which is its type check, its crates' licenses) and tests; the judge's format (rustfmt, Biome), lint (clippy -D warnings for both targets, which is its type check, Biome, its dependencies and their licenses) and tests, its WebAssembly module replaying the example ledgers in bun among them; the plugin's format and lint (Biome), validation (Claude Code), its session and `PreToolUse` hook tests, and its test of a long stop on the pinned Claude Code; the flake's lint (statix), evaluation, git crates' hashes and cases, timber's policy for boom and boom's workflows among them; the site's format and lint (Biome), type check (astro check), diagrams and build; the root's format (treefmt), `root:schemas`, toolchain, terms (the old words of the accepted terms in the files a change touches) and marketplace | main and `bolt/*` |
-| `check-openspec` | the root's `openspec`: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | main and `bolt/*` |
+| `check-static` | what reads files and runs nothing of boom. Each project's format, lint and typecheck, where a Rust project's Clippy is its type check (`one-task-per-check`): the engine's and the program's rustfmt and clippy, and cargo-deny's read of the license of each crate that its build resolves against `deny.toml`; the judge's rustfmt, clippy for the machine and for `wasm32-unknown-unknown`, its WebAssembly test's Biome format and lint, and its dependencies, which take no SQLite, runtime or network, and whose licenses cargo-deny reads the same way; the plugin's Biome format and lint and its validation by Claude Code; the flake's statix and its evaluation against a dummy store, which builds nothing, with sluice's check of each git crate's hash against its tree at the revision `Cargo.lock` names, and `nix:test`, its cases, timber's policy for boom and boom's workflows among them; the site's Biome format and lint, astro check and `site:build`, which checks each internal link; the models' allium check; the root's treefmt, `root:schemas`, which fails a schema file of a store in the tree and a JSON file that does not parse, `root:lint-structure`, `root:marketplace`, `root:toolchain`, which holds each tool to its pin, and `root:openspec` | main and `bolt/*` |
+| `check-unit` | logic alone: `boom:test`, `judge:test`, `site:test`, the site's diagrams, and `nix:test`, for the cases of the module's shell lines | main |
+| `check-subcutaneous` | boom's own parts together over stand-ins: `boom:test`, whose tests run each command in process; `judge:test`, whose WebAssembly module replays the example ledgers in bun; `program:dist-cases`, which runs `dist.sh` over stand-ins of its tools; and `claude-code:test`, whose session and `PreToolUse` hook tests call a stand-in of boom | main |
+| `check-contract` | our side against another tool's real program: `claude-code:test`, whose test of a long stop runs the pinned Claude Code | no gate; main runs the task for its other tag |
+| `check-e2e` | the built program from outside: `program:test`, and `root:terms`, which runs the tree's boom on the host's store for the old words of the accepted terms in the files a change touches | no gate |
+| `check-openspec` | `root:openspec` alone: plugin-openspec's program `check-openspec`, pinned in `devenv.yaml`, over the specs and each open change, validated as it would archive | no gate by this tag; each asks it as `check-static` |
 
 `.config/headwater.toml` alone names where each pin of another repository of
 ours comes from: a branch for `boomdrive`, `plugin-openspec`, `weir`,
@@ -846,9 +854,10 @@ by its `test-files`, which is never cached, as
 `sluice exec main -- moon run program:test-files -- hooks::`
 or `sluice exec main -- moon run claude-code:test-files -- tests/write.sh`
 (`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
-`sluice exec main -- moon run :#check-static` runs the gate's first
-layer alone, `sluice exec main -- moon run :#check-fast` its second and
-`sluice exec main -- check-openspec` its check of the specs
+`sluice exec main -- moon run :#check-static` runs what a bolt's gate
+asks, `sluice exec main -- moon run :#check-unit :#check-subcutaneous` what
+main's asks beside it, and `sluice exec main -- check-openspec` the check of
+the specs alone
 (`every-build-and-test-of-an-agent-counts-in-its-hosts-room`).
 `sluice exec main -- prose` runs Vale over the pages and the README
 for their writers

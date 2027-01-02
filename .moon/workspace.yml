@@ -1,9 +1,14 @@
 # The tags, one or more on each check:
-#   check-static    each project's format, lint and typecheck; a Rust
-#                   project's lint, Clippy, is its type check
-#   check-fast      check-static's tasks, each project's tests and the tree's
-#                   other checks
-#   check-openspec  the specs and the open changes
+#   check-static        reads files and runs nothing of boom: each project's
+#                       format, lint and typecheck, where a Rust project's
+#                       lint, Clippy, is its type check, the specs, the flake's
+#                       evaluation, the site's build and the tools' versions
+#   check-unit          logic alone
+#   check-subcutaneous  boom's own parts together, over stand-ins
+#   check-contract      our side against another tool's real program
+#   check-e2e           the built program from outside
+#   check-openspec      the specs and the open changes, in check-static too
+# A test task that holds tests of two layers has both tags.
 # A project's test always runs its whole suite; test-files runs the tests named
 # after `--`, never cached.
 $schema: 'https://moonrepo.dev/schemas/workspace.json'

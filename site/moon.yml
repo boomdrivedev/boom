@@ -7,11 +7,11 @@ tasks:
   format:
     command: 'biome format .'
     inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!archive/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast, check-static]
+    tags: [check-static]
   lint:
     command: 'biome lint .'
     inputs: ['**/*', '!node_modules/**/*', '!dist/**/*', '!.astro/**/*', '!archive/**/*', '!shots/**/*', '/biome.json', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast, check-static]
+    tags: [check-static]
   # astro's bin asks for node, which the devenv does not hold, and `bun run` would
   # write a stand-in under /tmp, which the gate's sandbox refuses: so bun runs the
   # bin itself. astro's telemetry would write to the user's home. typecheck and
@@ -22,13 +22,13 @@ tasks:
       ASTRO_TELEMETRY_DISABLED: '1'
     inputs: ['src/**/*', 'scripts/**/*', 'astro.config.mjs', 'package.json', 'bun.lock', 'tsconfig.json', '/devenv.nix', '/devenv.lock']
     deps: ['~:install']
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {mutex: 'astro'}
   test:
     script: 'bun scripts/diagrams.ts --check'
     inputs: ['src/diagrams/**/*', 'src/accent.ts', 'scripts/diagrams.ts', 'package.json', 'bun.lock', 'scripts/install.sh', '/docs/diagrams/boom.svg', '/devenv.nix', '/devenv.lock']
     deps: ['~:install']
-    tags: [check-fast]
+    tags: [check-unit]
   build:
     command: 'bun ./node_modules/astro/bin/astro.mjs build'
     env:
@@ -36,7 +36,7 @@ tasks:
     inputs: ['src/**/*', 'public/**/*', 'astro.config.mjs', 'package.json', 'bun.lock', 'scripts/install.sh', 'tsconfig.json', '/devenv.nix', '/devenv.lock']
     outputs: ['dist']
     deps: ['~:install']
-    tags: [check-fast]
+    tags: [check-static]
     options: {mutex: 'astro'}
   # In no layer: the gates require it by name, on the pool, whose machine has no
   # devenv shell and so no BOOM_SITE_PACKAGES.

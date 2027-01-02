@@ -36,7 +36,7 @@ tasks:
       - '!/.structure/**'
       - '/devenv.nix'
       - '/devenv.lock'
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   # boom keeps no schema file of a store: each is in the set that
   # devenv.yaml pins (a-tool-builds-each-schema-only-from-its-pinned-set).
@@ -56,11 +56,11 @@ tasks:
       - '/check-schemas.sh'
       - '/devenv.nix'
       - '/devenv.lock'
-    tags: [check-fast, check-static]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
   # The drawing in structure/, its references and its format, with the shared
-  # part that devenv.lock pins. In check-static alone: it runs in the
-  # repository's shell, and GitHub's machines have no LikeC4.
+  # part that devenv.lock pins. It runs in the repository's shell, and GitHub's
+  # machines have no LikeC4.
   lint-structure:
     script: 'check-structure'
     inputs: ['/structure/**/*', '/devenv.nix', '/devenv.lock']
@@ -84,7 +84,8 @@ tasks:
       - '/site/bun.lock'
       - '/.github/workflows/*.yml'
     options: {runFromWorkspaceRoot: true}
-  # Reads boom's store, outside the tree, so it never replays.
+  # Runs the boom that the tree builds on boom's store, outside the tree, so it
+  # never replays and is in check-e2e.
   terms:
     command: 'sh check-terms.sh --repository boom'
     inputs:
@@ -108,12 +109,12 @@ tasks:
       - '/devenv.nix'
       - '/devenv.lock'
       - '/check-terms.sh'
-    tags: [check-fast]
+    tags: [check-e2e]
     options: {runFromWorkspaceRoot: true, cache: false}
   # Reads the tools on PATH, outside the tree, so it never replays.
   toolchain:
     command: 'sh check-toolchain.sh'
-    tags: [check-fast]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true, cache: false}
   # The specs and each open change, by the program that plugin-openspec gives
   # (the-open-changes-check-is-one-plugins-check-that-sluice-runs). devenv's
@@ -121,10 +122,10 @@ tasks:
   openspec:
     command: 'check-openspec'
     inputs: ['/openspec/**/*', '/devenv.nix', '/devenv.yaml', '/devenv.lock']
-    tags: [check-openspec]
+    tags: [check-static, check-openspec]
     options: {runFromWorkspaceRoot: true}
   marketplace:
     command: 'bash plugins/validate.sh .'
     inputs: ['/.claude-plugin/marketplace.json', '/plugins/claude-code/**/*', '/plugins/validate.sh', '/plugins/claude.sh', '/devenv.nix', '/devenv.lock']
-    tags: [check-fast]
+    tags: [check-static]
     options: {runFromWorkspaceRoot: true}
