@@ -6781,8 +6781,9 @@ fn deprecate_told(
     reason: &str,
 ) -> String {
     let mut told = format!(
-        "This act takes {} out of force, with nothing in their place:\n",
-        plural(versions.len(), "claim", "claims")
+        "This act takes {} out of force, with nothing in {} place:\n",
+        plural(versions.len(), "claim", "claims"),
+        if versions.len() == 1 { "its" } else { "their" }
     );
     for (named, naming) in versions.iter().zip(naming) {
         let held = state.holding(&named.name, &named.version);
