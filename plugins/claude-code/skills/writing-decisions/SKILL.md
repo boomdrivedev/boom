@@ -82,8 +82,7 @@ was chosen, and never the question or the subject.
 - Write each as an item of one list, in a few words. Number them, so that
   the outcome can name one.
 - Under each, give what speaks for it and what speaks against it, `Good:`
-  and `Bad:`. Boom asks for one side at least. Give both where you know
-  them, and the bad side of the chosen option above all.
+  and `Bad:`. Boom does not check this. Give both where you know them, and the bad side of the chosen option above all.
 
 ### Decision outcome
 
@@ -186,14 +185,16 @@ kitchen.
 `boom propose` and the MCP tool `propose` refuse a decision, and write
 nothing, where its body has:
 
-- no context, or an empty one;
+- no context;
 - fewer than two options;
-- an option with neither a good nor a bad side;
-- an outcome that does not say which option is chosen, or does not say why
-  with "because";
-- no consequences, or empty ones;
+- no outcome;
+- no consequences;
 - a list of what breaks it. That list belongs to a rule. Where something
   must always be true, propose it as an invariant of its own.
+
+Boom finds a part by its heading and by something that stands under it. It
+does not judge what you wrote there, so you do. Where the outcome does not
+say "because", Boom says so and takes the decision.
 
 The refusal names every fault at once, with an example of each. Mend them
 all, and propose again. Do not fill a part with words only to pass: a
@@ -201,7 +202,7 @@ person reads it.
 
 Boom takes other common headings too, such as `## Context`, `## Options`
 and `## Outcome`, and options as bullets or under headings of their own.
-It asks for no length. A decision that is accepted or waits already stays
+A line in bold is no heading. Boom asks for no length. A decision that is accepted or waits already stays
 as it is.
 
 Where the body of an invariant holds options or consequences, Boom takes

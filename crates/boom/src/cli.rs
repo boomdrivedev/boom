@@ -4469,8 +4469,9 @@ fn propose(
             if let Some(refusal) = crate::decision::refusal(&proposed.name, text) {
                 return Err(Failure::Refused(refusal));
             }
+            advice.extend(text.and_then(crate::decision::advice_on_decision));
         }
-        Kind::Invariant => advice.extend(text.and_then(crate::decision::advice)),
+        Kind::Invariant => advice.extend(text.and_then(crate::decision::advice_on_invariant)),
         _ => {}
     }
     match proposed.kind {

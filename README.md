@@ -923,14 +923,14 @@ claims that hold.
 - **A decision is refused without its parts.** A rule says what must
   always be true, and a decision what was chosen, over what, and why.
   `boom propose` refuses a decision that has no context, fewer than two
-  options, an option with neither a good nor a bad side, an outcome that
-  does not say which option or why with `because`, or no consequences. It
-  refuses one that lists what breaks it, since that list belongs to a
-  rule. The refusal names every fault at once with an example of each, and
+  options, no outcome or no consequences, each found by its heading and by
+  something under it. It refuses one that lists what breaks it, since that
+  list belongs to a rule. The refusal names every fault at once with an example of each, and
   writes nothing. A decision that a log holds already stays as it is, and
-  only its next words are read. Where the body of an invariant holds
-  options or consequences, `boom propose` says in one line that it reads
-  like a decision, and takes it. `--json` gives that line in `advice`.
+  only its next words are read. What it reads in the prose
+  is advice, and it takes the version: one line where an outcome does not
+  say `because`, and one where an invariant holds options or consequences
+  and so reads like a decision. `--json` gives each in `advice`.
 
 ```sh
 boom init --person ada --key ~/.ssh/id_ed25519_sk

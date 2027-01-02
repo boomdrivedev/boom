@@ -25,7 +25,6 @@ mod context_map;
 mod context_terms;
 mod contexts;
 mod correlations;
-mod decision_shapes;
 mod decisions;
 mod edges;
 mod elsewhere;

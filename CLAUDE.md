@@ -450,13 +450,13 @@ propose and explain claims. `proposing-claims` holds a guide to contexts and con
 `context-maps.md`, which an agent reads before it proposes a context or a
 relationship. `boom propose` warns of each plan word, such as `wave` or
 `happy path`, in a statement or a body, and never refuses for one.
-`boom propose` refuses a decision that lacks a part of one, its context,
-two options with their sides, its outcome with `because` or its
-consequences, or that lists what breaks it, with every fault at once:
+`boom propose` refuses a decision that lacks its context, two options, its
+outcome or its consequences, each found by its heading and by something
+under it, or that lists what breaks it, with every fault at once:
 `crates/boom/src/decision.rs` reads the new words alone, before a key
 signs, and the judge holds no entry to it, so a decision that a log holds
-stays. Where an invariant's body reads like a decision, boom says so in
-`advice` and takes it.
+stays. An outcome with no `because`, and an invariant that reads like a
+decision, get a line of `advice`, and boom takes the version.
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
 and the store.

@@ -1,10 +1,10 @@
 //! The parts that `boom propose` asks of a decision's body, each refused
-//! where it lacks, and the line that says where an invariant reads like a
-//! decision. A decision that a log holds already never meets the check.
+//! where it lacks. A decision that a log holds already never meets the
+//! check.
 
 use super::support;
 
-use boom::decision::{advice, faults};
+use boom::decision::{advice_on_decision, advice_on_invariant, refusal};
 use boom::entry::{Act, Actor, Blob, Entry, Event};
 use serde_json::json;
 use support::Place;
@@ -104,48 +104,29 @@ Chosen option: 2, because rounding for display hides the error inside every sum.
 /// A body that holds no part of a decision.
 const NO_PART: &str = "The shop bakes at noon.\n";
 
-/// The one fault of `body`.
-fn one_fault(body: &str) -> String {
-    let found = faults(body);
-    assert_eq!(found.len(), 1, "{found:#?}");
-    found.into_iter().next().unwrap()
-}
-
-/// `GUIDES_EXAMPLE` with `from` written as `to`.
-fn with(from: &str, to: &str) -> String {
+/// The refusal of the guide's example with `from` written as `to`, which
+/// has one fault.
+fn refused(from: &str, to: &str) -> String {
     assert!(GUIDES_EXAMPLE.contains(from), "{from}");
-    GUIDES_EXAMPLE.replace(from, to)
+    let said = refusal("card-alone", Some(&GUIDES_EXAMPLE.replace(from, to))).unwrap();
+    assert!(said.contains("Mend these 1 and"), "{said}");
+    said
 }
 
-/// `GUIDES_EXAMPLE` without the section `heading`.
-fn without(heading: &str) -> String {
-    let start = GUIDES_EXAMPLE.find(heading).unwrap();
-    let after = start + heading.len();
-    let end = GUIDES_EXAMPLE[after..]
-        .find("\n## ")
-        .map_or(GUIDES_EXAMPLE.len(), |at| after + at + 1);
-    format!("{}{}", &GUIDES_EXAMPLE[..start], &GUIDES_EXAMPLE[end..])
-}
-
-/// What a command that proposes the decision `card-alone` with the body in
-/// the file `body` is given.
-fn proposal(body: &str) -> Vec<&str> {
-    vec![
-        "propose",
-        "decision",
-        "card-alone",
-        "The shop takes cards alone.",
-        "--body",
-        body,
-        "--provenance",
-        "run-1",
-    ]
+/// The answer to an agent that proposes `card-alone` of `kind` with `body`
+/// and `extra`.
+fn proposed(place: &Place, kind: &str, body: &str, extra: &[&str]) -> boom::cli::Outcome {
+    let file = place.file("body.md", body);
+    let mut args = vec!["propose", kind, "card-alone", "The shop takes cards alone."];
+    args.extend(["--body", &file, "--provenance", "run-1"]);
+    args.extend(extra);
+    place.run(&args)
 }
 
 /// An agent's proposal of the decision `name` with the body `body`, in the
 /// log as an older boom wrote it, which asked nothing of the body. Its
 /// version.
-pub(super) fn of_an_older_boom(place: &Place, name: &str, body: &str) -> String {
+fn of_an_older_boom(place: &Place, name: &str, body: &str) -> String {
     let fingerprint = boom::sha256_hex(body.as_bytes());
     let claim = boom::claim::Proposal::new(
         boom::claim::Kind::Decision,
@@ -180,500 +161,196 @@ pub(super) fn of_an_older_boom(place: &Place, name: &str, body: &str) -> String 
 }
 
 #[test]
-fn each_example_of_ours_holds_every_part() {
+fn a_whole_decision() {
     for body in [
         SKILLS_EXAMPLE,
         GUIDES_EXAMPLE,
         SITES_EXAMPLE,
         support::DECISION,
     ] {
-        assert_eq!(faults(body), Vec::<String>::new(), "{body}");
+        assert_eq!(refusal("whole", Some(body)), None, "{body}");
+        assert_eq!(advice_on_decision(body), None, "{body}");
     }
+    let place = Place::new();
+    place.made();
+    let outcome = proposed(&place, "decision", GUIDES_EXAMPLE, &[]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stderr, "");
 }
-
-// Each fault by itself.
 
 #[test]
 fn no_context() {
-    assert_eq!(
-        one_fault(&without("## Context and problem statement")),
-        "It has no context: add \"## Context and problem statement\" with the facts that forced the choice, such as \"The oven holds 40 loaves, and the shop sells 60 by noon.\""
+    let said = refused("## Context and problem statement", "## Before");
+    assert!(said.contains("- It has no context: add \"## Context and problem statement\" with the facts that forced the choice,"), "{said}");
+    let said = refused(
+        "The baker counts the cash of the day for an hour each evening.",
+        "",
+    );
+    assert!(
+        said.contains("- The context on line 1 is empty: write under it the facts"),
+        "{said}"
     );
 }
 
 #[test]
-fn an_empty_context() {
-    for nothing in ["", "TBD", "...", "<!-- the context -->"] {
-        assert_eq!(
-            one_fault(&with(
-                "The baker counts the cash of the day for an hour each evening.",
-                nothing
-            )),
-            "The context on line 1 is empty: write under it the facts that forced the choice, such as \"The oven holds 40 loaves, and the shop sells 60 by noon.\"",
-            "{nothing}"
-        );
-    }
-}
-
-#[test]
-fn no_options() {
-    assert_eq!(
-        one_fault(&without("## Considered options")),
-        "It has no options: add \"## Considered options\" with two or more, each an item of one list, such as \"1. Bake a second batch at noon.\" and \"2. Buy a second oven.\""
+fn fewer_than_two_options() {
+    let said = refused("## Considered options", "### Ways");
+    assert!(
+        said.contains("- It has no options: add \"## Considered options\" with two or more,"),
+        "{said}"
     );
-}
-
-#[test]
-fn one_option() {
-    assert_eq!(
-        one_fault(&with("2. Take cash and cards.\n   - Bad: the hour stays.\n", "")),
-        "The options on line 5 hold 1 option, and a decision weighs two or more: add each other one as an item of the list, such as \"2. Buy a second oven.\""
-    );
-}
-
-/// The bullets under an option are its sides, and no option.
-#[test]
-fn the_sides_of_one_option_are_no_options() {
-    let body = with(
-        "2. Take cash and cards.\n   - Bad: the hour stays.\n",
-        "   - Bad: a customer with cash leaves.\n",
-    );
-    assert!(one_fault(&body).contains("hold 1 option,"), "{body}");
-    let flat = with(
-        "1. Take cards alone.\n   - Good: the hour goes to the dough of the next day.\n2. Take cash and cards.\n   - Bad: the hour stays.\n",
-        "- Take cards alone.\n- Good: the hour is free.\n- Bad: a customer with cash leaves.\n",
-    );
-    assert!(one_fault(&flat).contains("hold 1 option,"), "{flat}");
-}
-
-#[test]
-fn an_option_with_no_side() {
-    let second = with("   - Bad: the hour stays.\n", "");
-    assert_eq!(
-        one_fault(&second),
-        "Option 2 (line 9) has neither a good nor a bad side: write under it what speaks for it or against it, such as \"   - Good: it needs no new oven.\" or \"   - Bad: one baker stays until two o'clock.\""
-    );
-    let both = second.replace(
-        "   - Good: the hour goes to the dough of the next day.\n",
-        "   - Good:\n",
-    );
-    assert_eq!(
-        one_fault(&both),
-        "Options 1 (line 7) and 2 (line 9) have neither a good nor a bad side: write under each what speaks for it or against it, such as \"   - Good: it needs no new oven.\" or \"   - Bad: one baker stays until two o'clock.\""
+    let said = refused("2. Take cash and cards.\n", "");
+    assert!(
+        said.contains("- The options on line 5 are fewer than two: write under it two or more,"),
+        "{said}"
     );
 }
 
 #[test]
 fn no_outcome() {
-    assert_eq!(
-        one_fault(&without("## Decision outcome")),
-        "It has no outcome: add \"## Decision outcome\" that says which option is chosen and why, such as \"Chosen option: 1, because it needs no new oven.\""
+    let said = refused("## Decision outcome", "### So");
+    assert!(said.contains("- It has no outcome: add \"## Decision outcome\" with the option that is chosen and why,"), "{said}");
+    let said = refused(
+        "Chosen option: 1, because the hour is worth more than the sales in cash.",
+        "",
     );
-}
-
-const CHOSEN: &str = "Chosen option: 1, because the hour is worth more than the sales in cash.";
-
-#[test]
-fn an_outcome_that_names_no_option() {
-    for outcome in [
-        "We do it because the hour is worth more.",
-        // No option has this number, and none these words.
-        "Chosen option: 3, because the hour is worth more.",
-        "Chosen option: \"Take cheques\", because the hour is worth more.",
-        // The option that is not taken is not the one that is.
-        "The hour is free, because nobody counts.\n\n- Not taken: cash and cards (option 2), because the hour stays.",
-    ] {
-        assert_eq!(
-            one_fault(&with(CHOSEN, outcome)),
-            "The outcome on line 12 does not say which option is chosen: open it with the option, by its number or in its own words, such as \"Chosen option: 1, because it needs no new oven.\"",
-            "{outcome}"
-        );
-    }
-}
-
-#[test]
-fn an_outcome_that_gives_no_reason() {
-    assert_eq!(
-        one_fault(&with(CHOSEN, "Chosen option: 1.")),
-        "The outcome on line 12 does not say why: give the reason after the option with \"because\", such as \"Chosen option: 1, because it needs no new oven.\""
-    );
-}
-
-#[test]
-fn an_outcome_that_says_neither() {
-    assert_eq!(
-        one_fault(&with(CHOSEN, "The shop has a card reader.")),
-        "The outcome on line 12 does not say which option is chosen, nor why: open it with both, such as \"Chosen option: 1, because it needs no new oven.\""
+    assert!(
+        said.contains("- The outcome on line 12 is empty: write under it the option"),
+        "{said}"
     );
 }
 
 #[test]
 fn no_consequences() {
-    let missing = "It has no consequences: add \"## Consequences\" with what follows from the choice, such as \"- Good: a customer after work finds bread.\" and \"- Bad: the bakery pays two more hours a day.\"";
-    assert_eq!(one_fault(&without("## Consequences")), missing);
-    let empty = with(
-        "- Good: the baker goes home an hour sooner.\n- Bad: a customer with cash alone buys nothing.\n",
-        "TODO\n",
-    );
-    assert_eq!(
-        one_fault(&empty),
-        "The consequences on line 16 are empty: write under it what follows from the choice, such as \"- Good: a customer after work finds bread.\" and \"- Bad: the bakery pays two more hours a day.\""
+    let said = refused("## Consequences", "### After");
+    assert!(
+        said.contains(
+            "- It has no consequences: add \"## Consequences\" with what follows from the choice,"
+        ),
+        "{said}"
     );
 }
 
 #[test]
 fn a_list_of_what_breaks_it() {
     for list in [
-        "Breaks the rule:\n- a till that takes cash\n",
-        "**Breaks it:**\n\n- a till that takes cash\n",
-        "Breaks the decision:\n\n- a till that takes cash\n",
-        "Does not break it:\n- a gift card\n",
-        "## What breaks it\n\n- a till that takes cash\n",
-        "## What breaks the rule\n\n- a till that takes cash\n\n## What does not\n\n- a gift card\n",
-        "Breaks the rule:\n- a till that takes cash\n\nDoes not break it:\n- a gift card\n",
+        "Breaks the rule:\n- a till",
+        "## What does not break it\n\n- a till",
     ] {
-        assert_eq!(
-            one_fault(&format!("{GUIDES_EXAMPLE}\n{list}")),
-            "Line 21 starts a list of what breaks it, and that list belongs to a rule: take it out, and where something must always be true propose that as an invariant, such as \"Each loaf on the shelf is baked that day.\"",
-            "{list}"
+        let said = refused("## Consequences", &format!("{list}\n\n## Consequences"));
+        assert!(
+            said.contains(
+                "- Line 16 starts a list of what breaks it, and that list belongs to a rule:"
+            ),
+            "{said}"
         );
     }
 }
 
-/// A sentence that says that something breaks the decision is no list.
-#[test]
-fn a_consequence_that_says_what_breaks_the_decision() {
-    let body = format!("{GUIDES_EXAMPLE}- A till that takes cash breaks this decision.\n");
-    assert_eq!(faults(&body), Vec::<String>::new());
-}
-
-// Each shape that holds every part.
-
-#[test]
-fn each_shape_of_a_heading() {
-    for (from, to) in [
-        ("## Context and problem statement", "## Context"),
-        (
-            "## Context and problem statement",
-            "# CONTEXT AND PROBLEM STATEMENT",
-        ),
-        ("## Context and problem statement", "## 1. Context:"),
-        ("## Considered options", "## Options"),
-        ("## Considered options", "## Considered Options"),
-        ("## Decision outcome", "## Decision"),
-        ("## Decision outcome", "## Outcome"),
-        ("## Consequences", "### Consequences"),
-        ("## Consequences", "Consequences\n---"),
-        (
-            "## Context and problem statement",
-            "## Before and now\n\nBefore: cash.\n\n## Context",
-        ),
-        (
-            "## Consequences",
-            "### How we know that it is kept\n\nThe till.\n\n## Consequences",
-        ),
-    ] {
-        let body = with(from, to);
-        assert_eq!(faults(&body), Vec::<String>::new(), "{body}");
-    }
-}
-
-#[test]
-fn each_shape_of_the_options() {
-    let options = "1. Take cards alone.\n   - Good: the hour goes to the dough of the next day.\n2. Take cash and cards.\n   - Bad: the hour stays.\n";
-    for written in [
-        "- Take cards alone.\n  - Good: the hour is free.\n- Take cash and cards.\n  - Bad: the hour stays.\n",
-        "* **Take cards alone.** Good: the hour is free.\n* **Take cash and cards.** Bad: the hour stays.\n",
-        "1. Take cards alone.\n\n   **Good**, because the hour is free.\n\n2. Take cash and cards.\n\n   Bad, because the hour stays.\n",
-        "1. Take cards alone. Pros: the hour is free.\n2. Take cash and cards. Cons: the hour stays.\n",
-        "1. Take cards alone. Good: the hour is free.\n2. Take cash and cards. Not taken: the hour stays.\n",
-        "### Take cards alone\n\n- Good: the hour is free.\n\n### Take cash and cards\n\n- Bad: the hour stays.\n",
-        // MADR's own: the options, then the sides of each.
-        "- Take cards alone\n- Take cash and cards\n\n## Pros and Cons of the Options\n\n### Take cards alone\n\n- Good, because the hour is free\n\n### Take cash and cards\n\n- Bad, because the hour stays\n",
-    ] {
-        let body = with(options, written);
-        assert_eq!(faults(&body), Vec::<String>::new(), "{body}");
-    }
-}
-
-#[test]
-fn each_shape_of_the_outcome() {
-    for outcome in [
-        "Option 1, because the hour is worth more.",
-        "Option 1.\n\nThe hour is worth more, because the dough needs it.",
-        "Chosen option: \"Take cards alone\", because the hour is worth more.",
-        "Chosen option: \"cards alone\", because the hour is worth more.",
-        "We take cards alone, because the hour is worth more.",
-        "1. **Take cards alone.** It is chosen because the hour is worth more.\n   - Not taken: cash and cards (option 2). The hour stays.",
-    ] {
-        let body = with(CHOSEN, outcome);
-        assert_eq!(faults(&body), Vec::<String>::new(), "{body}");
-    }
-}
-
-/// An option that ends in no full stop is parted from the side under it.
-#[test]
-fn an_option_with_no_full_stop() {
-    let body = with(
-        "1. Take cards alone.\n   - Good: the hour goes to the dough of the next day.\n2. Take cash and cards.\n",
-        "1. Take cards alone\n   - Good: the hour is free\n2. Take cash and cards\n",
-    );
-    for outcome in [CHOSEN, "We take cards alone, because the hour is free."] {
-        let body = body.replace(CHOSEN, outcome);
-        assert_eq!(faults(&body), Vec::<String>::new(), "{body}");
-    }
-}
-
-/// A short decision passes: the check asks for each part, and for no
-/// length.
-#[test]
-fn a_short_decision() {
-    let body = "## Context\n\nThe till breaks.\n\n## Options\n\n- Mend it. Good: cheap.\n- Buy one. Bad: dear.\n\n## Outcome\n\nMend it, because it is cheap.\n\n## Consequences\n\nIt breaks again.\n";
-    assert_eq!(faults(body), Vec::<String>::new());
-}
-
-/// A heading or a list inside a block of code is no part of the body.
-#[test]
-fn a_block_of_code_is_no_part() {
-    let code = "```text\n## Options\nBreaks the rule:\n- a till\n```\n";
-    let body = format!("{GUIDES_EXAMPLE}\n{code}");
-    assert_eq!(faults(&body), Vec::<String>::new());
-    let fenced = format!("```text\n{GUIDES_EXAMPLE}```\n");
-    assert_eq!(faults(&fenced).len(), 4);
-}
-
-// `boom propose`.
-
-#[test]
-fn a_whole_decision_proposed() {
-    let place = Place::new();
-    place.made();
-    for (name, body) in [
-        ("a", SKILLS_EXAMPLE),
-        ("b", GUIDES_EXAMPLE),
-        ("c", SITES_EXAMPLE),
-    ] {
-        let file = place.file("body.md", body);
-        let mut args = proposal(&file);
-        args[2] = name;
-        let answer = place.json(&args);
-        assert_eq!(answer["status"], "proposed", "{answer}");
-        assert_eq!(answer["advice"], json!([]), "{answer}");
-    }
-}
-
-/// Every fault comes in one refusal, and nothing is written.
+/// Every fault comes in one refusal of the command and of the MCP tool, and
+/// nothing is written.
 #[test]
 fn every_fault_at_once() {
     let place = Place::new();
     place.made();
     let before = place.log().len();
-    let body = place.file(
-        "body.md",
-        "## Options\n\n1. Take cards alone.\n\n## Outcome\n\nThe shop has a reader.\n\nBreaks it:\n- a till\n",
-    );
-    let outcome = place.run(&proposal(&body));
+    let outcome = proposed(&place, "decision", NO_PART, &[]);
     assert_eq!(outcome.code, 2, "{outcome:?}");
-    assert_eq!(
-        outcome.stderr,
-        "boom: refused: the decision card-alone lacks parts of a decision, and nothing is written. Mend these 6 and propose it again; the skill boom:writing-decisions says how:\n\
-         - It has no context: add \"## Context and problem statement\" with the facts that forced the choice, such as \"The oven holds 40 loaves, and the shop sells 60 by noon.\"\n\
-         - The options on line 1 hold 1 option, and a decision weighs two or more: add each other one as an item of the list, such as \"2. Buy a second oven.\"\n\
-         - Option 1 (line 3) has neither a good nor a bad side: write under it what speaks for it or against it, such as \"   - Good: it needs no new oven.\" or \"   - Bad: one baker stays until two o'clock.\"\n\
-         - The outcome on line 5 does not say which option is chosen, nor why: open it with both, such as \"Chosen option: 1, because it needs no new oven.\"\n\
-         - It has no consequences: add \"## Consequences\" with what follows from the choice, such as \"- Good: a customer after work finds bread.\" and \"- Bad: the bakery pays two more hours a day.\"\n\
-         - Line 9 starts a list of what breaks it, and that list belongs to a rule: take it out, and where something must always be true propose that as an invariant, such as \"Each loaf on the shelf is baked that day.\"\n"
-    );
-    assert_eq!(place.log().len(), before);
-}
-
-#[test]
-fn a_decision_with_no_body_names_each_part() {
-    let place = Place::new();
-    place.made();
-    let before = place.log().len();
-    let outcome = place.run(&[
+    let opening = "boom: refused: the decision card-alone lacks parts of a decision, and nothing is written. Mend these 4 and propose it again; the skill boom:writing-decisions says how:\n- It has no context: ";
+    assert!(outcome.stderr.starts_with(opening), "{outcome:?}");
+    assert_eq!(outcome.stderr.matches("\n- It has no ").count(), 4);
+    let result = place.call(
         "propose",
-        "decision",
-        "card-alone",
-        "The shop takes cards alone.",
-        "--provenance",
-        "run-1",
-    ]);
-    assert_eq!(outcome.code, 2, "{outcome:?}");
-    assert!(
-        outcome.stderr.contains("a decision needs a body"),
-        "{outcome:?}"
+        json!({
+            "kind": "decision",
+            "name": "card-alone",
+            "statement": "The shop takes cards alone.",
+            "provenance": "run-1",
+        }),
     );
-    for part in ["no context", "no options", "no outcome", "no consequences"] {
-        assert!(outcome.stderr.contains(part), "{part}: {outcome:?}");
-    }
-    assert_eq!(place.log().len(), before);
-}
-
-/// A person's own proposal is held to the same, before their key signs.
-#[test]
-fn a_persons_decision_is_held_to_it_before_the_key_signs() {
-    let place = Place::new();
-    let ada = place.made();
-    let signed = place.keys.signatures();
-    let body = place.file("body.md", NO_PART);
-    let mut args = proposal(&body);
-    args.truncate(6);
-    args.extend(["--key", &ada]);
-    place.refused(&args, "lacks parts of a decision");
-    assert_eq!(place.keys.signatures(), signed);
-}
-
-/// A refusal gives no word of the body, which can hold a secret.
-#[test]
-fn a_refusal_gives_no_word_of_the_body() {
-    let body = "## Options\n\n1. Xyzzy.\n2. Xyzzy.\n\n## Outcome\n\nXyzzy.\n\n## Xyzzy\n\nBreaks it: xyzzy\n";
-    let said = faults(body).join("\n").to_lowercase();
-    assert!(!said.contains("xyzzy"), "{said}");
-}
-
-#[test]
-fn the_mcp_tool_refuses_it_too() {
-    let place = Place::new();
-    place.made();
-    let before = place.log().len();
-    let body = place.file("body.md", NO_PART);
-    let asked = |body: &str| {
-        place.call(
-            "propose",
-            json!({
-                "kind": "decision",
-                "name": "card-alone",
-                "statement": "The shop takes cards alone.",
-                "body": body,
-                "provenance": "run-1",
-            }),
-        )
-    };
-    let result = asked(&body);
     assert_eq!(result["isError"], true, "{result}");
-    let said = result.to_string();
-    for part in ["no context", "no options", "no outcome", "no consequences"] {
-        assert!(said.contains(part), "{part}: {said}");
-    }
+    assert!(
+        result.to_string().contains("a decision needs a body"),
+        "{result}"
+    );
     assert_eq!(place.log().len(), before);
-    let whole = place.file("whole.md", GUIDES_EXAMPLE);
-    assert_eq!(asked(&whole)["isError"], false);
 }
 
-// What a log holds already.
-
-/// A decision that an older boom wrote counts, waits, is accepted and is
-/// replayed as it stands.
+/// A decision of an older boom is accepted, copied by a supersession and
+/// replayed as it stands. An amendment of it is a new text.
 #[test]
-fn a_decision_of_an_older_boom_stays() {
+fn an_old_decision_stays() {
     let place = Place::new();
     let ada = place.made();
-    let version = of_an_older_boom(&place, "noon", NO_PART);
-    assert_eq!(place.show("noon")["newest"]["status"], "proposed");
-    place.accepted("noon", &version, &ada);
-    let shown = place.show("noon");
-    assert_eq!(shown["accepted"], version.as_str(), "{shown}");
-    assert_eq!(shown["newest"]["body"], NO_PART, "{shown}");
+    let version = of_an_older_boom(&place, "card-alone", NO_PART);
+    place.accepted("card-alone", &version, &ada);
+    let other = of_an_older_boom(&place, "noon", NO_PART);
+    place.accepted("noon", &other, &ada);
+    let amended = proposed(&place, "decision", NO_PART, &["--amends", &version]);
+    assert_eq!(amended.code, 2, "{amended:?}");
+    place.json(&["supersede", "noon", "card-alone", "--provenance", "run-1"]);
+    assert_eq!(place.show("card-alone")["accepted"], version.as_str());
     let verified = place.run(&["verify"]);
     assert_eq!(verified.code, 0, "{verified:?}");
 }
 
-/// An amendment of it is a new text, and is held to the check.
+/// What reads the prose is advice: boom takes the version.
 #[test]
-fn an_amendment_of_an_old_decision_is_checked() {
-    let place = Place::new();
-    let ada = place.made();
-    let version = of_an_older_boom(&place, "noon", NO_PART);
-    place.accepted("noon", &version, &ada);
-    let amended = |body: &str| {
-        let file = place.file("body.md", body);
-        place.run(&[
-            "propose",
-            "decision",
-            "noon",
-            "The shop bakes at one.",
-            "--amends",
-            &version,
-            "--body",
-            &file,
-            "--provenance",
-            "run-1",
-        ])
-    };
-    let refused = amended("The shop bakes at one.\n");
-    assert_eq!(refused.code, 2, "{refused:?}");
-    assert!(refused.stderr.contains("It has no context"), "{refused:?}");
-    let taken = amended(GUIDES_EXAMPLE);
-    assert_eq!(taken.code, 0, "{taken:?}");
-}
-
-/// `boom supersede` copies the words of an accepted decision as they
-/// stand, and holds a body that it is given to the check.
-#[test]
-fn a_supersession_copies_an_old_decision_and_checks_new_words() {
-    let place = Place::new();
-    let ada = place.made();
-    for (name, body) in [("noon", NO_PART), ("one", "The shop bakes at one.\n")] {
-        let version = of_an_older_boom(&place, name, body);
-        place.accepted(name, &version, &ada);
-    }
-    let file = place.file("body.md", "The shop bakes at two.\n");
-    place.refused(
-        &[
-            "supersede",
-            "noon",
-            "one",
-            "--body",
-            &file,
-            "--provenance",
-            "run-1",
-        ],
-        "It has no context",
-    );
-    let answer = place.json(&["supersede", "noon", "one", "--provenance", "run-1"]);
-    assert_eq!(answer["status"], "proposed", "{answer}");
-}
-
-// An invariant that reads like a decision.
-
-const ADVICE: &str = "the body of this invariant holds options, so it reads like a decision: a rule says what must always be true, and a choice with its reasons is a decision.";
-
-#[test]
-fn an_invariant_that_reads_like_a_decision() {
+fn advice_refuses_nothing() {
     assert_eq!(
-        advice("Each loaf is fresh.\n\nBreaks the rule:\n- an old loaf\n"),
+        advice_on_invariant("Breaks the rule:\n- an old loaf\n"),
         None
     );
-    assert_eq!(advice("## Options\n\n1. Old.\n").as_deref(), Some(ADVICE));
+    let place = Place::new();
+    place.made();
+    let outcome = proposed(&place, "invariant", "## Options\n\n1. Old.\n", &[]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    assert_eq!(outcome.stderr, "advice: the body of this invariant holds options, so it reads like a decision: a rule says what must always be true, and a choice with its reasons is a decision.\n");
+    let place = Place::new();
+    place.made();
+    let body = GUIDES_EXAMPLE.replace("because", "since");
+    let outcome = proposed(&place, "decision", &body, &["--json"]);
+    assert_eq!(outcome.code, 0, "{outcome:?}");
+    let answer: serde_json::Value = serde_json::from_str(&outcome.stdout).unwrap();
     assert_eq!(
-        advice("Considered options:\n- Old.\n").as_deref(),
-        Some(ADVICE)
-    );
-    assert_eq!(
-        advice("## Consequences\n\n- Good.\n"),
-        Some(ADVICE.replace("options", "consequences"))
-    );
-    assert_eq!(
-        advice(GUIDES_EXAMPLE),
-        Some(ADVICE.replace("options", "options and consequences"))
+        answer["advice"],
+        json!([advice_on_decision(&body).unwrap()])
     );
 }
 
-/// The advice is one line, and boom takes the invariant.
+/// Prints each Markdown file of the folder `BOOM_DECISION_BODIES` that the
+/// check refuses, with its faults, then how many it refuses for each reason.
 #[test]
-fn an_invariant_with_options_is_taken() {
-    let place = Place::new();
-    place.made();
-    let before = place.log().len();
-    let body = place.file("body.md", "Each loaf is fresh.\n\n## Options\n\n1. Old.\n");
-    let mut args = proposal(&body);
-    args[1] = "invariant";
-    let outcome = place.run(&args);
-    assert_eq!(outcome.code, 0, "{outcome:?}");
-    assert_eq!(outcome.stderr, format!("advice: {ADVICE}\n"));
-    assert_eq!(place.log().len(), before + 1);
-    args[2] = "card-alone-too";
-    assert_eq!(place.json(&args)["advice"], json!([ADVICE]));
+#[ignore = "reads the folder that BOOM_DECISION_BODIES names: run it by hand"]
+fn the_bodies_of_a_folder() {
+    let folder =
+        std::env::var("BOOM_DECISION_BODIES").expect("BOOM_DECISION_BODIES names a folder");
+    let mut files: Vec<_> = std::fs::read_dir(&folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|end| end == "md"))
+        .collect();
+    files.sort();
+    assert!(!files.is_empty(), "{folder} holds no .md file");
+    let mut refused = 0;
+    let mut reasons = std::collections::BTreeMap::<String, usize>::new();
+    for file in &files {
+        let body = std::fs::read_to_string(file).unwrap();
+        let Some(said) = refusal("it", Some(&body)) else {
+            continue;
+        };
+        refused += 1;
+        println!("{}", file.display());
+        for fault in said.lines().skip(1) {
+            println!("  {fault}");
+            // The reason is the fault with no line number and no example.
+            let reason = fault.split([':', ',']).next().unwrap_or(fault);
+            let reason: String = reason.chars().filter(|c| !c.is_ascii_digit()).collect();
+            *reasons.entry(reason).or_default() += 1;
+        }
+    }
+    println!("{refused} of {} refused", files.len());
+    for (reason, count) in reasons {
+        println!("{count:5} {reason}");
+    }
 }

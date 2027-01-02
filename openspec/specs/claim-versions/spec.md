@@ -562,26 +562,26 @@ The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user st
 
 ### Requirement: A decision is refused without the parts of one
 
-`boom propose`, the MCP tool `propose` and `boom supersede` with `--body` SHALL read the body of a decision for its parts, and SHALL refuse the version where it lacks one:
+`boom propose`, the MCP tool `propose` and `boom supersede` with `--body` SHALL read the body of a decision for its parts, and SHALL refuse the version for five things and no other:
 
-- a context and problem, with words under it;
-- two options or more, each an item of a list or a heading of its own;
-- a good or a bad side of each option, under it or in a section of the sides of each option, where `Not taken:` is a bad side;
-- an outcome that says which option is chosen, by its number or in its words, and why, with the word `because`;
-- consequences, with words under it.
+- no context;
+- fewer than two options, each an item of a list or a heading of its own;
+- no outcome, where the option that is chosen and its reason stand;
+- no consequences;
+- a list of what breaks it, or of what does not, under a heading or a line that says so.
 
-It SHALL also refuse a decision that holds a list of what breaks it, or of what does not. Boom SHALL read what stands between the headings, and SHALL take each common form of a heading, of a list and of the label of a side. It SHALL ask for no length. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
+Boom SHALL find each part by its heading and by something that stands under it. It SHALL ask for no length, and SHALL refuse for nothing that it reads in the prose. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
 
 The judge SHALL hold no entry to this. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file.
 
 #### Scenario: Every fault at once
 
-- **WHEN** an agent proposes a decision whose body has one option with no side, an outcome that names no option and gives no reason, and a list `Breaks it:`, and has no context and no consequences
-- **THEN** boom exits 2 and names the six faults, one line each, and boom appends nothing
+- **WHEN** an agent proposes a decision whose body is one sentence with no heading
+- **THEN** boom exits 2 and names the four parts that it lacks, one line each, and boom appends nothing
 
 #### Scenario: A whole decision
 
-- **WHEN** an agent proposes a decision with a context, two options that each have a side, the outcome "Chosen option: 1, because the hour is worth more than the sales in cash." and consequences
+- **WHEN** an agent proposes a decision with a context, two options, the outcome "Chosen option: 1, because the hour is worth more than the sales in cash." and consequences
 - **THEN** boom exits 0, and the decision is `proposed`
 
 #### Scenario: A person's decision
@@ -609,9 +609,14 @@ The judge SHALL hold no entry to this. A version that a log holds SHALL count, w
 - **WHEN** an agent's program calls the MCP tool `propose` for a decision whose body lacks its parts
 - **THEN** the result is an error that names each part, and boom appends nothing
 
-### Requirement: An invariant that reads like a decision is told so
+### Requirement: Boom advises on what a decision and a rule say
 
-Where the body of an invariant holds options or consequences, `boom propose` SHALL write one line on standard error that says which of the two it holds and that it reads like a decision. With `--json`, the field `advice` SHALL give that line in a list, which is empty where boom has no advice. The advice SHALL NOT refuse, and SHALL NOT change what boom appends or how it exits.
+Where the outcome of a decision does not say `because`, `boom propose` SHALL write one line on standard error that says so. Where the body of an invariant holds options or consequences, `boom propose` SHALL write one line on standard error that says which of the two it holds and that it reads like a decision. With `--json`, the field `advice` SHALL give that line in a list, which is empty where boom has no advice. The advice SHALL NOT refuse, and SHALL NOT change what boom appends or how it exits.
+
+#### Scenario: An outcome with no reason
+
+- **WHEN** an agent proposes with `--json` a whole decision whose outcome does not say `because`
+- **THEN** boom exits 0 and appends the version, and `advice` gives one line that says so
 
 #### Scenario: An invariant with options
 
