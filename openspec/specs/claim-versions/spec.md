@@ -565,12 +565,12 @@ The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user st
 `boom propose`, the MCP tool `propose` and `boom supersede` with `--body` SHALL read the body of a decision for its parts, and SHALL refuse the version for five things and no other:
 
 - no context;
-- fewer than two options, each an item of a list or a heading of its own;
+- fewer than two options, each an item of a bulleted or a numbered list, a heading of its own or a column of a table, where an item that gives a good or a bad side is no option;
 - no outcome, where the option that is chosen and its reason stand;
 - no consequences;
 - a list of what breaks it, or of what does not, under a heading or a line that says so.
 
-Boom SHALL find each part by its heading and by something that stands under it. It SHALL ask for no length, and SHALL refuse for nothing that it reads in the prose. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
+Boom SHALL find each part by its heading, in any case, and by something that stands under it. A mark such as `TBD` that stands alone or before a colon, the text that a template leaves and punctuation alone SHALL count as nothing, and such a word inside a sentence SHALL refuse nothing. It SHALL ask for no length, and SHALL refuse for nothing that it reads in the prose. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
 
 The judge SHALL hold no entry to this. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file.
 

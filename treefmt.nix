@@ -49,6 +49,8 @@ in
     # SHA-256.
     "crates/boom/assets/mermaid/mermaid.min.js"
     "crates/boom/assets/mermaid/LICENSE"
+    # The license of the rules that decision.rs takes from, as they give it.
+    "crates/boom/assets/mdbook-lint/LICENSE"
     # boom's two licenses, each license's text as its steward gives it,
     # with MadSwan LLC's copyright line in LICENSE-MIT
     # (each-tool-is-licensed-mit-or-apache-2-0;

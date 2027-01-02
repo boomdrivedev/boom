@@ -7,6 +7,12 @@
 //! The check reads new words alone. The judge never calls it, so a decision
 //! that a log holds already stays as it is. Its words name a part by its
 //! line and never quote the body, which can hold a secret.
+//!
+//! What a heading, an empty part and two options ask, and the words that a
+//! template leaves behind, are taken from the rules ADR004, ADR005, ADR006,
+//! ADR014 and ADR016 of mdbook-lint, Copyright (c) 2024 Josh Rotenberg,
+//! under the MIT license in `assets/mdbook-lint/LICENSE`. Their cases are in
+//! `tests/adr_cases.rs`.
 
 use crate::narrative::paragraphs;
 
@@ -56,11 +62,49 @@ const PARTS: [Part; 4] = [
     },
 ];
 
+/// What stands in a part that nobody has written yet, alone or before a colon.
+const UNWRITTEN: [&str; 7] = [
+    "todo",
+    "tbd",
+    "to be determined",
+    "to be decided",
+    "placeholder",
+    "write here",
+    "xxx",
+];
+
+/// How the text that a template leaves for its writer starts.
+const TEMPLATE: [&str; 3] = [
+    "[insert",
+    "lorem ipsum",
+    "describe the context and problem statement",
+];
+
+/// Whether `words`, a whole paragraph in lower case, say nothing yet: a mark
+/// such as `TBD`, a template's own text or punctuation alone. Such a word
+/// inside a sentence is a word like any other.
+fn unwritten(words: &str) -> bool {
+    let words = words.trim();
+    let first = words.split(':').next().unwrap_or(words);
+    let first = first.trim_matches(|c: char| !c.is_alphanumeric());
+    first.is_empty() && !words.contains(char::is_alphanumeric)
+        || UNWRITTEN.contains(&first)
+        || TEMPLATE.iter().any(|start| words.starts_with(start))
+        || words.starts_with('{') && words.ends_with('}')
+}
+
+/// Whether an item gives a side of an option, and is no option.
+fn side(words: &str) -> bool {
+    let first = words.split([':', ',']).next().unwrap_or(words);
+    first.len() < words.len() && ["good", "neutral", "bad"].contains(&first)
+}
+
 /// What a body holds of a decision.
 #[derive(Default)]
 struct Held {
     /// For each of [`PARTS`], the line of its first heading and how much
-    /// stands under it: paragraphs, and for the options items and headings.
+    /// stands under it: paragraphs, and for the options items, headings and
+    /// two for a table, which compares them.
     parts: [Option<(usize, usize)>; PARTS.len()],
     /// The line of the first list of what breaks it, or does not.
     breaks: Option<usize>,
@@ -86,13 +130,17 @@ fn held(body: &str) -> Held {
             held.parts[part].get_or_insert((line, 0));
             under = Some(part);
         } else if let Some(part) = under {
-            let counts = match paragraph.kind {
-                "html" => false,
-                "heading" => part == OPTIONS,
-                kind => part != OPTIONS || kind == "item",
+            let counts = match (paragraph.kind, part) {
+                ("html", _) => 0,
+                ("table", OPTIONS) => 2,
+                ("image" | "code" | "table", _) => usize::from(part != OPTIONS),
+                _ if unwritten(&words) => 0,
+                ("heading", _) => usize::from(part == OPTIONS),
+                ("item", OPTIONS) => usize::from(!side(&words)),
+                _ => usize::from(part != OPTIONS),
             };
             if let Some((_, count)) = held.parts[part].as_mut() {
-                *count += usize::from(counts);
+                *count += counts;
             }
             held.because |= part == OUTCOME && words.contains("because");
         }
@@ -104,7 +152,10 @@ fn held(body: &str) -> Held {
 fn part(heading: &str) -> Option<usize> {
     let name = heading.trim_matches(|c: char| !c.is_alphabetic());
     match name {
-        "decision" | "the decision" | "outcome" | "decision outcome" => Some(OUTCOME),
+        // An open question is a proposed decision, and recommends its answer.
+        "decision" | "the decision" | "outcome" | "decision outcome" | "recommendation" => {
+            Some(OUTCOME)
+        }
         _ if name.starts_with("context") || name.starts_with("problem") => Some(0),
         _ if name.contains("options") || name.contains("alternatives") => Some(OPTIONS),
         _ if name.ends_with("consequences") => Some(CONSEQUENCES),

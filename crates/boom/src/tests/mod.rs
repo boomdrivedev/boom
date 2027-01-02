@@ -7,6 +7,7 @@
 //! built binary, git or a shell are in `tests/`, and take the same
 //! support by its path.
 
+mod adr_cases;
 mod cloud;
 mod support;
 

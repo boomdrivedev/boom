@@ -332,10 +332,11 @@ fn the_bodies_of_a_folder() {
         .collect();
     files.sort();
     assert!(!files.is_empty(), "{folder} holds no .md file");
-    let mut refused = 0;
+    let (mut refused, mut without_because) = (0, 0);
     let mut reasons = std::collections::BTreeMap::<String, usize>::new();
     for file in &files {
         let body = std::fs::read_to_string(file).unwrap();
+        without_because += usize::from(advice_on_decision(&body).is_some());
         let Some(said) = refusal("it", Some(&body)) else {
             continue;
         };
@@ -350,6 +351,7 @@ fn the_bodies_of_a_folder() {
         }
     }
     println!("{refused} of {} refused", files.len());
+    println!("{without_because} told that the outcome has no because");
     for (reason, count) in reasons {
         println!("{count:5} {reason}");
     }

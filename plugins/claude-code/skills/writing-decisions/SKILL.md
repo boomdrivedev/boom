@@ -82,7 +82,8 @@ was chosen, and never the question or the subject.
 - Write each as an item of one list, in a few words. Number them, so that
   the outcome can name one.
 - Under each, give what speaks for it and what speaks against it, `Good:`
-  and `Bad:`. Boom does not check this. Give both where you know them, and the bad side of the chosen option above all.
+  and `Bad:`. Boom does not check this. Give both where you know them,
+  and the bad side of the chosen option above all.
 
 ### Decision outcome
 
@@ -200,10 +201,11 @@ The refusal names every fault at once, with an example of each. Mend them
 all, and propose again. Do not fill a part with words only to pass: a
 person reads it.
 
-Boom takes other common headings too, such as `## Context`, `## Options`
-and `## Outcome`, and options as bullets or under headings of their own.
-A line in bold is no heading. Boom asks for no length. A decision that is accepted or waits already stays
-as it is.
+Boom takes other common headings too, in any case, such as `## Context`,
+`## Options` and `## Outcome`, and options as bullets, in a table or under
+headings of their own. A line in bold is no heading. `TBD` alone, or a
+template's own text, counts as nothing. Boom asks for no length. A decision
+that is accepted or waits already stays as it is.
 
 Where the body of an invariant holds options or consequences, Boom takes
 it and says that it reads like a decision. Read it again: it is often a
