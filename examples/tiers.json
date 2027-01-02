@@ -816,7 +816,8 @@
           "status": "open",
           "answer": null
         }
-      ]
+      ],
+      "leaves_force": []
     }
   ],
   "closed": [

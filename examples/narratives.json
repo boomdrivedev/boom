@@ -1476,7 +1476,8 @@
             "words": "The paragraph names the person and the key."
           }
         }
-      ]
+      ],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1503,7 +1504,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     },
     {
       "shape": "narrative",
@@ -1537,7 +1539,8 @@
           "status": "rejected"
         }
       ],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [

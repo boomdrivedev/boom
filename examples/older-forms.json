@@ -1603,7 +1603,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1630,7 +1631,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1657,7 +1659,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1684,7 +1687,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [

@@ -1,0 +1,2148 @@
+{
+  "description": "Versions that supersede several claims, each with its reason: one whose accept took two invariants and a decision out of force, one that supersedes an invariant and a decision and waits, and one whose accept counts for nothing, since a claim that it supersedes moved on.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDAGuXfJFkjO2s\nYivR2oXQl5VsVt9HRqtOxos6VAaDX+1tKJODXfDJW8tY/Mgb+9mxgcMMDHkubLCW/6hgNc\nzwABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"no-refund-over-the-total\",\"kind\":\"invariant\",\"version\":\"d8d329870d1a\",\"base\":null,\"statement\":\"No refund is over the total of its order.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNNVrw90zOWSLp\nO4Y7fZNISYQDOZ1a37BpsVae6HR9qvtJz2ijq7WImr4hG/TNJEA8MCgwBvoqR8CX6VDI1I\n7QgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"0a0dbb44bb6271f18a7036fc9479cb6459c3432a12ec598232a052c7c33b8fd6\"},\"signers_last_act\":\"ab333b00835140cb95432ffc72ad528885b807145d8d8efd52c46865865b8c95\",\"name\":\"no-refund-over-the-total\",\"version\":\"d8d329870d1a\"}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"a-refund-names-its-payment\",\"kind\":\"invariant\",\"version\":\"5f78d6cd8ae6\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDUkIuX1fcDnYr\nKd9++BCw0RizqrRTmtQumnkl3KFano3XcRXRZgMg7JIKZmRg49g20AyW7B0u0LB09iukMo\nDgkBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"965f8969f4652a8f52b71a85cda46d1b02c1e6587c9b9ee8d7de8e75cc994183\"},\"signers_last_act\":\"70da71456cf35a48bdf66873ec636c780c88e74e8bfa08fe11a3ca7fd00e151b\",\"name\":\"a-refund-names-its-payment\",\"version\":\"5f78d6cd8ae6\"}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [
+          {
+            "bytes": "IyMgQ29udGV4dAoKVGhlIHNob3AgbmVlZHMgb25lIHdheS4KCiMjIE9wdGlvbnMKCjEuIFRoaXMgd2F5LgogICAtIEdvb2Q6IGV2ZXJ5IHBhcnQga25vd3MgaXQuCjIuIEFub3RoZXIgd2F5LgogICAtIEJhZDogbm8gcGFydCBrbm93cyBpdC4KCiMjIE91dGNvbWUKCkNob3NlbiBvcHRpb246IDEsIGJlY2F1c2UgZXZlcnkgcGFydCBrbm93cyBpdC4KCiMjIENvbnNlcXVlbmNlcwoKRXZlcnkgcGFydCBmb2xsb3dzIGl0Lgo=",
+            "fingerprint": "1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc"
+          }
+        ],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-are-checked-by-hand\",\"kind\":\"decision\",\"version\":\"618af42acb70\",\"base\":null,\"statement\":\"A person checks each refund by hand.\",\"body\":\"1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc\"},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDaQsXfPHme4Xg\nGRNURNh7oW3si6v9efj4jTumFEGKHT3VNkYoCikG7cvU6cYnts4HfzHvU9ItMXoNsXDARY\nzg4BAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"41bcec04d400c14b9df20cee87a1da2e23335c7bb94c50f365e6b16364f90487\"},\"signers_last_act\":\"669eea8629b1f2aa62d9820760def3d694b2a528f8a326ec47b29005bd54dc79\",\"name\":\"refunds-are-checked-by-hand\",\"version\":\"618af42acb70\"}"
+      }
+    },
+    {
+      "number": 8,
+      "parent": 7,
+      "name": "v8.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund-within-payment\",\"kind\":\"invariant\",\"version\":\"ef83012ff0bf\",\"base\":null,\"statement\":\"A refund is never more than what is left of its payment.\",\"body\":null,\"supersedes\":[{\"claim\":\"no-refund-over-the-total@d8d329870d1a\",\"reason\":\"It follows from this one.\"},{\"claim\":\"a-refund-names-its-payment@5f78d6cd8ae6\",\"reason\":\"The payment bounds the refund, so each refund names it.\"},{\"claim\":\"refunds-are-checked-by-hand@618af42acb70\",\"reason\":\"The rule holds with no check by hand.\"}]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 9,
+      "parent": 8,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKWZbmCaQkz2Bf\nnORdYjcubvm58pmNu/IVqoUnc03HfU2mPXKSf2Le1r9KaoyHHZlLzDewVuZU3caH1llZSe\n0wYBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"40301fe4e44644b64123127321ec1636c53d8ac2346b8321c2ab020fdb5f82f6\"},\"signers_last_act\":\"0e21e4224598e43b1c9888fab34893f41a8ca3b872072fef2554289b01400eea\",\"name\":\"refund-within-payment\",\"version\":\"ef83012ff0bf\"}"
+      }
+    },
+    {
+      "number": 10,
+      "parent": 9,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"prices-are-shown-with-tax\",\"kind\":\"invariant\",\"version\":\"c04d87302639\",\"base\":null,\"statement\":\"Each price is shown with its tax.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 11,
+      "parent": 10,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQOcwQMtHbXBdDJ\nXQeIQkCvf3uBCVKXZRQX7PdKVQGP2inmyaS1U/SSuWEOeCVTcoLuFgNHOs/rfDnxNOiKBr\nLAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"6087fc656d1b2a8b5c23c53b8f64d504abb4e9f7443df99000524548e342a662\"},\"signers_last_act\":\"36cf9e81c07eec1a0431ac33fc60b9cd79f3cd48f928a44d69749a2004638f77\",\"name\":\"prices-are-shown-with-tax\",\"version\":\"c04d87302639\"}"
+      }
+    },
+    {
+      "number": 12,
+      "parent": 11,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"prices-change-each-month\",\"kind\":\"decision\",\"version\":\"7572c317dab0\",\"base\":null,\"statement\":\"The shop changes its prices one time each month.\",\"body\":\"1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc\"},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 13,
+      "parent": 12,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLgLVCXWa/xMJ6\nTLyXhfB2pDX4NWT/hKwMA7zn3YypzZ6Q3a69q1ajLjLK74KJ2DQN48DsRYeMmYSvIbP+yd\nTQkBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"b34e9ca5a76d4da93fab2d8f798d433303be9f01cfd7850b97839efeafb78f02\"},\"signers_last_act\":\"fbf4ad50b3e2838bce4e406829f530add138966865021db119766e53730b7a8c\",\"name\":\"prices-change-each-month\",\"version\":\"7572c317dab0\"}"
+      }
+    },
+    {
+      "number": 14,
+      "parent": 13,
+      "name": "v8.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"the-catalog-gives-each-price\",\"kind\":\"invariant\",\"version\":\"6834c290504a\",\"base\":null,\"statement\":\"Each price that a buyer sees is the catalog's price at that moment.\",\"body\":null,\"supersedes\":[{\"claim\":\"prices-are-shown-with-tax@c04d87302639\",\"reason\":\"The catalog's price holds its tax.\"},{\"claim\":\"prices-change-each-month@7572c317dab0\",\"reason\":\"The catalog changes a price at any moment.\"}]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 15,
+      "parent": 14,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"stock-is-counted-each-night\",\"kind\":\"invariant\",\"version\":\"7124e18ada60\",\"base\":null,\"statement\":\"The stock is counted each night.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 16,
+      "parent": 15,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQAxdXFZ9XiY0qe\n0RiZGdtsESM9xask2ohEi5FirkTh1oQ9vrStqRwEOqagbMSZ2snarlk00RpvdqW2gCkdxA\n/woBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"0d77f98edf6387d9ccf6989f4fecd298c159c22d48d055e694cc3d8fca89f7cd\"},\"signers_last_act\":\"078194844ddbe0979cd0c116dd8cbbf34412f4d6979530963c9206f66cef13ed\",\"name\":\"stock-is-counted-each-night\",\"version\":\"7124e18ada60\"}"
+      }
+    },
+    {
+      "number": 17,
+      "parent": 16,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-shelf-has-one-product\",\"kind\":\"invariant\",\"version\":\"1894c3bc3507\",\"base\":null,\"statement\":\"Each shelf holds one product.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 18,
+      "parent": 17,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNQW7NBrmDwQg7\nIFgVnp8NmwcVivrwk5sdifitBBVHlFHJJqFuXeGXSCXztmX8wDOO3rd5GVMJa94q9D2O19\nLgEBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"eff5ba9e65c5138a5ebd7ef6a63c2c44788b6387b3e4e952a591eaeebf47ad33\"},\"signers_last_act\":\"a3278de87617857fff0632a9262caa1289701acd075d847058cd5b849ade71c4\",\"name\":\"each-shelf-has-one-product\",\"version\":\"1894c3bc3507\"}"
+      }
+    },
+    {
+      "number": 19,
+      "parent": 18,
+      "name": "v8.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-sale-changes-the-stock\",\"kind\":\"invariant\",\"version\":\"402a5ea3d960\",\"base\":null,\"statement\":\"Each sale changes the count of its product at once.\",\"body\":null,\"supersedes\":[{\"claim\":\"stock-is-counted-each-night@7124e18ada60\",\"reason\":\"Each sale counts the stock.\"},{\"claim\":\"each-shelf-has-one-product@1894c3bc3507\",\"reason\":\"The count is by product, not by shelf.\"}]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 20,
+      "parent": 19,
+      "name": "v1.Proposed",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"each-shelf-has-one-product\",\"kind\":\"invariant\",\"version\":\"055e406cf592\",\"base\":\"1894c3bc3507\",\"statement\":\"Each shelf holds one product or none.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 21,
+      "parent": 20,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEz8KJJ+KIE4a0\n+55fqHdukrHN7Ux8uSeRyR0tttP7/A33RdPeSWZOejAMIeqid5zqY0paOqnP3Jb3s6cXZz\n3wEBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"acb3f948571d38a87ef3ea85ee899061f29e70ab37703abc915011aabc5d1cbc\"},\"signers_last_act\":\"6f3b76fc6e626571ea3dfcf0999d4166193ee51a4b966d4d04051a9bc7e9cdf2\",\"name\":\"each-shelf-has-one-product\",\"version\":\"055e406cf592\"}"
+      }
+    },
+    {
+      "number": 22,
+      "parent": 21,
+      "name": "v1.Accepted",
+      "client": "4fe9dac5ea1fd113fafa01626d80a7f0",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMit+zUN9Xcgma\n9CXrzP35flfdPGwYZziBbldFHMYI3aGo8QFIc97PUV9EJLdf6Cfu9Y4ni0Hpdob2gEDmuo\nVAUBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":21,\"head\":\"e3148f3b3ac099e631661df26d2011c5274042ff5cd0170d0c5364d892e68bca\"},\"signers_last_act\":\"85688dd74833952487335b5034baf27776bbcb753369306866f96b62ad8e6fb7\",\"name\":\"each-sale-changes-the-stock\",\"version\":\"402a5ea3d960\"}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "keys": [
+      {
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "person": "ada",
+        "added_in": 1,
+        "removed_in": null
+      }
+    ],
+    "claims": [
+      {
+        "name": "a-refund-names-its-payment",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "each-sale-changes-the-stock",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "each-shelf-has-one-product",
+        "term": "",
+        "kind": "invariant",
+        "standing": "055e406cf592"
+      },
+      {
+        "name": "no-refund-over-the-total",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      },
+      {
+        "name": "prices-are-shown-with-tax",
+        "term": "",
+        "kind": "invariant",
+        "standing": "c04d87302639"
+      },
+      {
+        "name": "prices-change-each-month",
+        "term": "",
+        "kind": "decision",
+        "standing": "7572c317dab0"
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "kind": "invariant",
+        "standing": "ef83012ff0bf"
+      },
+      {
+        "name": "refunds-are-checked-by-hand",
+        "term": "",
+        "kind": "decision",
+        "standing": null
+      },
+      {
+        "name": "stock-is-counted-each-night",
+        "term": "",
+        "kind": "invariant",
+        "standing": "7124e18ada60"
+      },
+      {
+        "name": "the-catalog-gives-each-price",
+        "term": "",
+        "kind": "invariant",
+        "standing": null
+      }
+    ],
+    "versions": [
+      {
+        "name": "a-refund-names-its-payment",
+        "term": "",
+        "version": "5f78d6cd8ae6",
+        "base": null,
+        "statement": "A refund names its payment.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4,
+        "status": "superseded",
+        "decided_by": "ada",
+        "decided_in": 5,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"a-refund-names-its-payment\",\"kind\":\"invariant\",\"version\":\"5f78d6cd8ae6\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null}",
+        "correlation": null
+      },
+      {
+        "name": "each-sale-changes-the-stock",
+        "term": "",
+        "version": "402a5ea3d960",
+        "base": null,
+        "statement": "Each sale changes the count of its product at once.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 19,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"each-sale-changes-the-stock\",\"kind\":\"invariant\",\"version\":\"402a5ea3d960\",\"base\":null,\"statement\":\"Each sale changes the count of its product at once.\",\"body\":null,\"supersedes\":[{\"claim\":\"stock-is-counted-each-night@7124e18ada60\",\"reason\":\"Each sale counts the stock.\"},{\"claim\":\"each-shelf-has-one-product@1894c3bc3507\",\"reason\":\"The count is by product, not by shelf.\"}]}",
+        "correlation": null
+      },
+      {
+        "name": "each-shelf-has-one-product",
+        "term": "",
+        "version": "055e406cf592",
+        "base": "1894c3bc3507",
+        "statement": "Each shelf holds one product or none.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-2\"}}",
+        "proposed_in": 20,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 21,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"each-shelf-has-one-product\",\"kind\":\"invariant\",\"version\":\"055e406cf592\",\"base\":\"1894c3bc3507\",\"statement\":\"Each shelf holds one product or none.\",\"body\":null}",
+        "correlation": null
+      },
+      {
+        "name": "each-shelf-has-one-product",
+        "term": "",
+        "version": "1894c3bc3507",
+        "base": null,
+        "statement": "Each shelf holds one product.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 17,
+        "status": "superseded",
+        "decided_by": "ada",
+        "decided_in": 18,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"each-shelf-has-one-product\",\"kind\":\"invariant\",\"version\":\"1894c3bc3507\",\"base\":null,\"statement\":\"Each shelf holds one product.\",\"body\":null}",
+        "correlation": null
+      },
+      {
+        "name": "no-refund-over-the-total",
+        "term": "",
+        "version": "d8d329870d1a",
+        "base": null,
+        "statement": "No refund is over the total of its order.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "superseded",
+        "decided_by": "ada",
+        "decided_in": 3,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"no-refund-over-the-total\",\"kind\":\"invariant\",\"version\":\"d8d329870d1a\",\"base\":null,\"statement\":\"No refund is over the total of its order.\",\"body\":null}",
+        "correlation": null
+      },
+      {
+        "name": "prices-are-shown-with-tax",
+        "term": "",
+        "version": "c04d87302639",
+        "base": null,
+        "statement": "Each price is shown with its tax.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 10,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 11,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"prices-are-shown-with-tax\",\"kind\":\"invariant\",\"version\":\"c04d87302639\",\"base\":null,\"statement\":\"Each price is shown with its tax.\",\"body\":null}",
+        "correlation": null
+      },
+      {
+        "name": "prices-change-each-month",
+        "term": "",
+        "version": "7572c317dab0",
+        "base": null,
+        "statement": "The shop changes its prices one time each month.",
+        "scenarios": "[]",
+        "body": "1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 12,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 13,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"prices-change-each-month\",\"kind\":\"decision\",\"version\":\"7572c317dab0\",\"base\":null,\"statement\":\"The shop changes its prices one time each month.\",\"body\":\"1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc\"}",
+        "correlation": null
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "ef83012ff0bf",
+        "base": null,
+        "statement": "A refund is never more than what is left of its payment.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 9,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"refund-within-payment\",\"kind\":\"invariant\",\"version\":\"ef83012ff0bf\",\"base\":null,\"statement\":\"A refund is never more than what is left of its payment.\",\"body\":null,\"supersedes\":[{\"claim\":\"no-refund-over-the-total@d8d329870d1a\",\"reason\":\"It follows from this one.\"},{\"claim\":\"a-refund-names-its-payment@5f78d6cd8ae6\",\"reason\":\"The payment bounds the refund, so each refund names it.\"},{\"claim\":\"refunds-are-checked-by-hand@618af42acb70\",\"reason\":\"The rule holds with no check by hand.\"}]}",
+        "correlation": null
+      },
+      {
+        "name": "refunds-are-checked-by-hand",
+        "term": "",
+        "version": "618af42acb70",
+        "base": null,
+        "statement": "A person checks each refund by hand.",
+        "scenarios": "[]",
+        "body": "1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 6,
+        "status": "superseded",
+        "decided_by": "ada",
+        "decided_in": 7,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"refunds-are-checked-by-hand\",\"kind\":\"decision\",\"version\":\"618af42acb70\",\"base\":null,\"statement\":\"A person checks each refund by hand.\",\"body\":\"1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc\"}",
+        "correlation": null
+      },
+      {
+        "name": "stock-is-counted-each-night",
+        "term": "",
+        "version": "7124e18ada60",
+        "base": null,
+        "statement": "The stock is counted each night.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 15,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 16,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"stock-is-counted-each-night\",\"kind\":\"invariant\",\"version\":\"7124e18ada60\",\"base\":null,\"statement\":\"The stock is counted each night.\",\"body\":null}",
+        "correlation": null
+      },
+      {
+        "name": "the-catalog-gives-each-price",
+        "term": "",
+        "version": "6834c290504a",
+        "base": null,
+        "statement": "Each price that a buyer sees is the catalog's price at that moment.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 14,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"the-catalog-gives-each-price\",\"kind\":\"invariant\",\"version\":\"6834c290504a\",\"base\":null,\"statement\":\"Each price that a buyer sees is the catalog's price at that moment.\",\"body\":null,\"supersedes\":[{\"claim\":\"prices-are-shown-with-tax@c04d87302639\",\"reason\":\"The catalog's price holds its tax.\"},{\"claim\":\"prices-change-each-month@7572c317dab0\",\"reason\":\"The catalog changes a price at any moment.\"}]}",
+        "correlation": null
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 8,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 9,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 10,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 11,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 12,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 13,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 14,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 15,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 16,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 17,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 18,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 19,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 20,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 21,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 22,
+        "counted": 0,
+        "reason": "each-sale-changes-the-stock@402a5ea3d960 supersedes each-shelf-has-one-product@1894c3bc3507, which is no longer accepted: each-shelf-has-one-product@055e406cf592 is accepted"
+      }
+    ],
+    "edges": [
+      {
+        "name": "each-sale-changes-the-stock",
+        "term": "",
+        "version": "402a5ea3d960",
+        "edge": "supersedes",
+        "position": 0,
+        "target_name": "stock-is-counted-each-night",
+        "target_version": "7124e18ada60",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "each-sale-changes-the-stock",
+        "term": "",
+        "version": "402a5ea3d960",
+        "edge": "supersedes",
+        "position": 1,
+        "target_name": "each-shelf-has-one-product",
+        "target_version": "1894c3bc3507",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "ef83012ff0bf",
+        "edge": "supersedes",
+        "position": 0,
+        "target_name": "no-refund-over-the-total",
+        "target_version": "d8d329870d1a",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "ef83012ff0bf",
+        "edge": "supersedes",
+        "position": 1,
+        "target_name": "a-refund-names-its-payment",
+        "target_version": "5f78d6cd8ae6",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "ef83012ff0bf",
+        "edge": "supersedes",
+        "position": 2,
+        "target_name": "refunds-are-checked-by-hand",
+        "target_version": "618af42acb70",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "the-catalog-gives-each-price",
+        "term": "",
+        "version": "6834c290504a",
+        "edge": "supersedes",
+        "position": 0,
+        "target_name": "prices-are-shown-with-tax",
+        "target_version": "c04d87302639",
+        "artifact": null,
+        "origin": null
+      },
+      {
+        "name": "the-catalog-gives-each-price",
+        "term": "",
+        "version": "6834c290504a",
+        "edge": "supersedes",
+        "position": 1,
+        "target_name": "prices-change-each-month",
+        "target_version": "7572c317dab0",
+        "artifact": null,
+        "origin": null
+      }
+    ],
+    "paths": [],
+    "bindings": [],
+    "notes": [],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "ab333b00835140cb95432ffc72ad528885b807145d8d8efd52c46865865b8c95",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDAGuXfJFkjO2s\nYivR2oXQl5VsVt9HRqtOxos6VAaDX+1tKJODXfDJW8tY/Mgb+9mxgcMMDHkubLCW/6hgNc\nzwABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "eafa6831672619c6fc3477edc5c3362393d66dc7cb9bbd0bd45071dc1d7062ed",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"no-refund-over-the-total\",\"kind\":\"invariant\",\"version\":\"d8d329870d1a\",\"base\":null,\"statement\":\"No refund is over the total of its order.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "70da71456cf35a48bdf66873ec636c780c88e74e8bfa08fe11a3ca7fd00e151b",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"0a0dbb44bb6271f18a7036fc9479cb6459c3432a12ec598232a052c7c33b8fd6\"},\"signers_last_act\":\"ab333b00835140cb95432ffc72ad528885b807145d8d8efd52c46865865b8c95\",\"name\":\"no-refund-over-the-total\",\"version\":\"d8d329870d1a\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNNVrw90zOWSLp\nO4Y7fZNISYQDOZ1a37BpsVae6HR9qvtJz2ijq7WImr4hG/TNJEA8MCgwBvoqR8CX6VDI1I\n7QgBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 4,
+        "act_hash": "08c46114400eacb788b9d6bca675cb890e0785e49b4ac4d18e27ca1e24e6cacd",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"a-refund-names-its-payment\",\"kind\":\"invariant\",\"version\":\"5f78d6cd8ae6\",\"base\":null,\"statement\":\"A refund names its payment.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 5,
+        "act_hash": "669eea8629b1f2aa62d9820760def3d694b2a528f8a326ec47b29005bd54dc79",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"965f8969f4652a8f52b71a85cda46d1b02c1e6587c9b9ee8d7de8e75cc994183\"},\"signers_last_act\":\"70da71456cf35a48bdf66873ec636c780c88e74e8bfa08fe11a3ca7fd00e151b\",\"name\":\"a-refund-names-its-payment\",\"version\":\"5f78d6cd8ae6\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDUkIuX1fcDnYr\nKd9++BCw0RizqrRTmtQumnkl3KFano3XcRXRZgMg7JIKZmRg49g20AyW7B0u0LB09iukMo\nDgkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "d42882830a22ee6fba40336562b43651d8f4eb147e1f10aa9625822049203bcb",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refunds-are-checked-by-hand\",\"kind\":\"decision\",\"version\":\"618af42acb70\",\"base\":null,\"statement\":\"A person checks each refund by hand.\",\"body\":\"1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc\"},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 7,
+        "act_hash": "0e21e4224598e43b1c9888fab34893f41a8ca3b872072fef2554289b01400eea",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"41bcec04d400c14b9df20cee87a1da2e23335c7bb94c50f365e6b16364f90487\"},\"signers_last_act\":\"669eea8629b1f2aa62d9820760def3d694b2a528f8a326ec47b29005bd54dc79\",\"name\":\"refunds-are-checked-by-hand\",\"version\":\"618af42acb70\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDaQsXfPHme4Xg\nGRNURNh7oW3si6v9efj4jTumFEGKHT3VNkYoCikG7cvU6cYnts4HfzHvU9ItMXoNsXDARY\nzg4BAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 8,
+        "act_hash": "f0c3dd8ef5ed91b9a49591533094f9ec6b39bb82f4ba315cfe3711fa1e456f0f",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"refund-within-payment\",\"kind\":\"invariant\",\"version\":\"ef83012ff0bf\",\"base\":null,\"statement\":\"A refund is never more than what is left of its payment.\",\"body\":null,\"supersedes\":[{\"claim\":\"no-refund-over-the-total@d8d329870d1a\",\"reason\":\"It follows from this one.\"},{\"claim\":\"a-refund-names-its-payment@5f78d6cd8ae6\",\"reason\":\"The payment bounds the refund, so each refund names it.\"},{\"claim\":\"refunds-are-checked-by-hand@618af42acb70\",\"reason\":\"The rule holds with no check by hand.\"}]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 9,
+        "act_hash": "36cf9e81c07eec1a0431ac33fc60b9cd79f3cd48f928a44d69749a2004638f77",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":8,\"head\":\"40301fe4e44644b64123127321ec1636c53d8ac2346b8321c2ab020fdb5f82f6\"},\"signers_last_act\":\"0e21e4224598e43b1c9888fab34893f41a8ca3b872072fef2554289b01400eea\",\"name\":\"refund-within-payment\",\"version\":\"ef83012ff0bf\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQKWZbmCaQkz2Bf\nnORdYjcubvm58pmNu/IVqoUnc03HfU2mPXKSf2Le1r9KaoyHHZlLzDewVuZU3caH1llZSe\n0wYBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 10,
+        "act_hash": "dc9c64e6bf63df8b12de630513544c9bd45fc08fcbb826cfbc843eabeacc1e38",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"prices-are-shown-with-tax\",\"kind\":\"invariant\",\"version\":\"c04d87302639\",\"base\":null,\"statement\":\"Each price is shown with its tax.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 11,
+        "act_hash": "fbf4ad50b3e2838bce4e406829f530add138966865021db119766e53730b7a8c",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"6087fc656d1b2a8b5c23c53b8f64d504abb4e9f7443df99000524548e342a662\"},\"signers_last_act\":\"36cf9e81c07eec1a0431ac33fc60b9cd79f3cd48f928a44d69749a2004638f77\",\"name\":\"prices-are-shown-with-tax\",\"version\":\"c04d87302639\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQOcwQMtHbXBdDJ\nXQeIQkCvf3uBCVKXZRQX7PdKVQGP2inmyaS1U/SSuWEOeCVTcoLuFgNHOs/rfDnxNOiKBr\nLAsBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 12,
+        "act_hash": "7b775fee28414034b216a90cbec80f79c76e1936f853009ffe9bd8338c5bcc79",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"prices-change-each-month\",\"kind\":\"decision\",\"version\":\"7572c317dab0\",\"base\":null,\"statement\":\"The shop changes its prices one time each month.\",\"body\":\"1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc\"},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 13,
+        "act_hash": "078194844ddbe0979cd0c116dd8cbbf34412f4d6979530963c9206f66cef13ed",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":12,\"head\":\"b34e9ca5a76d4da93fab2d8f798d433303be9f01cfd7850b97839efeafb78f02\"},\"signers_last_act\":\"fbf4ad50b3e2838bce4e406829f530add138966865021db119766e53730b7a8c\",\"name\":\"prices-change-each-month\",\"version\":\"7572c317dab0\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQLgLVCXWa/xMJ6\nTLyXhfB2pDX4NWT/hKwMA7zn3YypzZ6Q3a69q1ajLjLK74KJ2DQN48DsRYeMmYSvIbP+yd\nTQkBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 14,
+        "act_hash": "4309a611dba483c16181e1c9fb460003e5e63568c9268a4511947e94513f85cc",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"the-catalog-gives-each-price\",\"kind\":\"invariant\",\"version\":\"6834c290504a\",\"base\":null,\"statement\":\"Each price that a buyer sees is the catalog's price at that moment.\",\"body\":null,\"supersedes\":[{\"claim\":\"prices-are-shown-with-tax@c04d87302639\",\"reason\":\"The catalog's price holds its tax.\"},{\"claim\":\"prices-change-each-month@7572c317dab0\",\"reason\":\"The catalog changes a price at any moment.\"}]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 15,
+        "act_hash": "1022a9161432c9d54ef3afe7a1e72a9ab09d2b60ebfea32b2ad5a957ae2b5e4c",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"stock-is-counted-each-night\",\"kind\":\"invariant\",\"version\":\"7124e18ada60\",\"base\":null,\"statement\":\"The stock is counted each night.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 16,
+        "act_hash": "a3278de87617857fff0632a9262caa1289701acd075d847058cd5b849ade71c4",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":15,\"head\":\"0d77f98edf6387d9ccf6989f4fecd298c159c22d48d055e694cc3d8fca89f7cd\"},\"signers_last_act\":\"078194844ddbe0979cd0c116dd8cbbf34412f4d6979530963c9206f66cef13ed\",\"name\":\"stock-is-counted-each-night\",\"version\":\"7124e18ada60\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQAxdXFZ9XiY0qe\n0RiZGdtsESM9xask2ohEi5FirkTh1oQ9vrStqRwEOqagbMSZ2snarlk00RpvdqW2gCkdxA\n/woBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 17,
+        "act_hash": "d3c1eebe0709ef8a83ab1bad4f733458e9826efd3fa6ca5ccfca72dff6907b27",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-shelf-has-one-product\",\"kind\":\"invariant\",\"version\":\"1894c3bc3507\",\"base\":null,\"statement\":\"Each shelf holds one product.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 18,
+        "act_hash": "6f3b76fc6e626571ea3dfcf0999d4166193ee51a4b966d4d04051a9bc7e9cdf2",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":17,\"head\":\"eff5ba9e65c5138a5ebd7ef6a63c2c44788b6387b3e4e952a591eaeebf47ad33\"},\"signers_last_act\":\"a3278de87617857fff0632a9262caa1289701acd075d847058cd5b849ade71c4\",\"name\":\"each-shelf-has-one-product\",\"version\":\"1894c3bc3507\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQNQW7NBrmDwQg7\nIFgVnp8NmwcVivrwk5sdifitBBVHlFHJJqFuXeGXSCXztmX8wDOO3rd5GVMJa94q9D2O19\nLgEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 19,
+        "act_hash": "020e9d07bee32d40462fee2867b63a5ce8ad417a739a3fcb512b955f167438b5",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"each-sale-changes-the-stock\",\"kind\":\"invariant\",\"version\":\"402a5ea3d960\",\"base\":null,\"statement\":\"Each sale changes the count of its product at once.\",\"body\":null,\"supersedes\":[{\"claim\":\"stock-is-counted-each-night@7124e18ada60\",\"reason\":\"Each sale counts the stock.\"},{\"claim\":\"each-shelf-has-one-product@1894c3bc3507\",\"reason\":\"The count is by product, not by shelf.\"}]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 20,
+        "act_hash": "90c4f8f9ab0dc7dfdd20b6be6d2af1c2574ea9aae047bfe786a8f32de601e97b",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"each-shelf-has-one-product\",\"kind\":\"invariant\",\"version\":\"055e406cf592\",\"base\":\"1894c3bc3507\",\"statement\":\"Each shelf holds one product or none.\",\"body\":null},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 21,
+        "act_hash": "85688dd74833952487335b5034baf27776bbcb753369306866f96b62ad8e6fb7",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":20,\"head\":\"acb3f948571d38a87ef3ea85ee899061f29e70ab37703abc915011aabc5d1cbc\"},\"signers_last_act\":\"6f3b76fc6e626571ea3dfcf0999d4166193ee51a4b966d4d04051a9bc7e9cdf2\",\"name\":\"each-shelf-has-one-product\",\"version\":\"055e406cf592\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQEz8KJJ+KIE4a0\n+55fqHdukrHN7Ux8uSeRyR0tttP7/A33RdPeSWZOejAMIeqid5zqY0paOqnP3Jb3s6cXZz\n3wEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 22,
+        "act_hash": "27eb8a2e9b176bd6198346676883d190599d01701152bdceeb7e66adbc7ee268",
+        "act": "accepted",
+        "counted": 0,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":21,\"head\":\"e3148f3b3ac099e631661df26d2011c5274042ff5cd0170d0c5364d892e68bca\"},\"signers_last_act\":\"85688dd74833952487335b5034baf27776bbcb753369306866f96b62ad8e6fb7\",\"name\":\"each-sale-changes-the-stock\",\"version\":\"402a5ea3d960\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQMit+zUN9Xcgma\n9CXrzP35flfdPGwYZziBbldFHMYI3aGo8QFIc97PUV9EJLdf6Cfu9Y4ni0Hpdob2gEDmuo\nVAUBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [
+      {
+        "fingerprint": "1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc",
+        "bytes": "IyMgQ29udGV4dAoKVGhlIHNob3AgbmVlZHMgb25lIHdheS4KCiMjIE9wdGlvbnMKCjEuIFRoaXMgd2F5LgogICAtIEdvb2Q6IGV2ZXJ5IHBhcnQga25vd3MgaXQuCjIuIEFub3RoZXIgd2F5LgogICAtIEJhZDogbm8gcGFydCBrbm93cyBpdC4KCiMjIE91dGNvbWUKCkNob3NlbiBvcHRpb246IDEsIGJlY2F1c2UgZXZlcnkgcGFydCBrbm93cyBpdC4KCiMjIENvbnNlcXVlbmNlcwoKRXZlcnkgcGFydCBmb2xsb3dzIGl0Lgo="
+      }
+    ],
+    "files": [],
+    "book": [],
+    "book_headings": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [
+      {
+        "level": "shop",
+        "claim": "a-refund-names-its-payment",
+        "version": "5f78d6cd8ae6"
+      },
+      {
+        "level": "shop",
+        "claim": "each-sale-changes-the-stock",
+        "version": "402a5ea3d960"
+      },
+      {
+        "level": "shop",
+        "claim": "each-shelf-has-one-product",
+        "version": "055e406cf592"
+      },
+      {
+        "level": "shop",
+        "claim": "each-shelf-has-one-product",
+        "version": "1894c3bc3507"
+      },
+      {
+        "level": "shop",
+        "claim": "no-refund-over-the-total",
+        "version": "d8d329870d1a"
+      },
+      {
+        "level": "shop",
+        "claim": "prices-are-shown-with-tax",
+        "version": "c04d87302639"
+      },
+      {
+        "level": "shop",
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0"
+      },
+      {
+        "level": "shop",
+        "claim": "refund-within-payment",
+        "version": "ef83012ff0bf"
+      },
+      {
+        "level": "shop",
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70"
+      },
+      {
+        "level": "shop",
+        "claim": "stock-is-counted-each-night",
+        "version": "7124e18ada60"
+      },
+      {
+        "level": "shop",
+        "claim": "the-catalog-gives-each-price",
+        "version": "6834c290504a"
+      }
+    ],
+    "page_paragraphs": [
+      {
+        "claim": "a-refund-names-its-payment",
+        "version": "5f78d6cd8ae6",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "2725d1c31496",
+        "html": "<p>A refund names its payment.</p>"
+      },
+      {
+        "claim": "each-sale-changes-the-stock",
+        "version": "402a5ea3d960",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "85397461a96f",
+        "html": "<p>Each sale changes the count of its product at once.</p>"
+      },
+      {
+        "claim": "each-shelf-has-one-product",
+        "version": "055e406cf592",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "7719c02986c0",
+        "html": "<p>Each shelf holds one product or none.</p>"
+      },
+      {
+        "claim": "each-shelf-has-one-product",
+        "version": "1894c3bc3507",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "caddabbabf84",
+        "html": "<p>Each shelf holds one product.</p>"
+      },
+      {
+        "claim": "no-refund-over-the-total",
+        "version": "d8d329870d1a",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "37bce564c7fb",
+        "html": "<p>No refund is over the total of its order.</p>"
+      },
+      {
+        "claim": "prices-are-shown-with-tax",
+        "version": "c04d87302639",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "826f408fdae3",
+        "html": "<p>Each price is shown with its tax.</p>"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "e56feef31567",
+        "html": "<p>The shop changes its prices one time each month.</p>"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "fd31933bdf21",
+        "html": "<p>The shop needs one way.</p>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "d3ad6f781ec8",
+        "html": "<h2>Options</h2>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "40a45c45562c",
+        "html": "<ol>\n<li>This way.\n<ul>\n<li>Good: every part knows it.</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "f3335fc4d909",
+        "html": "<ol start=\"2\">\n<li>Another way.\n<ul>\n<li>Bad: no part knows it.</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 6,
+        "kind": "heading",
+        "fingerprint": "19668bf8c6b8",
+        "html": "<h2>Outcome</h2>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 7,
+        "kind": "text",
+        "fingerprint": "da5a8ff95a98",
+        "html": "<p>Chosen option: 1, because every part knows it.</p>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 8,
+        "kind": "heading",
+        "fingerprint": "89452c3c3f04",
+        "html": "<h2>Consequences</h2>\n"
+      },
+      {
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "number": 9,
+        "kind": "text",
+        "fingerprint": "6c8c3cbd77f5",
+        "html": "<p>Every part follows it.</p>\n"
+      },
+      {
+        "claim": "refund-within-payment",
+        "version": "ef83012ff0bf",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "636e611e821e",
+        "html": "<p>A refund is never more than what is left of its payment.</p>"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "b6c9c3761253",
+        "html": "<p>A person checks each refund by hand.</p>"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 1,
+        "kind": "heading",
+        "fingerprint": "37861e2e1401",
+        "html": "<h2>Context</h2>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 2,
+        "kind": "text",
+        "fingerprint": "fd31933bdf21",
+        "html": "<p>The shop needs one way.</p>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 3,
+        "kind": "heading",
+        "fingerprint": "d3ad6f781ec8",
+        "html": "<h2>Options</h2>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 4,
+        "kind": "item",
+        "fingerprint": "40a45c45562c",
+        "html": "<ol>\n<li>This way.\n<ul>\n<li>Good: every part knows it.</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 5,
+        "kind": "item",
+        "fingerprint": "f3335fc4d909",
+        "html": "<ol start=\"2\">\n<li>Another way.\n<ul>\n<li>Bad: no part knows it.</li>\n</ul>\n</li>\n</ol>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 6,
+        "kind": "heading",
+        "fingerprint": "19668bf8c6b8",
+        "html": "<h2>Outcome</h2>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 7,
+        "kind": "text",
+        "fingerprint": "da5a8ff95a98",
+        "html": "<p>Chosen option: 1, because every part knows it.</p>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 8,
+        "kind": "heading",
+        "fingerprint": "89452c3c3f04",
+        "html": "<h2>Consequences</h2>\n"
+      },
+      {
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "number": 9,
+        "kind": "text",
+        "fingerprint": "6c8c3cbd77f5",
+        "html": "<p>Every part follows it.</p>\n"
+      },
+      {
+        "claim": "stock-is-counted-each-night",
+        "version": "7124e18ada60",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "8ca54a5fa1f7",
+        "html": "<p>The stock is counted each night.</p>"
+      },
+      {
+        "claim": "the-catalog-gives-each-price",
+        "version": "6834c290504a",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "ae56194a8ab5",
+        "html": "<p>Each price that a buyer sees is the catalog&#39;s price at that moment.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [],
+    "page_relationships": [],
+    "search": [
+      {
+        "name": "each-shelf-has-one-product",
+        "term": "",
+        "version": "055e406cf592",
+        "legacy": null,
+        "statement": "Each shelf holds one product or none.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "prices-are-shown-with-tax",
+        "term": "",
+        "version": "c04d87302639",
+        "legacy": null,
+        "statement": "Each price is shown with its tax.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "prices-change-each-month",
+        "term": "",
+        "version": "7572c317dab0",
+        "legacy": null,
+        "statement": "The shop changes its prices one time each month.",
+        "section": null,
+        "scenarios": "[]",
+        "body": "1bc621b5123025511bcf739f8c90d159d20b2d62ad3e5b42912e8a84892c6cdc"
+      },
+      {
+        "name": "refund-within-payment",
+        "term": "",
+        "version": "ef83012ff0bf",
+        "legacy": null,
+        "statement": "A refund is never more than what is left of its payment.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "stock-is-counted-each-night",
+        "term": "",
+        "version": "7124e18ada60",
+        "legacy": null,
+        "statement": "The stock is counted each night.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      }
+    ],
+    "waiting": [
+      {
+        "name": "each-sale-changes-the-stock",
+        "term": "",
+        "version": "402a5ea3d960",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 19
+      },
+      {
+        "name": "the-catalog-gives-each-price",
+        "term": "",
+        "version": "6834c290504a",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 14
+      }
+    ],
+    "waiting_batches": [
+      {
+        "batch": "each-sale-changes-the-stock@402a5ea3d960",
+        "shape": "ruling",
+        "since": 19,
+        "claim": "each-sale-changes-the-stock",
+        "version": "402a5ea3d960",
+        "kind": "invariant",
+        "title": "Each sale changes the count of its product at once.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[\"shop\"]",
+        "refused": "each-sale-changes-the-stock@402a5ea3d960 supersedes each-shelf-has-one-product@1894c3bc3507, which is no longer accepted: each-shelf-has-one-product@055e406cf592 is accepted",
+        "correlation": null
+      },
+      {
+        "batch": "the-catalog-gives-each-price@6834c290504a",
+        "shape": "ruling",
+        "since": 14,
+        "claim": "the-catalog-gives-each-price",
+        "version": "6834c290504a",
+        "kind": "invariant",
+        "title": "Each price that a buyer sees is the catalog's price at that moment.",
+        "counts": "1 invariant",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[\"shop\"]",
+        "refused": null,
+        "correlation": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "each-sale-changes-the-stock@402a5ea3d960",
+        "shape": "ruling",
+        "claim": "each-sale-changes-the-stock",
+        "version": "402a5ea3d960",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 19,
+        "refused": "each-sale-changes-the-stock@402a5ea3d960 supersedes each-shelf-has-one-product@1894c3bc3507, which is no longer accepted: each-shelf-has-one-product@055e406cf592 is accepted",
+        "supersedes": "stock-is-counted-each-night each-shelf-has-one-product"
+      },
+      {
+        "batch": "the-catalog-gives-each-price@6834c290504a",
+        "shape": "ruling",
+        "claim": "the-catalog-gives-each-price",
+        "version": "6834c290504a",
+        "position": 0,
+        "kind": "invariant",
+        "status": "proposed",
+        "proposed_in": 14,
+        "refused": null,
+        "supersedes": "prices-are-shown-with-tax prices-change-each-month"
+      }
+    ],
+    "waiting_batch_notes": [],
+    "closed_batches": [
+      {
+        "number": 3,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "no-refund-over-the-total",
+        "version": "d8d329870d1a",
+        "kind": "invariant",
+        "title": "No refund is over the total of its order.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 5,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "a-refund-names-its-payment",
+        "version": "5f78d6cd8ae6",
+        "kind": "invariant",
+        "title": "A refund names its payment.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 7,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "refunds-are-checked-by-hand",
+        "version": "618af42acb70",
+        "kind": "decision",
+        "title": "A person checks each refund by hand.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 9,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "refund-within-payment",
+        "version": "ef83012ff0bf",
+        "kind": "invariant",
+        "title": "A refund is never more than what is left of its payment.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 11,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "prices-are-shown-with-tax",
+        "version": "c04d87302639",
+        "kind": "invariant",
+        "title": "Each price is shown with its tax.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 13,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "prices-change-each-month",
+        "version": "7572c317dab0",
+        "kind": "decision",
+        "title": "The shop changes its prices one time each month.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 16,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "stock-is-counted-each-night",
+        "version": "7124e18ada60",
+        "kind": "invariant",
+        "title": "The stock is counted each night.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 18,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "each-shelf-has-one-product",
+        "version": "1894c3bc3507",
+        "kind": "invariant",
+        "title": "Each shelf holds one product.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 21,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "each-shelf-has-one-product",
+        "version": "055e406cf592",
+        "kind": "invariant",
+        "title": "Each shelf holds one product or none.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      }
+    ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 4,
+        "decisions": 1,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_contexts": [],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
+    "intents": [],
+    "intent_versions": [],
+    "claim_intents": [],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "3d0bddae4007a787b51bd48b4dd31ff0c2c7fc1f9e1db06aac6e59c9f5aab3a4",
+        "head": "3d0bddae4007a787b51bd48b4dd31ff0c2c7fc1f9e1db06aac6e59c9f5aab3a4"
+      },
+      {
+        "number": 2,
+        "leaf": "b204c0230c63e9f20f3b2f9ce2ee219260b3765a9d4e35293e73ca3c88b68726",
+        "head": "0a0dbb44bb6271f18a7036fc9479cb6459c3432a12ec598232a052c7c33b8fd6"
+      },
+      {
+        "number": 3,
+        "leaf": "670217cc2488a9fa55e74898443fa33bdfafcbc16ef600ce39d21ab7ca89226d",
+        "head": "61c36ec3d00a582872a59df92b542ec47c16d6fa74b88bc04b124c18ac2aeaa6"
+      },
+      {
+        "number": 4,
+        "leaf": "f93a69ee1ea5d7b5302625abfd85623010b6c0399cce08712d57cae96953ac29",
+        "head": "965f8969f4652a8f52b71a85cda46d1b02c1e6587c9b9ee8d7de8e75cc994183"
+      },
+      {
+        "number": 5,
+        "leaf": "b75dd66129d34977a87a22c3ef0115ea41920e3264b976d46f925e1524e59255",
+        "head": "06f1449aa49be905ddfcd41bb39fad181dbd90be1738fe8eef14cb39b743d590"
+      },
+      {
+        "number": 6,
+        "leaf": "104a0f9eeb9c8c74fe79047d94d47f4fa3220317c0d4c4470887c45c8b5b3e19",
+        "head": "41bcec04d400c14b9df20cee87a1da2e23335c7bb94c50f365e6b16364f90487"
+      },
+      {
+        "number": 7,
+        "leaf": "3d1b346c2fe70ded6178cd1423efdae61e8f81259315e8f16904ea7e80b8d06d",
+        "head": "c79c237fde74d2aa16715f7e9856c3fa1787e65ffe8f92d67dfc392a4e2f3138"
+      },
+      {
+        "number": 8,
+        "leaf": "36dd8ce68b72381ce22bf6d9aab57474ec94d6b6e90b6d1e94b32d528ce6eb3e",
+        "head": "40301fe4e44644b64123127321ec1636c53d8ac2346b8321c2ab020fdb5f82f6"
+      },
+      {
+        "number": 9,
+        "leaf": "4eba83dd0cdb1d557c2a9863cd1260d81b3e3add1e2dd5366d19faebfb46727d",
+        "head": "fb2bfe86a9c142776fe647ebf16c614866d9ec2d0e114cb8d5cac84706a8349a"
+      },
+      {
+        "number": 10,
+        "leaf": "98d003546d2623722e0251a3df474341f49a6b2293493d6929de03c53a685271",
+        "head": "6087fc656d1b2a8b5c23c53b8f64d504abb4e9f7443df99000524548e342a662"
+      },
+      {
+        "number": 11,
+        "leaf": "c25d36bd7154791d33f2041c5d5a5095dddedf030e86e0d8066ccc8c8405a3c5",
+        "head": "edb02a48b5843cb447d96f32391f96b2ac23fc5a4333af315ddedef5bad1f6be"
+      },
+      {
+        "number": 12,
+        "leaf": "74226c9566897a434bcadfa101ef83f373ef049d5b1c5a5fd908055ddde06911",
+        "head": "b34e9ca5a76d4da93fab2d8f798d433303be9f01cfd7850b97839efeafb78f02"
+      },
+      {
+        "number": 13,
+        "leaf": "10f958733ad25fb5471adffa032bde03432eb348fadbff463e6e63cfd53e904a",
+        "head": "f22b09b22a917e92b57be39de6c4cb33e8535bd1e3c786899322a371887665bb"
+      },
+      {
+        "number": 14,
+        "leaf": "f61130ab6dadddcb0340be8a6efed30191e700dc0d55db895b250044fc6ea637",
+        "head": "ce4db7e26a12a4d53a220746977aa470fed7d792fe965107c764fd1a06475555"
+      },
+      {
+        "number": 15,
+        "leaf": "245d86b5229b34c92822b7745e134e5066fec2aa57d4ee2db8ae67a255ef426e",
+        "head": "0d77f98edf6387d9ccf6989f4fecd298c159c22d48d055e694cc3d8fca89f7cd"
+      },
+      {
+        "number": 16,
+        "leaf": "2f73240a20167404152d2462eb41c99c5451f39c1405bd1296bdd894ce3e2840",
+        "head": "5c5f808b02af1969948755f3e87d7b729363f2bc4565cd35f541d661aaeb0631"
+      },
+      {
+        "number": 17,
+        "leaf": "2975fb5b2c4bfeaf9bebe53bdd1fa6446869552636f2ed5d1de55f40f414bbf4",
+        "head": "eff5ba9e65c5138a5ebd7ef6a63c2c44788b6387b3e4e952a591eaeebf47ad33"
+      },
+      {
+        "number": 18,
+        "leaf": "d08eeeb2631ba6cbe15447b2b632bfe87ad5082a1e6971f02f8323dfcf741625",
+        "head": "f286685723785f7f3519603e8f796097b8da6d657f76a1e96b16baa67875a737"
+      },
+      {
+        "number": 19,
+        "leaf": "d051dd068aafe91d1e798e20f0468558a12cc7c60cf5ef7ba016d0919712e517",
+        "head": "b4d8f597fa404e3724bf24a5c6f597980b807535dabf07ae8521f1ac96732039"
+      },
+      {
+        "number": 20,
+        "leaf": "ed1576b13ea654fddb9c2a5523846652c5bcf1c1e86080ca1240248bcade7cab",
+        "head": "acb3f948571d38a87ef3ea85ee899061f29e70ab37703abc915011aabc5d1cbc"
+      },
+      {
+        "number": 21,
+        "leaf": "bc4f6bbd2a3cb98de8519faad4a81d548f8ae671d6f08710743b3d021bb9318b",
+        "head": "e3148f3b3ac099e631661df26d2011c5274042ff5cd0170d0c5364d892e68bca"
+      },
+      {
+        "number": 22,
+        "leaf": "ca8cffd61d4c3587fc2478fd7a3c9cb8d36cebbb094ac26e5bcbc5ab7e1c1b03",
+        "head": "f4e855213f2a0d1e5914bf39ecd4e4267ff1df960d6c3f74e10bf181c8b569e1"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 1,
+        "hash": "12b8a8948e1dddfeef0f12a52ecfd489a7b1bfff99ea31a05381e17a978b5083"
+      },
+      {
+        "level": 2,
+        "hash": "eb129da49c46fd8c911f9b283c881e2d08f4aeea5f9e6d31c16035165d55b30b"
+      },
+      {
+        "level": 4,
+        "hash": "5c5f808b02af1969948755f3e87d7b729363f2bc4565cd35f541d661aaeb0631"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "ruling",
+      "claim": "the-catalog-gives-each-price",
+      "version": "6834c290504a",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "Each price that a buyer sees is the catalog's price at that moment.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": ["shop"],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "the-catalog-gives-each-price",
+          "version": "6834c290504a",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": [],
+      "leaves_force": [
+        {
+          "claim": "prices-are-shown-with-tax",
+          "version": "c04d87302639",
+          "kind": "invariant",
+          "statement": "Each price is shown with its tax.",
+          "reason": "The catalog's price holds its tax.",
+          "by": "the-catalog-gives-each-price@6834c290504a"
+        },
+        {
+          "claim": "prices-change-each-month",
+          "version": "7572c317dab0",
+          "kind": "decision",
+          "statement": "The shop changes its prices one time each month.",
+          "reason": "The catalog changes a price at any moment.",
+          "by": "the-catalog-gives-each-price@6834c290504a"
+        }
+      ]
+    },
+    {
+      "shape": "ruling",
+      "claim": "each-sale-changes-the-stock",
+      "version": "402a5ea3d960",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "Each sale changes the count of its product at once.",
+      "counts": "1 invariant",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": ["shop"],
+      "refused": "each-sale-changes-the-stock@402a5ea3d960 supersedes each-shelf-has-one-product@1894c3bc3507, which is no longer accepted: each-shelf-has-one-product@055e406cf592 is accepted",
+      "versions": [
+        {
+          "claim": "each-sale-changes-the-stock",
+          "version": "402a5ea3d960",
+          "kind": "invariant",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": [],
+      "leaves_force": [
+        {
+          "claim": "stock-is-counted-each-night",
+          "version": "7124e18ada60",
+          "kind": "invariant",
+          "statement": "The stock is counted each night.",
+          "reason": "Each sale counts the stock.",
+          "by": "each-sale-changes-the-stock@402a5ea3d960"
+        },
+        {
+          "claim": "each-shelf-has-one-product",
+          "version": "1894c3bc3507",
+          "kind": "invariant",
+          "statement": "Each shelf holds one product.",
+          "reason": "The count is by product, not by shelf.",
+          "by": "each-sale-changes-the-stock@402a5ea3d960"
+        }
+      ]
+    }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "no-refund-over-the-total",
+      "version": "d8d329870d1a",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "No refund is over the total of its order.",
+      "act": "accepted",
+      "number": 3,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "a-refund-names-its-payment",
+      "version": "5f78d6cd8ae6",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "A refund names its payment.",
+      "act": "accepted",
+      "number": 5,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "refunds-are-checked-by-hand",
+      "version": "618af42acb70",
+      "kind": "decision",
+      "correlation": null,
+      "title": "A person checks each refund by hand.",
+      "act": "accepted",
+      "number": 7,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "refund-within-payment",
+      "version": "ef83012ff0bf",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "A refund is never more than what is left of its payment.",
+      "act": "accepted",
+      "number": 9,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "prices-are-shown-with-tax",
+      "version": "c04d87302639",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "Each price is shown with its tax.",
+      "act": "accepted",
+      "number": 11,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "prices-change-each-month",
+      "version": "7572c317dab0",
+      "kind": "decision",
+      "correlation": null,
+      "title": "The shop changes its prices one time each month.",
+      "act": "accepted",
+      "number": 13,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "stock-is-counted-each-night",
+      "version": "7124e18ada60",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "The stock is counted each night.",
+      "act": "accepted",
+      "number": 16,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "each-shelf-has-one-product",
+      "version": "1894c3bc3507",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "Each shelf holds one product.",
+      "act": "accepted",
+      "number": 18,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "each-shelf-has-one-product",
+      "version": "055e406cf592",
+      "kind": "invariant",
+      "correlation": null,
+      "title": "Each shelf holds one product or none.",
+      "act": "accepted",
+      "number": 21,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    }
+  ],
+  "pages": [],
+  "unsent": [],
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [],
+      "sections": []
+    },
+    "repositories": []
+  },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop",
+      "repository": "shop",
+      "context": null,
+      "accepted": [
+        {
+          "claim": "each-shelf-has-one-product",
+          "kind": "invariant",
+          "version": "055e406cf592",
+          "statement": "Each shelf holds one product or none.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "prices-are-shown-with-tax",
+          "kind": "invariant",
+          "version": "c04d87302639",
+          "statement": "Each price is shown with its tax.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "prices-change-each-month",
+          "kind": "decision",
+          "version": "7572c317dab0",
+          "statement": "The shop changes its prices one time each month.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "refund-within-payment",
+          "kind": "invariant",
+          "version": "ef83012ff0bf",
+          "statement": "A refund is never more than what is left of its payment.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "stock-is-counted-each-night",
+          "kind": "invariant",
+          "version": "7124e18ada60",
+          "statement": "The stock is counted each night.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ],
+      "proposed": [
+        {
+          "claim": "each-sale-changes-the-stock",
+          "kind": "invariant",
+          "version": "402a5ea3d960",
+          "statement": "Each sale changes the count of its product at once.",
+          "narratives": [],
+          "open_notes": 0
+        },
+        {
+          "claim": "the-catalog-gives-each-price",
+          "kind": "invariant",
+          "version": "6834c290504a",
+          "statement": "Each price that a buyer sees is the catalog's price at that moment.",
+          "narratives": [],
+          "open_notes": 0
+        }
+      ]
+    }
+  ],
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "the-catalog-gives-each-price",
+        "version": "6834c290504a",
+        "person": "ada",
+        "at": 1763424200,
+        "fixed": 22,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424200,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":22,\"head\":\"f4e855213f2a0d1e5914bf39ecd4e4267ff1df960d6c3f74e10bf181c8b569e1\"},\"signers_last_act\":\"27eb8a2e9b176bd6198346676883d190599d01701152bdceeb7e66adbc7ee268\",\"name\":\"the-catalog-gives-each-price\",\"version\":\"6834c290504a\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAOM_POOYk0x2L5GxfFD89StaADKyn6t0XHM-AMbSlFCFbCzkL-p_K0Ht03R0d8ZwXPEcCwr345l9UOOzYpOGTz",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "the-catalog-gives-each-price",
+            "version": "6834c290504a",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "the-catalog-gives-each-price",
+        "version": "6834c290504a",
+        "person": "ada",
+        "at": 1763424200,
+        "fixed": 22,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":22,\"head\":\"f4e855213f2a0d1e5914bf39ecd4e4267ff1df960d6c3f74e10bf181c8b569e1\"},\"signers_last_act\":\"27eb8a2e9b176bd6198346676883d190599d01701152bdceeb7e66adbc7ee268\",\"name\":\"the-catalog-gives-each-price\",\"version\":\"6834c290504a\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAED2sosX2jEXrBd4MXIirHW9WSn5wQALPTkVKFtRmVtGCKWNSwDbSNUYUh9lIk-4NDNoUpnj3Hpbppx9nhmw_1if",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "the-catalog-gives-each-price",
+            "version": "6834c290504a",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "the-catalog-gives-each-price",
+        "version": "6834c290504a",
+        "person": "ada",
+        "at": 1763424200,
+        "fixed": 22,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":22,\"head\":\"f4e855213f2a0d1e5914bf39ecd4e4267ff1df960d6c3f74e10bf181c8b569e1\"},\"signers_last_act\":\"27eb8a2e9b176bd6198346676883d190599d01701152bdceeb7e66adbc7ee268\",\"name\":\"the-catalog-gives-each-price\",\"version\":\"6834c290504a\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDPiuQPKPgwR2UJXHSVFGUwaiGaKbQj65QcJv7vZ_ewbGBeJzCq2VeVAZ5QqteFa_ku4Uf1g-sECrDP6O9-Tnwq",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "the-catalog-gives-each-price",
+            "version": "6834c290504a",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "each-sale-changes-the-stock",
+        "version": "402a5ea3d960",
+        "person": "ada",
+        "at": 1763424200,
+        "fixed": 22,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":22,\"head\":\"f4e855213f2a0d1e5914bf39ecd4e4267ff1df960d6c3f74e10bf181c8b569e1\"},\"signers_last_act\":\"27eb8a2e9b176bd6198346676883d190599d01701152bdceeb7e66adbc7ee268\",\"name\":\"each-sale-changes-the-stock\",\"version\":\"402a5ea3d960\",\"reason\":\"Not now.\",\"round\":\"send_back\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAzO5_xbhWEY9Cq4-brBKwj0GUpCnwHwYvUXDmGmAe0i9YHWjKpXr8E-gHmixHHgD-POFKrH5-fCFrMbENPsTmW",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-sale-changes-the-stock",
+            "version": "402a5ea3d960",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "each-sale-changes-the-stock",
+        "version": "402a5ea3d960",
+        "person": "ada",
+        "at": 1763424200,
+        "fixed": 22,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424200,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":22,\"head\":\"f4e855213f2a0d1e5914bf39ecd4e4267ff1df960d6c3f74e10bf181c8b569e1\"},\"signers_last_act\":\"27eb8a2e9b176bd6198346676883d190599d01701152bdceeb7e66adbc7ee268\",\"name\":\"each-sale-changes-the-stock\",\"version\":\"402a5ea3d960\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAQ_Hnbb6ZFYQHEm7oLUdaFz0RbcS8UXSb7lnM9RnZVPZUf_tEsyWev_YFxggNMNrkxaduKrm965A1qrdi7ZLaU",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "each-sale-changes-the-stock",
+            "version": "402a5ea3d960",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    }
+  ]
+}

@@ -1323,7 +1323,8 @@
           "status": "open",
           "answer": null
         }
-      ]
+      ],
+      "leaves_force": []
     },
     {
       "shape": "ruling",
@@ -1371,7 +1372,8 @@
           "status": "open",
           "answer": null
         }
-      ]
+      ],
+      "leaves_force": []
     }
   ],
   "closed": [

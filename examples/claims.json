@@ -1723,7 +1723,17 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": [
+        {
+          "claim": "cents-fit-in-64-bits",
+          "version": "a293264a7549",
+          "kind": "assumption",
+          "statement": "No amount exceeds 2^63 cents.",
+          "reason": "Amounts in some currencies grow larger.",
+          "by": "amounts-fit-in-128-bits@520fbe65609d"
+        }
+      ]
     },
     {
       "shape": "revision",
@@ -1756,7 +1766,8 @@
       ],
       "accepted": [],
       "closed": [],
-      "notes": []
+      "notes": [],
+      "leaves_force": []
     }
   ],
   "closed": [
