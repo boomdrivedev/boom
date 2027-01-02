@@ -1130,6 +1130,7 @@ fn each_command_served_or_absent() {
     place.made();
     for words in [
         "terms check",
+        "policy check",
         "approve",
         "append",
         "host",

@@ -103,6 +103,10 @@ pub(crate) const ABSENT: &[(&str, &str)] = &[
         "the hook of the plugin runs it on what an agent writes, and the gate on what a change touches",
     ),
     (
+        "policy check",
+        "the gate runs it on policy files, and an agent runs it from the command line",
+    ),
+    (
         "approve",
         "only a person approves a plan, in their own terminal, signing with their security key",
     ),
