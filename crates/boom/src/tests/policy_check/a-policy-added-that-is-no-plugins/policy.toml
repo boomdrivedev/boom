@@ -1,0 +1,2 @@
+format = 4
+adds = ["acme/strict@1.0.0"]

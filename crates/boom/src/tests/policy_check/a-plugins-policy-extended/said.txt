@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml: the policy extends acme-accessibility/checks@0.1.0, which is a policy of the plugin acme-accessibility: write it under adds

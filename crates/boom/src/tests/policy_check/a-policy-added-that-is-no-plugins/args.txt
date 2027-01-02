@@ -1,0 +1,3 @@
+policy.toml
+--with
+acme/strict@1.0.0=strict.toml

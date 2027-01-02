@@ -1,0 +1,5 @@
+policy.toml
+--with
+acme/one@1.0.0=one.toml
+--with
+acme/two@1.0.0=two.toml

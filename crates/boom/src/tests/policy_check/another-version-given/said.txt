@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml: the policy names boomdrive/prototype@0.1.0, which was not given: add --with boomdrive/prototype@0.1.0=<file>

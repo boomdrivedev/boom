@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: what --with gives does not hold
+--with production.toml is not <name>@<version>=<file>, as boomdrive/production@0.1.0=production.toml
