@@ -63,7 +63,7 @@ The gate of `main` in `.config/sluice.toml` SHALL require `site:archive` where i
 #### Scenario: The gates as they land
 
 - **WHEN** `nix:test` reads `.config/sluice.toml`
-- **THEN** `main` requires `site:archive`, or none of the four archives, `main` and `bolt/*` each name `linux-x64` for it and trust `forge`, `[pools.forge]` has a runner of `linux-x64`, and the case reports nothing
+- **THEN** `main` requires `site:archive`, or none of the archives, `main` and `bolt/*` each name `linux-x64` for it and trust `forge`, `[pools.forge]` has a runner of `linux-x64`, and the case reports nothing
 
 #### Scenario: A gate that does not build the archive on the pool
 
