@@ -81,7 +81,7 @@ fn every_fault_at_once() {
         "run-1",
     ]);
     assert_eq!(outcome.code, 2, "{outcome:?}");
-    let opening = "boom: refused: the rule fresh holds more than a rule, and nothing is written. How it works today belongs in a spec. What was chosen, over what and why belongs in a decision. Mend these 2 and propose it again; the skill boom:writing-decisions says how:\n- Its statement is 3 sentences,";
+    let opening = "boom: refused: the rule fresh holds more than a rule, and nothing is written. Move how it works into the spec of its part. What was chosen, over what and why belongs in a decision. Mend these 2 and propose it again; the skill boom:writing-decisions says how:\n- Its statement is 3 sentences,";
     assert!(outcome.stderr.starts_with(opening), "{outcome:?}");
     let result = place.call(
         "propose",

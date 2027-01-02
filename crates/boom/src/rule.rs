@@ -93,7 +93,7 @@ pub fn refusal(name: &str, statement: Option<&str>, body: Option<&str>) -> Optio
         return None;
     }
     Some(format!(
-        "the rule {name} holds more than a rule, and nothing is written. How it works today belongs in a spec. What was chosen, over what and why belongs in a decision. Mend these {} and propose it again; the skill boom:writing-decisions says how:\n- {}",
+        "the rule {name} holds more than a rule, and nothing is written. Move how it works into the spec of its part. What was chosen, over what and why belongs in a decision. Mend these {} and propose it again; the skill boom:writing-decisions says how:\n- {}",
         faults.len(),
         faults.join("\n- ")
     ))

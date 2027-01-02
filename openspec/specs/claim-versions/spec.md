@@ -630,9 +630,9 @@ Where the outcome of a decision does not say `because`, `boom propose` SHALL wri
 - its statement is more than two sentences;
 - its body holds anything but what breaks the rule, what does not, and the claims that it comes from, each under a heading or a line that says so.
 
-A sentence SHALL end at a full stop, a question mark or an exclamation mark before a space or the end. Boom SHALL count none inside code, after a known short form or a single letter, or at an ellipsis. Where boom is in doubt, the words SHALL pass. The refusal SHALL name both faults at once, with the line of the first paragraph that is no example, SHALL say what belongs in a spec and what in a decision, and SHALL name the skill `boom:writing-decisions`. It SHALL quote no word of the version. Boom SHALL refuse before a key signs, and SHALL append nothing.
+A sentence SHALL end at a full stop, a question mark or an exclamation mark before a space or the end. Boom SHALL count none inside code, after a known short form or a single letter, or at an ellipsis. Where boom is in doubt, the words SHALL pass. The refusal SHALL name both faults at once, with the line of the first paragraph that is no example, SHALL say `Move how it works into the spec of its part.` and what belongs in a decision, and SHALL name the skill `boom:writing-decisions`. It SHALL quote no word of the version. Boom SHALL refuse before a key signs, and SHALL append nothing.
 
-The judge SHALL hold no entry to this. A rule that a log holds SHALL stay as it is, and boom SHALL NOT read a statement or a body that `boom supersede` copies.
+The judge SHALL hold no entry to this. A rule that a log holds SHALL stay as it is, and boom SHALL NOT read a statement or a body that `boom supersede` copies. No accept, reject, note, `boom show`, `boom rules`, `boom search`, sync or import SHALL ask it of a rule, nor the parts of a decision of a decision.
 
 #### Scenario: A rule that explains itself
 
@@ -643,6 +643,11 @@ The judge SHALL hold no entry to this. A rule that a log holds SHALL stay as it 
 
 - **WHEN** an agent proposes an invariant of one sentence whose body holds `Breaks the rule:` and `Does not break it:`, each with a list
 - **THEN** boom exits 0 and appends the version
+
+#### Scenario: A rule that waited before the check
+
+- **WHEN** a log holds a proposed invariant of three sentences whose body says how it works, and a person notes it and accepts it
+- **THEN** each act is appended, and `boom show`, `boom rules` and `boom search` give the rule with its words as they stand
 
 #### Scenario: An old rule
 

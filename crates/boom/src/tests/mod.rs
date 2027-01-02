@@ -59,6 +59,7 @@ mod managed;
 mod mcp;
 mod member_acts;
 mod narratives;
+mod never_asked;
 mod note_sends;
 mod notes;
 mod origin_acts;

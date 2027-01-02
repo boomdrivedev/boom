@@ -934,8 +934,10 @@ claims that hold.
 - **A rule is refused where it says more than a rule.** `boom propose`
   refuses an invariant of more than two sentences, and one whose body holds
   anything but what breaks it, what does not and the claims that it comes
-  from. How it works today belongs in a spec, and the reasons in a decision.
-  A rule that a log holds already stays as it is.
+  from. The refusal says to move how it works into the spec of its part, and
+  that the reasons belong in a decision. A rule that a log holds already
+  stays as it is. Nothing but `boom propose`, the MCP tool `propose` and new
+  words of `boom supersede` asks this of a rule or a decision.
 
 ```sh
 boom init --person ada --key ~/.ssh/id_ed25519_sk

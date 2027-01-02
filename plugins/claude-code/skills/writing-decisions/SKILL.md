@@ -246,9 +246,10 @@ They refuse a rule too, where:
 - its body holds anything but what breaks it and what does not. A line
   `Source:` with the claims that it comes from passes.
 
-Move how it works to the spec, and the reasons to a decision. An old rule
-that says more stays as it is. When you amend it, its new words are read:
-cut them to the rule.
+Move how it works into the spec of its part, and the reasons to a
+decision. An old rule that says more stays as it is. When you amend it, its
+new words are read: write it in this form, and put what it loses into the
+spec of its part in the same change.
 
 ## The command
 

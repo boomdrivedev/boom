@@ -137,6 +137,18 @@ pub(super) fn of_an_older_boom(
     statement: &str,
     body: &str,
 ) -> String {
+    let (version, event) = event_of_an_older_boom(kind, name, statement, body);
+    place.commit_by_hand(&[event]);
+    version
+}
+
+/// The version and the event of [`of_an_older_boom`], in no log yet.
+pub(super) fn event_of_an_older_boom(
+    kind: Kind,
+    name: &str,
+    statement: &str,
+    body: &str,
+) -> (String, Event) {
     let fingerprint = boom::sha256_hex(body.as_bytes());
     let claim = boom::claim::Proposal::new(
         kind,
@@ -166,8 +178,7 @@ pub(super) fn of_an_older_boom(
         fingerprint,
         bytes: body.as_bytes().to_vec(),
     };
-    place.commit_by_hand(&[Event::of(&entry.signed_part(), None, &[blob])]);
-    version
+    (version, Event::of(&entry.signed_part(), None, &[blob]))
 }
 
 #[test]
