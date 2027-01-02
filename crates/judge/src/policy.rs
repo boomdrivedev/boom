@@ -277,6 +277,15 @@ impl Policy {
         self.extends.iter().chain(&self.adds)
     }
 
+    /// What it asks itself, by tier and gate.
+    fn asks(&self) -> impl Iterator<Item = ((Tier, Gate), &Asked)> {
+        self.tiers.iter().flat_map(|(tier, gates)| {
+            gates
+                .iter()
+                .map(move |(gate, asked)| ((*tier, *gate), asked))
+        })
+    }
+
     /// Each policy that it names, itself or through one of `given` that it
     /// names.
     pub fn reaches<'a>(
@@ -291,6 +300,194 @@ impl Policy {
             }
         }
         reached
+    }
+}
+
+/// What each tier asks at each gate, as a policy and those that it names stand
+/// together.
+#[derive(Debug, Clone)]
+pub struct Tiers(BTreeMap<(Tier, Gate), Asked>);
+
+/// Judges `policy` with those that it names, which `given` holds by their
+/// names. First comes the policy that extends none, then each that extends
+/// it, and a gate that one gives replaces that gate of that tier whole
+/// (a-policy-is-a-released-file-that-a-repository-extends). Last comes each
+/// added policy, whose checks join their gate. It gives the tiers, or each
+/// reason why not: a policy that it cannot judge whole never passes
+/// (a-gate-check-fails-what-it-cannot-read).
+pub fn judge(policy: &Policy, given: &BTreeMap<Reference, Policy>) -> Result<Tiers, Vec<Fault>> {
+    let mut faults = Vec::new();
+    // The policy itself, then each that it extends, with its name.
+    let mut chain: Vec<(Option<&Reference>, &Policy)> = vec![(None, policy)];
+    let mut extended: Vec<&Reference> = Vec::new();
+    let mut next = policy.extends.as_ref();
+    while let Some(name) = next {
+        if let Some(at) = extended.iter().position(|before| *before == name) {
+            let circle = extended[at..].iter().chain([&name]);
+            let circle: Vec<&str> = circle.map(|name| name.as_str()).collect();
+            faults.push(Fault::whole(format!(
+                "the policies extend each other in a circle: {}",
+                circle.join(" extends ")
+            )));
+            break;
+        }
+        let through = extended.last().copied();
+        extended.push(name);
+        let Some(base) = given.get(name) else {
+            faults.push(not_given(name, through));
+            break;
+        };
+        if let Some(plugin) = &base.plugin {
+            faults.push(Fault::whole(format!(
+                "the policy extends {}, which is a policy of the plugin {plugin}: write it under adds",
+                name.as_str()
+            )));
+            break;
+        }
+        chain.push((Some(name), base));
+        next = base.extends.as_ref();
+    }
+    let mut added = BTreeMap::new();
+    for (through, policy) in &chain {
+        for name in &policy.adds {
+            match given.get(name) {
+                None => faults.push(not_given(name, *through)),
+                Some(adds) if adds.plugin.as_deref() == Some(name.owner()) => {
+                    added.insert(name, adds);
+                }
+                Some(_) => faults.push(Fault::whole(format!(
+                    "the policy adds {}, whose file is no policy of the plugin {owner}: such a file gives plugin = \"{owner}\"",
+                    name.as_str(),
+                    owner = name.owner()
+                ))),
+            }
+        }
+    }
+    if !faults.is_empty() {
+        return Err(faults);
+    }
+    let mut asks: BTreeMap<(Tier, Gate), Asked> = BTreeMap::new();
+    for (_, policy) in chain.iter().rev() {
+        for (at, asked) in policy.asks() {
+            asks.insert(at, asked.clone());
+        }
+    }
+    for policy in added.values() {
+        for (at, asked) in policy.asks() {
+            let joined = asks.entry(at).or_default();
+            joined.require.extend(asked.require.iter().cloned());
+        }
+    }
+    let tiers = Tiers(asks);
+    let faults = tiers.faults();
+    if faults.is_empty() {
+        Ok(tiers)
+    } else {
+        Err(faults)
+    }
+}
+
+/// The refusal of a policy that names `name`, itself or through the policy
+/// `through`, where nothing gives it.
+fn not_given(name: &Reference, through: Option<&Reference>) -> Fault {
+    let name = name.as_str();
+    let through = through.map_or_else(String::new, |through| {
+        format!(" through {}", through.as_str())
+    });
+    Fault::whole(format!(
+        "the policy names {name}{through}, which was not given: add --with {name}=<file>"
+    ))
+}
+
+impl Tiers {
+    /// Each place where a tier asks less than the tier below it
+    /// (each-tier-asks-at-least-what-the-tier-below-it-asks).
+    fn faults(&self) -> Vec<Fault> {
+        let pairs = [
+            (Tier::Low, Tier::Standard),
+            (Tier::Standard, Tier::Critical),
+        ];
+        let mut faults = Vec::new();
+        for (below, tier) in pairs {
+            self.compare(below, tier, &mut faults);
+        }
+        faults
+    }
+
+    /// Adds each place where `tier` asks less than `below`. A check counts at
+    /// its gate and at each gate after it, and is named at the first gate that
+    /// lacks it. All else counts at its own gate alone.
+    fn compare(&self, below: Tier, tier: Tier, faults: &mut Vec<Fault>) {
+        let nothing = Asked::default();
+        let mut required: BTreeSet<&String> = BTreeSet::new();
+        let mut held: BTreeSet<&String> = BTreeSet::new();
+        let mut named: BTreeSet<&String> = BTreeSet::new();
+        for gate in GATES {
+            let asked = self.0.get(&(below, gate));
+            let given = self.0.get(&(tier, gate));
+            let mut less = |missing: &str, how: String| {
+                faults.push(Fault {
+                    less: Some(Box::new(Less {
+                        tier: tier.name(),
+                        below: below.name(),
+                        gate: gate.name(),
+                        missing: missing.to_owned(),
+                    })),
+                    ..Fault::whole(format!(
+                        "{} asks less than {} at {}: {how}",
+                        tier.name(),
+                        below.name(),
+                        gate.name()
+                    ))
+                });
+            };
+            if gate == Gate::Flaky && reads(given) < reads(asked) {
+                less(
+                    "reads",
+                    format!(
+                        "a flaky test reads as a pass, where {} reads it as quarantine",
+                        below.name()
+                    ),
+                );
+            }
+            let asked = asked.unwrap_or(&nothing);
+            let given = given.unwrap_or(&nothing);
+            required.extend(&asked.require);
+            held.extend(&given.require);
+            for check in required.difference(&held) {
+                if named.insert(*check) {
+                    less(check, format!("{check} is missing"));
+                }
+            }
+            if given.approvals() < asked.approvals() {
+                let count = match given.approvals() {
+                    0 => "no approval".to_owned(),
+                    1 => "1 approval".to_owned(),
+                    count => format!("{count} approvals"),
+                };
+                less(
+                    "approvals",
+                    format!("{count}, where {} asks {}", below.name(), asked.approvals()),
+                );
+            }
+            if given.soak < asked.soak {
+                let soak = |asked: &Asked| asked.soak_time.clone().unwrap_or_default();
+                let has = match given.soak {
+                    None => "no soak_time".to_owned(),
+                    Some(_) => format!("a soak_time of {}", soak(given)),
+                };
+                less(
+                    "soak_time",
+                    format!("{has}, where {} asks {}", below.name(), soak(asked)),
+                );
+            }
+            if asked.canary && !given.canary {
+                less(
+                    "canary",
+                    format!("no canary, where {} has one", below.name()),
+                );
+            }
+        }
     }
 }
 
@@ -721,5 +918,46 @@ require = ["#check-accessibility"]
 "##;
         let policy = Policy::read(plugins).unwrap();
         assert_eq!(policy.plugin.as_deref(), Some("acme-accessibility"));
+    }
+    /// A check at each gate, or at none, in `standard` and in `critical`:
+    /// `critical` asks less in exactly the policies where it requires the
+    /// check at a later gate or never, and there at the gate of `standard`.
+    #[test]
+    fn each_place_of_a_check() {
+        let gates = &GATES[..6];
+        let none = gates.len();
+        let at = |tier: Tier, place: usize| {
+            gates.get(place).map_or_else(String::new, |gate| {
+                let (tier, gate) = (tier.name(), gate.name());
+                format!("[tier.{tier}.{gate}]\nrequire = [\"#check-contract\"]\n")
+            })
+        };
+        for lower in 0..=none {
+            for higher in 0..=none {
+                let text = format!(
+                    "format = 4\n{}{}",
+                    at(Tier::Standard, lower),
+                    at(Tier::Critical, higher)
+                );
+                let policy = Policy::read(&text).unwrap();
+                let faults = judge(&policy, &BTreeMap::new()).err().unwrap_or_default();
+                let found: Vec<Less> = faults
+                    .into_iter()
+                    .filter_map(|fault| fault.less.map(|less| *less))
+                    .collect();
+                let expected: Vec<Less> = gates
+                    .get(lower)
+                    .filter(|_| higher > lower)
+                    .map(|gate| Less {
+                        tier: "critical",
+                        below: "standard",
+                        gate: gate.name(),
+                        missing: "#check-contract".to_owned(),
+                    })
+                    .into_iter()
+                    .collect();
+                assert_eq!(found, expected, "{text}");
+            }
+        }
     }
 }
