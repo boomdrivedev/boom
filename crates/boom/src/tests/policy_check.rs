@@ -80,3 +80,42 @@ fn it_makes_nothing() {
     assert_eq!(outcome.code, 0, "{outcome:?}");
     assert_eq!(std::fs::read_dir(empty.path()).unwrap().count(), 0);
 }
+
+/// No eight letters of a token stand in an answer, in words or as JSON,
+/// where a policy holds the token as a value, as a key or as the name of a
+/// table. The answer still names the line and the table.
+#[test]
+fn no_answer_repeats_a_secret() {
+    // Made up, and joined here so that no file of the tree holds a secret's
+    // form.
+    let token = ["ghp_", "0a1B2c3D4e5F6g7H8i9J", "0k1L2m3N4o5P6q7R"].concat();
+    let cases = [
+        (
+            format!("format = 4\n\n[tier.low.main]\npolicy = \"{token}\"\n"),
+            "line 4: tier.low.main.policy takes auto or manual",
+        ),
+        (
+            format!("format = 4\n\n[tier.low.main]\n{token} = \"auto\"\n"),
+            "line 4: tier.low.main has a key that the format does not define",
+        ),
+        (
+            format!("format = 4\n\n[tier.{token}.main]\npolicy = \"sometimes\"\n"),
+            "line 3: tier has a key that the format does not define",
+        ),
+    ];
+    let folder = tempfile::tempdir().unwrap();
+    for (text, names) in cases {
+        std::fs::write(folder.path().join("policy.toml"), text).unwrap();
+        for args in [&["policy.toml"][..], &["policy.toml", "--json"]] {
+            let outcome = check(folder.path(), args);
+            assert_eq!(outcome.code, 2, "{names}");
+            assert!(outcome.stderr.contains(names), "{names}");
+            let answer = said(&outcome);
+            let repeated = token
+                .as_bytes()
+                .windows(8)
+                .any(|part| answer.contains(std::str::from_utf8(part).unwrap()));
+            assert!(!repeated, "{names}: the answer repeats the token");
+        }
+    }
+}
