@@ -125,8 +125,16 @@ fn rules_and_search() {
     }
     let rules = place.run(&["rules", "--repository", "shop"]);
     assert_eq!(rules.code, 0, "{rules:?}");
+    let [decision, rule] = &OLD;
+    assert!(
+        rules.stdout.lines().any(|line| line == decision.name),
+        "a decision is given by its name: {rules:?}"
+    );
+    assert!(
+        rules.stdout.contains(rule.statement),
+        "a rule is given with its statement: {rules:?}"
+    );
     for old in &OLD {
-        assert!(rules.stdout.contains(old.statement), "{rules:?}");
         let found = place.json(&["search", old.statement, "--repository", "shop"]);
         assert_eq!(found["claims"][0]["name"], old.name, "{found}");
     }
