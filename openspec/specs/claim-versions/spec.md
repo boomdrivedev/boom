@@ -565,34 +565,58 @@ The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user st
 `boom propose`, the MCP tool `propose` and `boom supersede` with `--body` SHALL read the body of a decision for its parts, and SHALL refuse the version for five things and no other:
 
 - no context;
-- fewer than two options, each an item of a bulleted or a numbered list, a heading of its own or a column of a table, where an item that gives a good or a bad side is no option;
-- no outcome with its reason, where an outcome that names its option and says nothing else, such as "Option 1." or "Chosen option: 2", has none;
+- fewer than two options;
+- no outcome with its reason;
 - no consequences;
 - a list of what breaks it, or of what does not, under a heading or a line that says so.
 
-Boom SHALL find each part by its heading, in any case, and by something that stands under it. A mark such as `TBD` that stands alone or before a colon, the text that a template leaves and punctuation alone SHALL count as nothing, and such a word inside a sentence SHALL refuse nothing. It SHALL ask for no length, and SHALL weigh no word of a reason: any text beside the name of the option passes. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
-
-The judge SHALL hold no entry to this. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file.
-
-#### Scenario: Every fault at once
-
-- **WHEN** an agent proposes a decision whose body is one sentence with no heading
-- **THEN** boom exits 2 and names the four parts that it lacks, one line each, and boom appends nothing
+Boom SHALL refuse before a key signs, and SHALL append nothing.
 
 #### Scenario: A whole decision
 
 - **WHEN** an agent proposes a decision with a context, two options, the outcome "Chosen option: 1, because the hour is worth more than the sales in cash." and consequences
 - **THEN** boom exits 0, and the decision is `proposed`
 
+#### Scenario: A person's decision
+
+- **WHEN** a person proposes with `--key` a decision whose body lacks its parts
+- **THEN** boom exits 2, and the key signs nothing
+
+#### Scenario: The MCP tool refuses it too
+
+- **WHEN** an agent's program calls the MCP tool `propose` for a decision whose body lacks its parts
+- **THEN** the result is an error that names each part, and boom appends nothing
+
+### Requirement: A part of a decision is its heading with something under it
+
+Boom SHALL find each part of a decision by its heading, in any case, and by something that stands under it. A mark such as `TBD` that stands alone or before a colon, the text that a template leaves and punctuation alone SHALL count as nothing, and such a word inside a sentence SHALL refuse nothing. Boom SHALL ask for no length.
+
+#### Scenario: A part that nobody wrote
+
+- **WHEN** an agent proposes a decision with every part, where `TBD` alone stands under the heading of its consequences
+- **THEN** boom exits 2 and says that the consequences are missing, and boom appends nothing
+
+### Requirement: The options and the outcome of a decision
+
+An option of a decision SHALL be an item of a bulleted or a numbered list, a heading of its own or a column of a table. An item that gives a good or a bad side SHALL be no option. An outcome that names its option and says nothing else, such as "Option 1." or "Chosen option: 2", SHALL have no reason. Boom SHALL weigh no word of a reason: any text beside the name of the option passes.
+
 #### Scenario: An outcome that names its option alone
 
 - **WHEN** an agent proposes a decision with every part, whose outcome is "Chosen option: 2" and nothing else
 - **THEN** boom exits 2 and says that the outcome gives no reason, and boom appends nothing
 
-#### Scenario: A person's decision
+### Requirement: The refusal of a decision names every fault at once
 
-- **WHEN** a person proposes with `--key` a decision whose body lacks its parts
-- **THEN** boom exits 2, and the key signs nothing
+The refusal of a decision SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`.
+
+#### Scenario: Every fault at once
+
+- **WHEN** an agent proposes a decision whose body is one sentence with no heading
+- **THEN** boom exits 2 and names the four parts that it lacks, one line each, and boom appends nothing
+
+### Requirement: A decision that a log holds stays as it is
+
+The judge SHALL hold no entry to the parts of a decision. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file.
 
 #### Scenario: A decision of an older boom
 
@@ -608,11 +632,6 @@ The judge SHALL hold no entry to this. A version that a log holds SHALL count, w
 
 - **WHEN** an agent runs `boom supersede` with the name of an accepted decision that lacks its parts as the claim to keep, and no `--body`
 - **THEN** boom exits 0, and the version has the words of that decision
-
-#### Scenario: The MCP tool refuses it too
-
-- **WHEN** an agent's program calls the MCP tool `propose` for a decision whose body lacks its parts
-- **THEN** the result is an error that names each part, and boom appends nothing
 
 ### Requirement: Boom advises on the outcome of a decision
 
@@ -630,19 +649,34 @@ Where the outcome of a decision does not say `because`, `boom propose` SHALL wri
 - its statement is more than two sentences;
 - its body holds anything but what breaks the rule, what does not, and the claims that it comes from, each under a heading or a line that says so.
 
-A sentence SHALL end at a full stop, a question mark or an exclamation mark before a space or the end. Boom SHALL count none inside code, after a known short form or a single letter, or at an ellipsis. Where boom is in doubt, the words SHALL pass. The refusal SHALL name both faults at once, with the line of the first paragraph that is no example, SHALL say `Move how it works into the spec of its part.` and what belongs in a decision, and SHALL name the skill `boom:writing-decisions`. It SHALL quote no word of the version. Boom SHALL refuse before a key signs, and SHALL append nothing.
+Boom SHALL refuse before a key signs, and SHALL append nothing.
 
-The judge SHALL hold no entry to this. A rule that a log holds SHALL stay as it is, and boom SHALL NOT read a statement or a body that `boom supersede` copies. No accept, reject, note, `boom show`, `boom rules`, `boom search`, sync or import SHALL ask it of a rule, nor the parts of a decision of a decision.
+#### Scenario: A rule with its examples
+
+- **WHEN** an agent proposes an invariant of one sentence whose body holds `Breaks the rule:` and `Does not break it:`, each with a list
+- **THEN** boom exits 0 and appends the version
+
+### Requirement: The sentences of a rule
+
+A sentence of a rule SHALL end at a full stop, a question mark or an exclamation mark before a space or the end. Boom SHALL count none inside code, after a known short form or a single letter, or at an ellipsis. Where boom is in doubt, the words SHALL pass.
+
+#### Scenario: A short form ends no sentence
+
+- **WHEN** an agent proposes an invariant with the statement "A loaf, e.g. a roll, is baked that day, i.e. today. No. 4 is no loaf of ours."
+- **THEN** boom exits 0 and appends the version
+
+### Requirement: The refusal of a rule names both faults at once
+
+The refusal of a rule SHALL name both faults at once, with the line of the first paragraph that is no example, SHALL say `Move how it works into the spec of its part.` and what belongs in a decision, and SHALL name the skill `boom:writing-decisions`. It SHALL quote no word of the version.
 
 #### Scenario: A rule that explains itself
 
 - **WHEN** an agent proposes an invariant of three sentences whose body starts with a paragraph that says how it works
 - **THEN** boom exits 2 and names both faults, one line each, and the log stays as it was
 
-#### Scenario: A rule with its examples
+### Requirement: A rule that a log holds stays as it is
 
-- **WHEN** an agent proposes an invariant of one sentence whose body holds `Breaks the rule:` and `Does not break it:`, each with a list
-- **THEN** boom exits 0 and appends the version
+The judge SHALL hold no entry to what a rule may say. A rule that a log holds SHALL stay as it is, and boom SHALL NOT read a statement or a body that `boom supersede` copies. No accept, reject, note, `boom show`, `boom rules`, `boom search`, sync or import SHALL ask it of a rule, nor the parts of a decision of a decision.
 
 #### Scenario: A rule that waited before the check
 

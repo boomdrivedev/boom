@@ -100,7 +100,7 @@ The plugin SHALL have one `PreToolUse` hook for `Write`, `Edit` and `MultiEdit`.
 
 ### Requirement: The plugin teaches an agent to use Boom
 
-The plugin SHALL hold four skills, each a folder of `skills/` with its `SKILL.md`: `using-boom`, `proposing-claims`, `writing-decisions` and `writing-narratives`. `proposing-claims` SHALL also hold `kinds.md`, and SHALL say what Boom holds and what stays in a change's OpenSpec design, for every agent of the family that proposes a claim. `writing-decisions` SHALL say when something is a rule, a decision or a part of a spec, and how to write each part of a decision that `boom propose` asks for, and what stands in a rule, with one whole example of each that `boom propose` takes. `proposing-claims` SHALL send an agent that proposes a rule or a decision to it. The pinned Claude Code's strict validation of the plugin SHALL pass with the skills. No task SHALL read the words of a skill.
+The plugin SHALL hold four skills, each a folder of `skills/` with its `SKILL.md`: `using-boom`, `proposing-claims`, `writing-decisions` and `writing-narratives`. `proposing-claims` SHALL also hold `kinds.md`, and SHALL say what Boom holds and what stays in a change's OpenSpec design, for every agent of the family that proposes a claim. The pinned Claude Code's strict validation of the plugin SHALL pass with the skills. No task SHALL read the words of a skill.
 
 #### Scenario: The skills validated
 
@@ -111,6 +111,15 @@ The plugin SHALL hold four skills, each a folder of `skills/` with its `SKILL.md
 
 - **WHEN** the plugin's test lists the files of `skills/`
 - **THEN** it finds `using-boom/SKILL.md`, `proposing-claims/SKILL.md`, `proposing-claims/kinds.md`, `writing-decisions/SKILL.md` and `writing-narratives/SKILL.md`, and it reads none of them
+
+### Requirement: The plugin teaches an agent to write a rule or a decision
+
+The skill `writing-decisions` SHALL say when something is a rule, a decision or a part of a spec, and how to write each part of a decision that `boom propose` asks for, and what stands in a rule, with one whole example of each that `boom propose` takes. `proposing-claims` SHALL send an agent that proposes a rule or a decision to it.
+
+#### Scenario: The examples of the skill
+
+- **WHEN** an agent proposes the example of a rule and the example of a decision that `writing-decisions` gives
+- **THEN** boom takes both
 
 ### Requirement: The plugin has a guide to contexts and context maps
 
