@@ -1,0 +1,7 @@
+format = 4
+
+[tier.standard.stable]
+require = ["#check-contract"]
+
+[tier.critical.bolt]
+require = ["#check-contract"]

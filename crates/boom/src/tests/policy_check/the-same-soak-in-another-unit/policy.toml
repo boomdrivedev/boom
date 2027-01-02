@@ -1,0 +1,7 @@
+format = 4
+
+[tier.standard.stable]
+soak_time = "2d"
+
+[tier.critical.stable]
+soak_time = "48h"

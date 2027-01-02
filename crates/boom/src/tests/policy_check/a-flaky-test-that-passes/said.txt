@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml: critical asks less than standard at flaky: a flaky test reads as a pass, where standard reads it as quarantine

@@ -1,0 +1,8 @@
+format = 4
+
+[tier.standard.stable]
+policy = "manual"
+approvals = 2
+
+[tier.critical.stable]
+policy = "manual"

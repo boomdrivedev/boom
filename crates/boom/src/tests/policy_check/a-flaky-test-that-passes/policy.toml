@@ -1,0 +1,7 @@
+format = 4
+
+[tier.standard.flaky]
+reads = "quarantine"
+
+[tier.critical.flaky]
+reads = "pass"
