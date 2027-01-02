@@ -17,7 +17,7 @@ fn proposing(place: &Place, body: &str, extra: &[&str]) -> Outcome {
     let file = place.file("money.md", body);
     let mut args = vec![
         "propose",
-        "invariant",
+        "assumption",
         MONEY,
         STATEMENT,
         "--body",

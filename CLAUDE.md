@@ -444,12 +444,24 @@ cannot read the store, it names `boom rules` and exits 0 with one
 line, `Boom: no claims given: <cause>`. `boom hook pre-tool-use` stops the first edit of a
 file in a context in a session, gives the relationships of that context
 and its rules with their bodies, and the agent makes the edit again. Each hook shows the
-person one line. Its skills `using-boom`, `proposing-claims` and
-`writing-narratives` teach an agent to read, propose and explain
-claims. `proposing-claims` holds a guide to contexts and context maps,
+person one line. Its skills `using-boom`, `proposing-claims`,
+`writing-decisions` and `writing-narratives` teach an agent to read,
+propose and explain claims. `proposing-claims` holds a guide to contexts and context maps,
 `context-maps.md`, which an agent reads before it proposes a context or a
 relationship. `boom propose` warns of each plan word, such as `wave` or
 `happy path`, in a statement or a body, and never refuses for one.
+`boom propose` refuses a decision that lacks its context, two options, its
+outcome or its consequences, each found by its heading and by something
+under it, whose outcome names its option and says nothing else, or that
+lists what breaks it, with every fault at once:
+`crates/boom/src/decision.rs` reads the new words alone, before a key
+signs, and the judge holds no entry to it, so a decision that a log holds
+stays. An outcome with no `because` gets a line of `advice`, and boom takes
+the version. `boom propose` refuses an invariant of more than two sentences,
+and one whose body holds anything but what breaks it, what does not and the
+claims that it comes from: `crates/boom/src/rule.rs` reads the new words
+alone in the same way, and words that `boom supersede` copies are not read
+(`a-rule-is-one-or-two-sentences-with-examples-alone`).
 Boom keeps the contexts that a session got in
 `$XDG_STATE_HOME/boom/sessions/<session_id>/`, outside each repository
 and the store.

@@ -93,8 +93,8 @@ fn an_answered_note_as_json() {
 const NAME: &str = "boom-end-to-end";
 const TITLE: &str = "Boom, end to end";
 
-/// A decision's body of four paragraphs.
-const LOG_BODY: &str = "## Context\n\nBoom keeps every claim in the log, and the log is *never* changed.\n\nName the other option.\n\nWe take this one.\n";
+/// A decision's body, whose context has four paragraphs.
+const LOG_BODY: &str = concat!("## Context\n\nBoom keeps every claim in the log, and the log is *never* changed.\n\nName the other option.\n\nWe take this one.\n", support::after_context!());
 
 /// The judge's page of `claim@version` as JSON.
 fn judges_page(place: &Place, claim: &str, version: &str) -> Value {

@@ -236,7 +236,10 @@ fn text(place: &Place, folder: &Path, args: &[&str]) -> String {
 fn two_repositories(place: &Place) -> (String, std::path::PathBuf) {
     let (ada, folder) = sluice(place);
     place.repo_added(&ada, "flume", FLUME);
-    let body = place.file("money.md", "An amount is a number and a currency.\n");
+    let body = place.file(
+        "money.md",
+        "Breaks the rule:\n- an amount that is a number alone\n",
+    );
     accepted(
         place,
         &ada,
@@ -277,7 +280,7 @@ fn the_rules_of_a_repository() {
     ] {
         assert!(lines.contains(&rule.as_str()), "{rule}: {text}");
     }
-    assert!(!text.contains("a number and a currency"), "{text}");
+    assert!(!text.contains("a number alone"), "{text}");
     assert!(!text.contains('@'), "no version: {text}");
     assert!(!text.contains(FLUME_RULE), "{text}");
     assert_eq!(place.rows(), before, "it appends nothing");

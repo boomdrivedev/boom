@@ -9,7 +9,7 @@ use support::Place;
 fn proposal<'a>(statement: &'a str, more: &[&'a str]) -> Vec<&'a str> {
     let mut args = vec![
         "propose",
-        "invariant",
+        "assumption",
         "each-entry-kept",
         statement,
         "--provenance",
@@ -40,12 +40,12 @@ fn a_plan_word_in_the_statement() {
 fn a_plan_word_in_the_body() {
     let place = Place::new();
     place.made();
-    let mut text = String::new();
-    for line in 1..12 {
+    let mut text = "## Context\n\n".to_owned();
+    for line in 3..12 {
         text.push_str(&format!("Line {line} of the context.\n"));
     }
     text.push_str("When the store is locked, boom takes the happy path.\n");
-    let body = place.file("body.md", &text);
+    let body = place.file("body.md", &support::decision_of(&text));
     let outcome = place.run(&[
         "propose",
         "decision",

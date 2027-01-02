@@ -49,8 +49,9 @@ pub(super) fn refused_naming(outcome: &boom::cli::Outcome, named: &[&str], secre
     }
 }
 
-/// The event of an agent's proposal of the invariant `name`, with `body`
-/// carried where one is given.
+/// The event of an agent's proposal of the assumption `name`, with `body`
+/// carried where one is given. An assumption's body may hold any text, so a
+/// next version of it meets this check and not the one of a rule's words.
 pub(super) fn proposal(name: &str, statement: &str, body: Option<&str>) -> Event {
     let entry = Entry {
         at: 1_763_424_120,
@@ -61,7 +62,7 @@ pub(super) fn proposal(name: &str, statement: &str, body: Option<&str>) -> Event
         },
         act: Act::Proposed {
             claim: Box::new(boom::claim::Proposal::new(
-                boom::claim::Kind::Invariant,
+                boom::claim::Kind::Assumption,
                 name,
                 statement,
                 Vec::new(),
@@ -125,7 +126,7 @@ fn a_path_in_each_kind_of_words() {
     let body = "# Money\n\nThe till is in /Users/ada/work/shop/till.rs.\n";
     let proposed = place.json(&[
         "propose",
-        "invariant",
+        "assumption",
         MONEY,
         "Every amount of /Users/ada/work/shop names its currency.",
         "--body",

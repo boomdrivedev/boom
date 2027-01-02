@@ -1032,9 +1032,9 @@ fn a_version_of_rule_set_4_of_an_invariant_with_a_note_open() {
 
 // A note on any claim's paragraph, and the words selected in it
 
-/// A decision's body of four paragraphs, whose paragraph 2 holds `the
+/// A decision's body, whose context has four paragraphs. Paragraph 2 holds `the
 /// log` two times.
-const LOG_BODY: &str = "## Context\n\nBoom keeps every claim in the log, and the log is *never* changed.\n\nName the other option.\n\nWe take this one.\n";
+const LOG_BODY: &str = concat!("## Context\n\nBoom keeps every claim in the log, and the log is *never* changed.\n\nName the other option.\n\nWe take this one.\n", support::after_context!());
 
 const LOGGED: &str = "boom-keeps-its-log";
 

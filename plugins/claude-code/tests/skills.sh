@@ -21,6 +21,7 @@ for file in \
   proposing-claims/SKILL.md \
   proposing-claims/kinds.md \
   proposing-claims/context-maps.md \
+  writing-decisions/SKILL.md \
   writing-narratives/SKILL.md; do
   if [ ! -f "$plugin/skills/$file" ]; then
     echo "claude-code: skills: no skills/$file" >&2

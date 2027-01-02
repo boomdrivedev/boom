@@ -254,8 +254,9 @@ claims that hold.
   gets the relationships of a context at its first edit there.
 - **Each kind needs its own fields.** Every claim needs a statement of
   one line. A decision also needs a body: its context, options, outcome
-  and consequences. An invariant's body is optional and says what it
-  rules out. An assumption's body is optional and says what would
+  and consequences. `boom propose` refuses a decision that lacks one of
+  them, as the text below says. An invariant's body is optional and holds
+  examples alone: what breaks it, then what does not. An assumption's body is optional and says what would
   challenge it. A new version has no scenarios. An old version keeps
   the scenarios it was written with.
 - **An agent proposes; a person accepts.** An agent's proposal names
@@ -919,6 +920,24 @@ claims that hold.
   and its line on standard error, and `--json` and the MCP tool
   `propose` give each one in `plan_words`. Boom never refuses for a
   plan word, and appends the version as before.
+- **A decision is refused without its parts.** A rule says what must
+  always be true, and a decision what was chosen, over what, and why.
+  `boom propose` refuses a decision that has no context, fewer than two
+  options, no outcome or no consequences, each found by its heading and by
+  something under it, and one whose outcome names its option and says
+  nothing else. It refuses one that lists what breaks it, since that
+  list belongs to a rule. The refusal names every fault at once with an
+  example of each, and writes nothing. A decision that a log holds already stays as it is, and
+  only its next words are read. Where an outcome does not say `because`,
+  Boom says so in one line, which `--json` gives in `advice`, and takes the
+  version.
+- **A rule is refused where it says more than a rule.** `boom propose`
+  refuses an invariant of more than two sentences, and one whose body holds
+  anything but what breaks it, what does not and the claims that it comes
+  from. The refusal says to move how it works into the spec of its part, and
+  that the reasons belong in a decision. A rule that a log holds already
+  stays as it is. Nothing but `boom propose`, the MCP tool `propose` and new
+  words of `boom supersede` asks this of a rule or a decision.
 
 ```sh
 boom init --person ada --key ~/.ssh/id_ed25519_sk
@@ -1012,14 +1031,16 @@ standard input and answers with the JSON of Claude Code, or nothing.
   its rules, each with its body: what breaks the rule, what does not,
   and its source. The agent then makes the edit
   again, and the hook is silent for that context in that session.
-- Three skills teach an agent to use Boom, in any repository that boom
+- Four skills teach an agent to use Boom, in any repository that boom
   serves and with no other tool. `using-boom` reads and cites claims,
   and names the acts that are a person's. `proposing-claims` proposes
   each kind: one sentence in the place of many rules, its fields,
   Plain, no plan word, the level where the sentence holds, the links,
   drafts and batches. It holds a guide to contexts and context maps,
   `context-maps.md`, which an agent reads before it proposes a context or
-  a relationship. `writing-narratives` explains a design in a
+  a relationship. `writing-decisions` says when something is a rule, a
+  decision or a part of a spec, what stands in a rule, and how to write each
+  part of a decision, with a whole example of both. `writing-narratives` explains a design in a
   narrative with its claims, answers a note and orders the book. A
   stage of a flume kind names the skills that its agent loads, as
   `boom:<skill>`.
@@ -1177,7 +1198,7 @@ tag.
 | `crates/judge` | `boom-judge`, boom's judge: the reading of entries, the signature check, the store's tables, the materializer, the batches that wait with their notes, the batches that each accept or reject closed, the page of a claim's version with its notes, the design book, each level of the store with the claims that bind it, the signed part of a person's act on a batch that waits or on an intent with the bytes that its signature signs, the signed part of a person's note, and the authors of a person's act, with no SQLite, runtime or network, built for the machine and as a WebAssembly module for a JavaScript host by `build-wasm.sh` |
 | `examples/` | the example ledgers, each a ledger's events, the rows of each table after them, the batches that wait, the batches that each accept or reject closed, the page of each version of a narrative and of each version that a note is on, the notes not yet sent, the sends, the design book, the levels, the acts that end the round on each batch that waits and the acts on each intent that its state allows, which boom's tests replay |
 | `answers/` | each answer of Boom that another tool or the cloud's page reads, a bare file as Boom printed it, which `moon run boom:answers` makes from the examples and boom's tests hold to what Boom answers (`answers/README.md`) |
-| `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
+| `plugins/claude-code` | boom's Claude Code plugin, its session hook running `boom hook session-start`, its `PreToolUse` hook running `boom hook pre-tool-use` and its skills `using-boom`, `proposing-claims`, `writing-decisions` and `writing-narratives`, listed by the marketplace in `.claude-plugin/` |
 | `check-terms.sh` | the terms task, `root:terms`: `boom terms check` on the files that a change adds or modifies |
 | `check-schemas.sh` | the schemas task, `root:schemas`: no JSON file of the tree is a schema file of a store |
 | `devenv.yaml` | the inputs of the devenv shell, the pinned set of `boomdrivedev/schemas` among them: to move its pin, change the commit there, run `devenv update schemas`, then `weir schema gen "$BOOM_PUBLISHED_SCHEMAS/stores/boom" --rust crates/judge/src/events`, at the revision of weir that `Cargo.toml` names |

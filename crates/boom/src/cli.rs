@@ -1492,12 +1492,21 @@ where
             bytes: None,
             code: 0,
             stdout: format!("{}\n", answer.json),
-            stderr: format!("{}{}", plan_word_warnings(&answer.json), answer.words),
+            stderr: format!(
+                "{}{}{}",
+                plan_word_warnings(&answer.json),
+                advice_lines(&answer.json),
+                answer.words
+            ),
         },
         Ok(answer) => Outcome {
             bytes: None,
             code: 0,
-            stderr: plan_word_warnings(&answer.json),
+            stderr: format!(
+                "{}{}",
+                plan_word_warnings(&answer.json),
+                advice_lines(&answer.json)
+            ),
             stdout: answer.words,
         },
         Err(failure) => failed(cli.json, failure),
@@ -2083,6 +2092,7 @@ fn execute(
                 relating,
                 supersedes: None,
                 kept_body: None,
+                kept_statement: false,
             },
             key.as_deref().map(|key| given_key(key, env)).as_ref(),
             keys,
@@ -3799,6 +3809,8 @@ struct Proposed {
     /// takes where `body` names no file: the body that `boom supersede`
     /// copies.
     kept_body: Option<String>,
+    /// Whether `statement` is the one that `boom supersede` copies.
+    kept_statement: bool,
 }
 
 impl Proposed {
@@ -4447,6 +4459,29 @@ fn propose(
         .map(|kept| kept.images.clone())
         .unwrap_or_default();
     let plan_words = plan_words_of(&proposed.statement, body.as_deref())?;
+    // New words of a decision hold the parts of one, and those of an
+    // invariant a rule alone. Words that `boom supersede` copies from an
+    // accepted version stay as they are, and the judge holds no entry to
+    // either.
+    let text = body
+        .as_deref()
+        .and_then(|bytes| std::str::from_utf8(bytes).ok());
+    let mut advice: Vec<String> = Vec::new();
+    match proposed.kind {
+        Kind::Decision if proposed.kept_body.is_none() => {
+            if let Some(refusal) = crate::decision::refusal(&proposed.name, text) {
+                return Err(Failure::Refused(refusal));
+            }
+            advice.extend(text.and_then(crate::decision::advice_on_decision));
+        }
+        Kind::Invariant => {
+            let statement = (!proposed.kept_statement).then_some(proposed.statement.as_str());
+            if let Some(refusal) = crate::rule::refusal(&proposed.name, statement, text) {
+                return Err(Failure::Refused(refusal));
+            }
+        }
+        _ => {}
+    }
     match proposed.kind {
         Kind::Context if proposed.names_its_binding() => {
             return Err(Failure::refused(
@@ -4896,6 +4931,7 @@ fn propose(
             "serves": served.lines,
             "accept": accept,
             "plan_words": plan_words,
+            "advice": advice,
     });
     if let Some(relationship) = &proposal.relationship {
         json["relationship"] = json!(relationship);
@@ -5170,6 +5206,7 @@ fn supersede(
         relating: Relating::default(),
         supersedes: Some(supersedes),
         kept_body: None,
+        kept_statement: false,
     };
     let kept = state.named(new_name).first().copied().and_then(|claim| {
         let version = claim.version(claim.standing.as_deref()?)?;
@@ -5200,6 +5237,7 @@ fn supersede(
             .statement
             .clone()
             .unwrap_or_else(|| base.proposal.statement.clone());
+        proposed.kept_statement = given.statement.is_none();
         if given.body.is_none() {
             proposed.kept_body.clone_from(&base.proposal.body);
         }
@@ -5272,6 +5310,17 @@ fn plan_word_warnings(json: &Value) -> String {
             };
             format!("warning: \"{word}\" names a plan, {place}. A claim says what the system is.\n")
         })
+        .collect()
+}
+
+/// Each line that an answer's `advice` gives, for standard error.
+fn advice_lines(json: &Value) -> String {
+    json.get("advice")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .map(|line| format!("advice: {line}\n"))
         .collect()
 }
 

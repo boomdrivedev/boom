@@ -228,7 +228,10 @@ fn the_statement_as_paragraph_0() {
 fn the_paragraphs_of_a_decision_in_words() {
     let place = Place::new();
     place.made();
-    let body = place.file("decision.md", "## Context\n\nThe shop needs *one*\nway.\n");
+    let body = place.file(
+        "decision.md",
+        &support::decision_of("## Context\n\nThe shop needs *one*\nway.\n"),
+    );
     let answer = place.json(&[
         "propose",
         "decision",
@@ -245,9 +248,11 @@ fn the_paragraphs_of_a_decision_in_words() {
         "--paragraphs",
     ]);
     assert_eq!(outcome.code, 0, "{outcome:?}");
-    assert_eq!(
-        outcome.stdout,
-        "\u{b6}0 statement: The shop takes one way.\n\u{b6}1 heading: Context\n\u{b6}2 text: The shop needs one way.\n"
+    assert!(
+        outcome.stdout.starts_with(
+            "\u{b6}0 statement: The shop takes one way.\n\u{b6}1 heading: Context\n\u{b6}2 text: The shop needs one way.\n\u{b6}3 heading: Options\n"
+        ),
+        "{outcome:?}"
     );
 }
 
@@ -669,9 +674,9 @@ fn the_judges_page_of_an_invariant() {
 }
 
 /// The judge's page of the first version of the decision `one-way`, with
-/// the statement `statement` and the body `body`.
-fn a_decisions_page(place: &Place, statement: &str, body: &str) -> Value {
-    let file = place.file("decision.md", body);
+/// the statement `statement` and the context `context`.
+fn a_decisions_page(place: &Place, statement: &str, context: &str) -> Value {
+    let file = place.file("decision.md", &support::decision_of(context));
     let v = version(&place.json(&[
         "propose",
         "decision",
@@ -701,8 +706,16 @@ fn the_judges_page_of_a_decision() {
         .map(|p| (p["number"].as_u64().unwrap(), p["kind"].as_str().unwrap()))
         .collect();
     assert_eq!(
-        kinds,
-        [(0, "statement"), (1, "heading"), (2, "text"), (3, "text")]
+        kinds[..7],
+        [
+            (0, "statement"),
+            (1, "heading"),
+            (2, "text"),
+            (3, "text"),
+            (4, "heading"),
+            (5, "item"),
+            (6, "item"),
+        ]
     );
 }
 

@@ -219,7 +219,7 @@ fn the_plugin_stops_the_first_edit_in_a_context() {
         first["systemMessage"],
         "Boom: 1 rule and 1 decision for sluice-host"
     );
-    assert!(reason(&first).contains(ONE_READ_BODY.lines().nth(2).unwrap()));
+    assert!(reason(&first).contains(ONE_READ_BODY.lines().nth(1).unwrap()));
     // The edit made again.
     let again = plugin(
         &place,

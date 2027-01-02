@@ -351,7 +351,7 @@ fn a_body_larger_than_256_kib() {
     let before = place.log();
     let outcome = place.run(&[
         "propose",
-        "invariant",
+        "assumption",
         "money-has-currency",
         "Every amount names its currency.",
         "--body",

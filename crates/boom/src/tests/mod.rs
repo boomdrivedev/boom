@@ -7,6 +7,7 @@
 //! built binary, git or a shell are in `tests/`, and take the same
 //! support by its path.
 
+mod adr_cases;
 mod cloud;
 mod support;
 
@@ -25,6 +26,7 @@ mod context_map;
 mod context_terms;
 mod contexts;
 mod correlations;
+mod decisions;
 mod edges;
 mod elsewhere;
 mod events;
@@ -57,6 +59,7 @@ mod managed;
 mod mcp;
 mod member_acts;
 mod narratives;
+mod never_asked;
 mod note_sends;
 mod notes;
 mod origin_acts;
@@ -74,6 +77,7 @@ mod relationships;
 mod repositories;
 mod resident;
 mod rounds;
+mod rule_words;
 mod rules;
 mod rules_text;
 mod scale;
