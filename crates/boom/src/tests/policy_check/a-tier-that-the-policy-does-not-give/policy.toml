@@ -1,0 +1,4 @@
+format = 4
+
+[tier.standard.main]
+require = ["#check-contract"]

@@ -293,8 +293,8 @@ fn the_commands() {
     let help = place.run_bare(&["--help"]).stdout;
     for command in [
         "init", "register", "key", "propose", "accept", "reject", "show", "log", "verify",
-        "import", "repo", "rules", "terms", "note", "send", "sends", "acts", "page", "host",
-        "hook", "mcp",
+        "import", "repo", "rules", "terms", "policy", "note", "send", "sends", "acts", "page",
+        "host", "hook", "mcp",
     ] {
         assert!(
             help.lines()
@@ -321,6 +321,14 @@ fn the_commands() {
     place.refused(&["page", "--json"], "boom page takes no --json");
     place.refused(&["host", "--json"], "boom host takes no --json");
     place.refused(&["host", "--drive", "d-1"], "boom host takes no --drive");
+}
+
+/// With no file, the refusal says what the command takes.
+#[test]
+fn policy_check_takes_a_file() {
+    let outcome = Place::new().run_bare(&["policy", "check"]);
+    assert_eq!(outcome.code, 2, "{outcome:?}");
+    assert!(outcome.stderr.contains("<FILE>"), "{outcome:?}");
 }
 
 #[test]

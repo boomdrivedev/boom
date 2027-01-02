@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml: the policy adds acme/strict@1.0.0, whose file is no policy of the plugin acme: such a file gives plugin = "acme"

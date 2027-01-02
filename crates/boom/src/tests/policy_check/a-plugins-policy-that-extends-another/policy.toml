@@ -1,0 +1,6 @@
+format = 4
+plugin = "acme-accessibility"
+extends = "boomdrive/production@0.1.0"
+
+[tier.critical.main]
+require = ["#check-accessibility"]

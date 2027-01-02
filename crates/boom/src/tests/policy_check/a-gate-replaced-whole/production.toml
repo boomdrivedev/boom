@@ -1,0 +1,13 @@
+format = 4
+
+[tier.standard.main]
+require = ["#check-slow"]
+
+[tier.standard.stable]
+policy = "manual"
+
+[tier.critical.main]
+require = ["#check-slow"]
+
+[tier.critical.stable]
+policy = "manual"

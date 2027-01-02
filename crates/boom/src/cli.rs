@@ -854,6 +854,12 @@ enum Command {
         #[command(subcommand)]
         what: TermsCommand,
     },
+    /// Check policy files, which say what each testing tier asks at each
+    /// gate.
+    Policy {
+        #[command(subcommand)]
+        what: PolicyCommand,
+    },
     /// Serve boom's commands to an agent's program as tools, over the
     /// Model Context Protocol on standard input and output; none of them
     /// is a person's act.
@@ -902,6 +908,22 @@ enum TermsCommand {
         /// place of files; say nothing where no old word is found.
         #[arg(long, conflicts_with = "files")]
         hook: bool,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum PolicyCommand {
+    /// Hold each policy file to its format, and each of its testing tiers to
+    /// the tier below it; exit 2 where one does not hold. It opens no store
+    /// and writes nothing.
+    Check {
+        /// The policy files.
+        #[arg(value_name = "FILE", required = true)]
+        files: Vec<PathBuf>,
+        /// The file of a policy that `extends` or `adds` names, here or in
+        /// another file given so; any number of times.
+        #[arg(long, value_name = "NAME@VERSION=FILE")]
+        with: Vec<String>,
     },
 }
 
@@ -1428,6 +1450,12 @@ where
             },
             Err(failure) => failed(false, failure),
         };
+    }
+    if let Command::Policy {
+        what: PolicyCommand::Check { files, with },
+    } = &cli.command
+    {
+        return crate::policy::check(cli.json, files, with, env.cwd.as_deref());
     }
     if let Command::Hook { what } = &cli.command {
         let path = store::resolve(cli.store.as_deref(), cli.drive.as_deref(), env);
@@ -2327,6 +2355,9 @@ fn execute(
         ),
         Command::Mcp => unreachable!("boom mcp is served before a store's path is resolved"),
         Command::Hook { .. } => unreachable!("boom hook answers before a store is opened"),
+        Command::Policy { .. } => {
+            unreachable!("boom policy check is run before a command answers")
+        }
         Command::Terms { .. } => {
             unreachable!("boom terms check is run before a command answers")
         }

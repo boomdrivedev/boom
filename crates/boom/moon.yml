@@ -33,6 +33,11 @@ tasks:
   answers:
     command: 'cargo run --locked -p boom --example answers'
     options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
+  # No check: it writes the policy format of the pinned set into the judge,
+  # as `moon run boom:policy-format`. boom:test holds the file to the set.
+  policy-format:
+    command: 'cargo run --locked -p boom --example policy-format'
+    options: {runFromWorkspaceRoot: true, cache: false, runInCI: false}
   # No check: it writes a made-up log of a whole drive, one event on each
   # line, as `moon run boom:made-up-log -- <entries> <file>`.
   made-up-log:

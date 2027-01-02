@@ -57,6 +57,7 @@ mod memory;
 pub mod narrative;
 pub mod notes;
 pub mod page;
+pub mod policy;
 pub mod relationship;
 pub mod repository;
 pub mod round;

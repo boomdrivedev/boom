@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml: critical asks less than standard at stable: a soak_time of 36h, where standard asks 2d

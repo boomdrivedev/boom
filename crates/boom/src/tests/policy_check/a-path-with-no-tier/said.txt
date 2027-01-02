@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml, line 7: paths.2 takes testing_tier or planning_tier, or both

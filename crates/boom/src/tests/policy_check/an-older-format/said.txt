@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml, line 1: the policy names format 3, and this Boom reads format 4: write format = 4, testing_tier in place of default_tier, testing_tier in place of tier in [[paths]], soak_time in place of ran_for

@@ -61,6 +61,7 @@ the event fills the tables from the whole log and goes on.
 | [`boom rules`](#boom-rules) | Prints each accepted rule that binds a repository, one line each, for an agent to start with. |
 | [`boom outline`](#boom-outline) | Prints the headings of the design book for a repository, with the pages and the sections that each has, for an agent that writes a page. |
 | [`boom status`](#boom-status) | Says whether a drive takes entries on this computer, or where its rules are signed. |
+| [`boom policy check`](#boom-policy-check) | Holds policy files to their format, and each testing tier to the tier below it. |
 | [`boom check`](#boom-check) | Reads a change against the standing claims it touches. |
 | [`boom render`](#boom-render) | Computes a view: the design book, the rules, the ADRs or the map. |
 | [`boom sync`](#boom-sync) | Writes each repository's slice, rules and ADRs, on one pull request. |
@@ -1446,6 +1447,62 @@ With `--json`, the answer is `boom-status/1`:
 
 `state` is `stands`, `absent` where there is no file, or `unreadable`, with
 why in `reason`. With an unreadable file, each write exits 3.
+
+## `boom policy check`
+
+```text
+boom policy check <file>... [--with <name>@<version>=<file>]...
+```
+
+Checks policy files, each of which says what the testing tiers `low`,
+`standard` and `critical` ask at each gate. It reads format 4, and refuses
+a key or a value that the format does not take, with its line. Where a key
+is misspelled, it gives the key that was probably meant.
+
+A tier asks at least what the tier below it asks: each check at the same
+gate or an earlier one, as many approvals, as long a soak, and a canary
+where the lower tier has one. `boom` refuses a policy that asks less, and
+names both tiers, the gate and what is missing.
+
+A policy that extends another, or adds a plugin's, is judged together with
+it. `--with` gives the file of each, and a policy that names one with no
+file is refused. The command opens no store and writes nothing. It exits 0
+where every policy holds, and 2 with every fault of every file where one
+does not.
+
+```console
+$ boom policy check acme.toml --with boomdrive/production@0.1.0=production.toml
+boom: refused: 1 of 1 policy does not hold
+acme.toml: critical asks less than standard at stable: 1 approval, where standard asks 2
+```
+
+With `--json`, a run in which every policy holds gives
+`boom-policy-check/1`, and any other `boom-refused/1`:
+
+```json
+{
+  "format": "boom-refused/1",
+  "refused": {
+    "reason": "1 of 1 policy does not hold",
+    "faults": [
+      {
+        "file": "acme.toml",
+        "line": null,
+        "place": null,
+        "words": "critical asks less than standard at stable: 1 approval, where standard asks 2",
+        "tier": "critical",
+        "below": "standard",
+        "gate": "stable",
+        "missing": "approvals"
+      }
+    ]
+  }
+}
+```
+
+`missing` is the check, or else the key that asks less. A fault of one
+place in a file gives its `line` and its `place`, such as
+`tier.critical.stable.policy`, and none of the last four.
 
 ## `boom check`
 

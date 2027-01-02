@@ -23,8 +23,11 @@ gives the set's folder as `BOOM_PUBLISHED_SCHEMAS`, which boom's tests
 read, and no build of boom does: `weir schema gen
 "$BOOM_PUBLISHED_SCHEMAS/stores/boom" --rust crates/judge/src/events`
 writes the Rust of the events from it, which a test holds to what weir
-writes. To move the pin, change the commit in `devenv.yaml`, run `devenv
-update schemas` and write the Rust again. The schema describes
+writes. `moon run boom:policy-format` writes the newest policy format of the
+set into `crates/judge/src/policy/format.rs`, which a test holds to the set
+the same way. To move the pin, change the commit in `devenv.yaml`, run `devenv
+update schemas`, write the Rust again and run `moon run boom:policy-format`.
+The schema describes
 the signed part of each event's entry in a definition named for its
 event, `proposed_entry` for `v1.Proposed`.
 Version 2 holds a key's add and its removal, `v2.KeyAdded` and
@@ -487,6 +490,14 @@ accepted term in a file, reading the store and writing nothing;
 `boom hook pre-tool-use` runs the same check on what an agent writes,
 and the task `root:terms` on the files that a change adds or modifies. A line
 that names an old word on purpose holds `boom: allow <old word>`.
+`boom policy check <file>...` holds each policy file to format 4 alone and
+refuses a testing tier that asks less at a gate than the tier below it, by the
+judge's `policy.rs`; `--with <name>@<version>=<file>` gives a policy that
+`extends` or `adds` names, and a policy that lacks one is refused. It opens no
+store, writes nothing and repeats no value that the format refuses. Each folder
+of `crates/boom/src/tests/policy_check/` is a case of it
+(`boom-checks-each-policy-and-the-format-is-a-schema-of-the-clouds-set`,
+`each-tier-asks-at-least-what-the-tier-below-it-asks`).
 `boom mcp` serves an agent's program the commands it may run,
 `propose`, `show`, `log`, `query`, `rules`, `outline`, `search` and the imports, as MCP
 tools, and none a person must sign: no tool accepts, rejects or

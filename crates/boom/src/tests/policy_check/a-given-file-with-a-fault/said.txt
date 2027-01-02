@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+production.toml, line 2: the policy has no key testing_teir: did you mean testing_tier?

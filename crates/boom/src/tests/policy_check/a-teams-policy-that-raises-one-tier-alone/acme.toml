@@ -1,0 +1,6 @@
+format = 4
+extends = "boomdrive/production@0.1.0"
+
+[tier.standard.stable]
+policy = "manual"
+approvals = 2

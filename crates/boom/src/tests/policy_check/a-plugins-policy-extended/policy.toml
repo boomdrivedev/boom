@@ -1,0 +1,2 @@
+format = 4
+extends = "acme-accessibility/checks@0.1.0"

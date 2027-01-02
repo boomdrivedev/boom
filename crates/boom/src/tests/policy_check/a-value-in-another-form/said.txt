@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml, line 4: tier.low.stable.soak_time does not hold: How long a version soaks, a time that names no installation: a whole number and m, h or d.

@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml: the policies extend each other in a circle: acme/one@1.0.0 extends acme/two@1.0.0 extends acme/one@1.0.0

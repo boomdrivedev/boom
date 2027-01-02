@@ -1,0 +1,8 @@
+format = 4
+plugin = "acme-accessibility"
+
+[tier.standard.main]
+require = ["#check-accessibility"]
+
+[tier.critical.main]
+require = ["#check-accessibility"]

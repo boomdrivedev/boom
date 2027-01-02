@@ -1,0 +1,6 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 2 of 3 policies do not hold
+one.toml: the policy names no format: write format = 4
+three.toml, line 1: the policy names format 5, and this Boom reads format 4

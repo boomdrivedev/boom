@@ -1,0 +1,7 @@
+format = 4
+extends = "boomdrive/production@0.1.0"
+adds = ["acme-accessibility/checks@0.1.0"]
+
+[tier.critical.main]
+require = ["#check-slow"]
+policy = "manual"

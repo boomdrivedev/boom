@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+policy.toml, line 5: tier.standard.beta takes no approvals: A gate whose policy is auto, by its own key or by default, asks for no approval.

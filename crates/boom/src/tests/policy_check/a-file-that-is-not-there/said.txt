@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+absent.toml: the file cannot be read: No such file or directory (os error 2)

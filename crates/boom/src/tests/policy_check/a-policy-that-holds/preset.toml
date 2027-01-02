@@ -1,0 +1,18 @@
+format = 4
+testing_tier = "standard"
+
+[tier.low.main]
+require = ["#check-static"]
+
+[tier.standard.main]
+require = ["#check-static", "#check-fast"]
+
+[tier.standard.stable]
+policy = "manual"
+
+[tier.critical.bolt]
+require = ["#check-static", "#check-fast"]
+
+[tier.critical.stable]
+policy = "manual"
+approvals = 2

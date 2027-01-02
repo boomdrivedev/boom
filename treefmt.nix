@@ -69,6 +69,9 @@ in
     # The answers of program:dist-cases, which it compares byte for byte with
     # what crates/boom-program/dist.sh answers over each case.
     "crates/boom-program/dist-cases/*/said.txt"
+    # The cases of `boom policy check`: the arguments, the answer and a policy
+    # that is no TOML, each of whose bytes the test reads as it is.
+    "crates/boom/src/tests/policy_check/*/*.txt"
     # Build outputs and caches.
     "target/**"
     "crates/boom-program/dist/**"

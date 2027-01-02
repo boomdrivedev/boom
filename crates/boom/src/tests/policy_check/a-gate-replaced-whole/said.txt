@@ -1,0 +1,5 @@
+exit 2
+--- standard output
+--- standard error
+boom: refused: 1 of 1 policy does not hold
+acme.toml: critical asks less than standard at main: #check-slow is missing
