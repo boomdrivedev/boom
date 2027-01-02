@@ -230,6 +230,67 @@ fn no_outcome() {
     );
 }
 
+/// An outcome that names its option and says nothing else gives no reason, in
+/// each form of an option. One with anything more passes, `because` or not.
+#[test]
+fn an_outcome_that_names_its_option_alone() {
+    let reasoned = "Chosen option: 1, because the hour is worth more than the sales in cash.";
+    for named in [
+        "Option 1.",
+        "Chosen option: 2",
+        "We choose option 1.",
+        "**1**",
+        "Chosen option:\n\n- Take cards alone.",
+        "Chosen option: \"Take cards alone\"",
+        "Option 1: take cards alone.\n\nTBD",
+        "Take cash.",
+    ] {
+        let said = refused(reasoned, named);
+        assert!(
+            said.contains(
+                "- The outcome on line 12 names an option and gives no reason: write under it the option that is chosen and why,"
+            ),
+            "{named}: {said}"
+        );
+    }
+    for whole in [
+        "Option 1. The hour is worth more than the sales in cash.",
+        "Option 1: it gives the hour back.",
+        "Option 1.\n\nIt gives the hour back.",
+        "Option 1.\n\n- It gives the hour back.",
+        "Take cards alone, since the hour is worth more.",
+    ] {
+        let body = GUIDES_EXAMPLE.replace(reasoned, whole);
+        assert_eq!(refusal("card-alone", Some(&body)), None, "{whole}");
+    }
+    for (options, named) in [
+        (
+            "### Option A: cards\n\nNo cash.\n\n### Option B: cash\n\nNo cards.",
+            "Option B",
+        ),
+        (
+            "### Option A: cards\n\nNo cash.\n\n### Option B: cash\n\nNo cards.",
+            "Cards.",
+        ),
+        (
+            "| | Cards | Cash |\n|---|---|---|\n| Quick | yes | no |",
+            "Cards.",
+        ),
+    ] {
+        let body = format!(
+            "## Context\n\nThe count takes an hour.\n\n## Options\n\n{options}\n\n## Recommendation\n\n{named}\n\n## Consequences\n\nThe hour is free.\n"
+        );
+        let said = refusal("card-alone", Some(&body)).unwrap();
+        assert!(said.contains("Mend these 1 and"), "{said}");
+        assert!(said.contains("gives no reason"), "{said}");
+        let body = body.replace(
+            "\n\n## Consequences",
+            " The hour is worth more.\n\n## Consequences",
+        );
+        assert_eq!(refusal("card-alone", Some(&body)), None, "{body}");
+    }
+}
+
 #[test]
 fn no_consequences() {
     let said = refused("## Consequences", "### After");

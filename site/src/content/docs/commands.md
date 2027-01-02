@@ -79,7 +79,8 @@ boom propose <kind> <name> <statement> --scenario <text>...
 `narrative`, `context`, `relationship` or `term`. A claim needs at least
 one `--scenario` saying how one would know it holds; a decision takes
 its context, options, outcome and consequences from `--body`. Boom
-refuses a decision that lacks one of them, names each fault at once with
+refuses a decision that lacks one of them, or whose outcome names its
+option and gives no reason, names each fault at once with
 an example, and writes nothing. It refuses an invariant of more than two
 sentences, or with a body that holds more than examples, the same way. With no
 `--attach`, a claim attaches to the context of the repository it was

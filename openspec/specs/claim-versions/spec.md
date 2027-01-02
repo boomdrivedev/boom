@@ -566,11 +566,11 @@ The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user st
 
 - no context;
 - fewer than two options, each an item of a bulleted or a numbered list, a heading of its own or a column of a table, where an item that gives a good or a bad side is no option;
-- no outcome, where the option that is chosen and its reason stand;
+- no outcome with its reason, where an outcome that names its option and says nothing else, such as "Option 1." or "Chosen option: 2", has none;
 - no consequences;
 - a list of what breaks it, or of what does not, under a heading or a line that says so.
 
-Boom SHALL find each part by its heading, in any case, and by something that stands under it. A mark such as `TBD` that stands alone or before a colon, the text that a template leaves and punctuation alone SHALL count as nothing, and such a word inside a sentence SHALL refuse nothing. It SHALL ask for no length, and SHALL refuse for nothing that it reads in the prose. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
+Boom SHALL find each part by its heading, in any case, and by something that stands under it. A mark such as `TBD` that stands alone or before a colon, the text that a template leaves and punctuation alone SHALL count as nothing, and such a word inside a sentence SHALL refuse nothing. It SHALL ask for no length, and SHALL weigh no word of a reason: any text beside the name of the option passes. The refusal SHALL name every fault at once, each in one sentence that says what is missing and how it would look, with the line of a part that the body holds. It SHALL quote no word of the body, and SHALL name the skill `boom:writing-decisions`. Boom SHALL refuse before a key signs, and SHALL append nothing.
 
 The judge SHALL hold no entry to this. A version that a log holds SHALL count, wait, be accepted, sync and replay as it stands. An amendment SHALL be read as a new text. A version that `boom supersede` makes with the words of an accepted decision SHALL keep them unread, and the imports SHALL propose each record in the words of its file.
 
@@ -583,6 +583,11 @@ The judge SHALL hold no entry to this. A version that a log holds SHALL count, w
 
 - **WHEN** an agent proposes a decision with a context, two options, the outcome "Chosen option: 1, because the hour is worth more than the sales in cash." and consequences
 - **THEN** boom exits 0, and the decision is `proposed`
+
+#### Scenario: An outcome that names its option alone
+
+- **WHEN** an agent proposes a decision with every part, whose outcome is "Chosen option: 2" and nothing else
+- **THEN** boom exits 2 and says that the outcome gives no reason, and boom appends nothing
 
 #### Scenario: A person's decision
 

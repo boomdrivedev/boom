@@ -924,7 +924,8 @@ claims that hold.
   always be true, and a decision what was chosen, over what, and why.
   `boom propose` refuses a decision that has no context, fewer than two
   options, no outcome or no consequences, each found by its heading and by
-  something under it. It refuses one that lists what breaks it, since that
+  something under it, and one whose outcome names its option and says
+  nothing else. It refuses one that lists what breaks it, since that
   list belongs to a rule. The refusal names every fault at once with an
   example of each, and writes nothing. A decision that a log holds already stays as it is, and
   only its next words are read. Where an outcome does not say `because`,

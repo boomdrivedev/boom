@@ -219,14 +219,16 @@ nothing, where its body has:
 
 - no context;
 - fewer than two options;
-- no outcome;
+- no outcome, or one that names its option and says nothing else, such as
+  "Option 1.";
 - no consequences;
 - a list of what breaks it. That list belongs to a rule. Where something
   must always be true, propose it as an invariant of its own.
 
 Boom finds a part by its heading and by something that stands under it. It
-does not judge what you wrote there, so you do. Where the outcome does not
-say "because", Boom says so and takes the decision.
+does not judge what you wrote there, so you do. Where the outcome gives
+more than its option and does not say "because", Boom says so and takes the
+decision.
 
 The refusal names every fault at once, with an example of each. Mend them
 all, and propose again. Do not fill a part with words only to pass: a

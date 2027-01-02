@@ -452,7 +452,8 @@ relationship. `boom propose` warns of each plan word, such as `wave` or
 `happy path`, in a statement or a body, and never refuses for one.
 `boom propose` refuses a decision that lacks its context, two options, its
 outcome or its consequences, each found by its heading and by something
-under it, or that lists what breaks it, with every fault at once:
+under it, whose outcome names its option and says nothing else, or that
+lists what breaks it, with every fault at once:
 `crates/boom/src/decision.rs` reads the new words alone, before a key
 signs, and the judge holds no entry to it, so a decision that a log holds
 stays. An outcome with no `because` gets a line of `advice`, and boom takes
