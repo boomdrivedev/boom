@@ -32,7 +32,7 @@ use crate::{repository, sign};
 /// rule set it judges by. An entry that names no rule set was written
 /// under rule set 0: the rules that each boom held before entries named
 /// their rule set (an-entry-is-judged-by-the-rules-it-was-written-under).
-pub const RULES: u32 = 15;
+pub const RULES: u32 = 16;
 
 /// The rule set from which a narrative binds one level: the whole
 /// system, one repository or one context.
@@ -155,6 +155,13 @@ pub fn check_correlation(id: &str) -> Result<(), String> {
         ))
     }
 }
+
+/// The rule set from which a version of a context gives its testing tier,
+/// its planning tier or both (a-context-can-hold-its-own-planning-level).
+/// They are new fields of a version, so the rule for them is a new rule set
+/// (an-entry-is-judged-by-the-rules-it-was-written-under): before it, a
+/// proposal that gives a tier counts for nothing.
+pub const TIERS: u32 = 16;
 
 /// The rule set from which a draft that a newer draft superseded is not
 /// accepted, rejected or amended again (a-new-draft-replaces-the-one-before).
@@ -1062,6 +1069,7 @@ fn check(state: &State, entry: &Entry, signed: &str, proof: Proof<'_>) -> Result
     check_relationships_rule_set(entry)?;
     check_context_terms_rule_set(entry)?;
     check_correlation_of(entry)?;
+    check_tiers_rule_set(entry)?;
     check_form(&entry.act)?;
     check_outline_holds(entry)?;
     if let Act::Other { act, .. } = &entry.act {
@@ -1207,6 +1215,18 @@ fn check_correlation_of(entry: &Entry) -> Result<(), String> {
         ));
     }
     check_correlation(id)
+}
+
+/// A version of a context gives its tiers from rule set [`TIERS`]: a
+/// proposal of an earlier rule set that gives one counts for nothing.
+fn check_tiers_rule_set(entry: &Entry) -> Result<(), String> {
+    match &entry.act {
+        Act::Proposed { claim, .. } if entry.rules < TIERS && claim.gives_a_tier() => Err(format!(
+            "a context gives its tiers from rule set {TIERS}: this one is of rule set {}",
+            entry.rules
+        )),
+        _ => Ok(()),
+    }
 }
 
 /// What a signed act of rule set 2 links holds: its `read_up_to` names an

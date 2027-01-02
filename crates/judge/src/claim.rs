@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::relationship::Relationship;
+use crate::tier::{PlanningTier, TestingTier, Tier};
 
 /// The kind of a claim, fixed with its name at its first proposal. With
 /// the feature `clap`, boom's command line takes it as an argument.
@@ -277,6 +278,23 @@ pub struct Proposal {
     /// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
+    /// For a context, its testing tier, set by itself; written only where
+    /// it gives one, and only from rule set 16
+    /// (a-context-can-hold-its-own-planning-level).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::entry::present"
+    )]
+    pub testing_tier: Option<TestingTier>,
+    /// For a context, its planning tier, set by itself; written only where
+    /// it gives one, and only from rule set 16.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::entry::present"
+    )]
+    pub planning_tier: Option<PlanningTier>,
 }
 
 /// The accepted version of another claim that a version supersedes, and
@@ -647,8 +665,9 @@ pub fn once<T: PartialEq + Clone>(edges: &[T]) -> Vec<T> {
 /// The content a version is the fingerprint of, in the order it is
 /// written: its history, a term's repository or its context, by name, a
 /// term's old words, the globs of a context and its edges, a narrative's images, the claim it
-/// supersedes, the intent versions it came from, and how the two contexts
-/// of a relationship relate last,
+/// supersedes, the intent versions it came from, how the two contexts of a
+/// relationship relate, and the testing tier and the planning tier of a
+/// context last,
 /// each only where present, so a version with none keeps the fingerprint
 /// it had before they were.
 #[derive(Serialize)]
@@ -693,6 +712,10 @@ struct Content<'a> {
     intents: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
     relationship: Option<&'a Relationship>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    testing_tier: Option<TestingTier>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    planning_tier: Option<PlanningTier>,
 }
 
 impl Proposal {
@@ -737,6 +760,8 @@ impl Proposal {
             supersedes: None,
             intents: Vec::new(),
             relationship: None,
+            testing_tier: None,
+            planning_tier: None,
         };
         proposal.version = proposal.fingerprint(None);
         proposal
@@ -776,6 +801,24 @@ impl Proposal {
         proposal
     }
 
+    /// The version of a context with the tiers that it gives, each by
+    /// itself, and its fingerprint with them.
+    pub fn giving_tiers(
+        mut self,
+        testing: Option<TestingTier>,
+        planning: Option<PlanningTier>,
+    ) -> Proposal {
+        self.testing_tier = testing;
+        self.planning_tier = planning;
+        self.version = self.fingerprint(None);
+        self
+    }
+
+    /// Whether the version gives a testing tier or a planning tier.
+    pub fn gives_a_tier(&self) -> bool {
+        self.testing_tier.is_some() || self.planning_tier.is_some()
+    }
+
     /// The first 12 hexadecimal characters of the SHA-256 of its kind,
     /// name, statement, scenarios, body's fingerprint, base and, where
     /// it has them, its history, the repository or the context of a term,
@@ -783,8 +826,8 @@ impl Proposal {
     /// words of a term, the globs of a context, its edges `source`, `changes`, `origin` and `includes`, the answers
     /// and the images of a narrative, the view and the narratives of an outline, its
     /// cause, the claim it supersedes with its reason, the intent
-    /// versions it came from, and how the two contexts of a relationship
-    /// relate.
+    /// versions it came from, how the two contexts of a relationship
+    /// relate, and the two tiers of a context.
     pub fn fingerprint(&self, binding: Option<&Binding>) -> String {
         let content = serde_json::to_string(&Content {
             kind: self.kind,
@@ -810,6 +853,8 @@ impl Proposal {
             supersedes: self.supersedes.as_ref(),
             intents: &self.intents,
             relationship: self.relationship.as_ref(),
+            testing_tier: self.testing_tier,
+            planning_tier: self.planning_tier,
         })
         .expect("a version's content is JSON");
         crate::sha256_hex(content.as_bytes())[..12].to_owned()
@@ -826,7 +871,8 @@ impl Proposal {
     /// entry binds, or the whole system where they are none
     /// ([`Binding::of_term`]), and only a term replaces words. A context owns one glob at least, each one time and
     /// sorted, and binds the repositories of its globs; only a context
-    /// owns globs. A narrative has no scenarios and no history, and only a
+    /// owns globs, and only a context gives a testing tier or a planning
+    /// tier. A narrative has no scenarios and no history, and only a
     /// narrative includes claims and answers notes. Only an invariant, a
     /// decision or an assumption with no history supersedes another claim,
     /// with a reason of one line where it gives one.
@@ -858,6 +904,8 @@ impl Proposal {
             return Err("a narrative has no scenarios and no history".to_owned());
         }
         self.check_paths(repositories)?;
+        self.check_tier(self.testing_tier)?;
+        self.check_tier(self.planning_tier)?;
         self.check_edges()?;
         self.check_narrative()?;
         check_images(&self.images)?;
@@ -915,6 +963,14 @@ impl Proposal {
             ));
         }
         Ok(())
+    }
+
+    /// A tier is a context's alone.
+    fn check_tier<T: Tier>(&self, tier: Option<T>) -> Result<(), String> {
+        if tier.is_none() || self.kind == Kind::Context {
+            return Ok(());
+        }
+        Err(only_a_context_gives::<T>(&self.name, self.kind))
     }
 
     /// The form of its edges: each edge to a claim `<name>@<version>` of
@@ -1157,6 +1213,17 @@ impl Proposal {
 /// The words of a refusal of a relationship that names an elaboration.
 pub const NO_ELABORATION: &str =
     "a relationship names no elaboration as its origin: it names a file or a commit";
+
+/// The words of a refusal of the tier `T` on the claim `name`, of a kind
+/// that is no context.
+pub fn only_a_context_gives<T: Tier>(name: &str, kind: Kind) -> String {
+    format!(
+        "only a context gives a {}: {name} is {} {}",
+        T::WORDS,
+        article(kind),
+        kind.as_str()
+    )
+}
 
 /// The article of a kind's name, `an invariant` or `a term`.
 pub fn article(kind: Kind) -> &'static str {
@@ -1946,6 +2013,95 @@ mod tests {
             let written = serde_json::to_string(&version).unwrap();
             assert!(!written.contains("intents"), "{written}");
         }
+    }
+
+    /// The context `payments` of the published examples of `v8.Proposed`,
+    /// with the tiers given.
+    fn payments(testing: Option<TestingTier>, planning: Option<PlanningTier>) -> Proposal {
+        Proposal::context(
+            "payments",
+            "Payments charges a customer's card and refunds it.",
+            None,
+            None,
+            &["shop:src/payments/**".to_owned()],
+        )
+        .giving_tiers(testing, planning)
+    }
+
+    #[test]
+    fn a_contexts_tiers_give_the_version_of_the_published_example() {
+        let both = payments(Some(TestingTier::Critical), Some(PlanningTier::Manual));
+        assert_eq!(both.version, "009eda12381d");
+        assert_eq!(both.check(&["shop".to_owned()], &[]), Ok(()));
+        let written = serde_json::to_string(&both).unwrap();
+        assert!(
+            written.ends_with(r#""testing_tier":"critical","planning_tier":"manual"}"#),
+            "{written}"
+        );
+        assert_eq!(serde_json::from_str::<Proposal>(&written).unwrap(), both);
+    }
+
+    #[test]
+    fn a_contexts_tiers_are_part_of_its_content() {
+        let mut versions: Vec<String> = [
+            payments(None, None),
+            payments(None, Some(PlanningTier::None)),
+            payments(Some(TestingTier::Low), None),
+            payments(Some(TestingTier::Low), Some(PlanningTier::None)),
+        ]
+        .map(|version| version.version)
+        .into();
+        versions.sort();
+        versions.dedup();
+        assert_eq!(versions.len(), 4, "{versions:?}");
+    }
+
+    /// `ledger-core` as boom computed its fingerprint before contexts gave
+    /// tiers.
+    #[test]
+    fn a_contexts_tiers_left_out_keep_its_fingerprint() {
+        let context = before_intents().remove(4);
+        assert_eq!(context.kind, Kind::Context);
+        assert_eq!(context.version, "b33f57692eec");
+        let again = context.clone().giving_tiers(None, None);
+        assert_eq!(again, context);
+        assert!(!serde_json::to_string(&again).unwrap().contains("tier"));
+    }
+
+    #[test]
+    fn a_contexts_tiers_are_no_other_kinds() {
+        let mut kinds = Vec::new();
+        for version in before_intents() {
+            if version.kind == Kind::Context {
+                continue;
+            }
+            kinds.push(version.kind);
+            let bound: Vec<String> = match version.kind {
+                Kind::Term => vec!["boom".to_owned()],
+                _ => Vec::new(),
+            };
+            let binding =
+                (version.kind == Kind::Term).then(|| Binding::Repository("boom".to_owned()));
+            for (testing, planning, words) in [
+                (Some(TestingTier::Low), None, "testing tier"),
+                (None, Some(PlanningTier::Auto), "planning tier"),
+            ] {
+                let mut given = version.clone();
+                given.testing_tier = testing;
+                given.planning_tier = planning;
+                given.version = given.fingerprint(binding.as_ref());
+                assert_eq!(
+                    given.check(&bound, &[]),
+                    Err(format!(
+                        "only a context gives a {words}: {} is {} {}",
+                        given.name,
+                        article(given.kind),
+                        given.kind.as_str()
+                    ))
+                );
+            }
+        }
+        assert_eq!(kinds.len(), 6, "{kinds:?}");
     }
 
     /// The same words with one more intent give another version: the

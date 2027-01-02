@@ -783,6 +783,22 @@ describe("the WebAssembly judge", () => {
     expect(page.unnamed).toEqual([]);
   });
 
+  test("gives both tiers and the lighter tier on the page of the context that waits of the example tiers", () => {
+    const example = examples.find((one) => one.name === "tiers");
+    const { version } = example.tables.versions.find(
+      (row) => row.name === "payments" && row.status === "proposed",
+    );
+    const db = loaded(example.events);
+    const page = JSON.parse(judge.narrative("payments", version, address, reader(db)));
+    db.close();
+    expect(page.testing_tier).toBe("standard");
+    expect(page.planning_tier).toBe("manual");
+    expect(page.lighter).toEqual([
+      { tier: "testing_tier", glob: "shop:src/payments/**", from: "critical", to: "standard" },
+    ]);
+    expect(example.pages).toContainEqual(page);
+  });
+
   test("gives null for a version that no claim of the example has", () => {
     const example = examples.find((one) => one.name === "narratives");
     const db = loaded(example.events);

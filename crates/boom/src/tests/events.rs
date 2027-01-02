@@ -1333,6 +1333,7 @@ impl Seeded {
 
     fn proposal(&mut self) -> boom::claim::Proposal {
         use boom::claim::{Answer, History, HistoryStatus, Kind, Proposal, Supersession};
+        use boom::tier::{PlanningTier, TestingTier, Tier as _};
         let kinds = [
             Kind::Invariant,
             Kind::Decision,
@@ -1350,6 +1351,12 @@ impl Seeded {
         ];
         let kind = kinds[self.below(kinds.len() as u64) as usize];
         let relates = kind == Kind::Relationship;
+        // Only a context gives a tier.
+        let [testing_tier, planning_tier] =
+            [TestingTier::ALL.len(), PlanningTier::ALL.len()].map(|tiers| {
+                self.some(|s| s.below(tiers as u64) as usize)
+                    .filter(|_| kind == Kind::Context)
+            });
         let mut proposal = Proposal {
             name: self.kebab(),
             kind,
@@ -1382,9 +1389,12 @@ impl Seeded {
             }),
             intents: self.list(Self::edge),
             relationship: relates.then(|| self.relationship()),
+            testing_tier: testing_tier.map(|at| TestingTier::ALL[at]),
+            planning_tier: planning_tier.map(|at| PlanningTier::ALL[at]),
         };
-        if relates {
-            // A relationship is a `v8.Proposed` alone, whose claim gives
+        if relates || proposal.gives_a_tier() {
+            // A relationship and a version that gives a tier are a
+            // `v8.Proposed` alone, whose claim gives
             // `supersedes` as a list and names no elaboration.
             proposal.supersedes = None;
             proposal
@@ -1693,8 +1703,8 @@ fn without_nulls(value: &mut Value) {
 
 /// The names of the events whose definition holds `entry`, the oldest
 /// version first. A version that names its intents is no `v1.Proposed`, one
-/// with a correlation id neither that nor a `v5.Proposed`, a relationship is
-/// a `v8.Proposed` alone, a version whose origin is an elaboration is
+/// with a correlation id neither that nor a `v5.Proposed`, a relationship
+/// and a version that gives a tier are a `v8.Proposed` alone, a version whose origin is an elaboration is
 /// neither a `v7.Proposed` nor a `v8.Proposed`, and one that supersedes a
 /// claim is no `v8.Proposed`.
 fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
@@ -1705,15 +1715,17 @@ fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
             boom::entry::Act::Proposed {
                 claim, correlation, ..
             } => {
-                let relates = claim.relationship.is_some();
+                let of_version_8 = claim.relationship.is_some() || claim.gives_a_tier();
                 let elaborates = claim
                     .origin
                     .iter()
                     .any(|origin| matches!(origin, boom::claim::Origin::Elaboration { .. }));
                 match *name {
-                    "v1.Proposed" => !relates && claim.intents.is_empty() && correlation.is_none(),
-                    "v5.Proposed" => !relates && correlation.is_none(),
-                    "v7.Proposed" => !relates && !elaborates,
+                    "v1.Proposed" => {
+                        !of_version_8 && claim.intents.is_empty() && correlation.is_none()
+                    }
+                    "v5.Proposed" => !of_version_8 && correlation.is_none(),
+                    "v7.Proposed" => !of_version_8 && !elaborates,
                     "v8.Proposed" => claim.supersedes.is_none() && !elaborates,
                     other => unreachable!("{other} holds no proposal"),
                 }
@@ -1723,12 +1735,66 @@ fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
         .collect()
 }
 
+/// Each pair of what a context can give of its two tiers, each of the
+/// three words of a tier or none, written by boom's own writer: a pair
+/// with a tier is a `v8.Proposed`, the pair with none is not, and each
+/// signed part holds to the definition of its event's entry.
+fn contexts_with_each_tier(seeded: &mut Seeded) {
+    use boom::tier::{PlanningTier, TestingTier, Tier as _};
+    let testing = [None].into_iter().chain(TestingTier::ALL.map(Some));
+    for testing in testing {
+        for planning in [None].into_iter().chain(PlanningTier::ALL.map(Some)) {
+            for intents in [Vec::new(), vec![seeded.edge()]] {
+                let named = !intents.is_empty();
+                let globs = [format!("{}:src/**", seeded.kebab())];
+                let mut claim = boom::claim::Proposal::context(
+                    &seeded.kebab(),
+                    &seeded.words(),
+                    None,
+                    None,
+                    &globs,
+                );
+                claim.intents = intents;
+                let claim = claim.giving_tiers(testing, planning);
+                let entry = boom::entry::Entry {
+                    at: 1_763_424_600,
+                    rules: boom::judge::RULES,
+                    read: None,
+                    actor: seeded.actor(),
+                    act: boom::entry::Act::Proposed {
+                        claim: Box::new(claim),
+                        imported: None,
+                        attach: None,
+                        correlation: None,
+                    },
+                };
+                let signed = entry.signed_part();
+                let event = boom::entry::Event::of(&signed, None, &[]);
+                let expected = match (testing.is_some() || planning.is_some(), named) {
+                    (true, _) => "v8.Proposed",
+                    (false, true) => "v5.Proposed",
+                    (false, false) => "v1.Proposed",
+                };
+                assert_eq!(event.name, expected, "{signed}");
+                assert_eq!(event.check(&entry), Ok(()), "{signed}");
+                assert_eq!(
+                    boom::entry::held_to_definition(&event.name, &signed),
+                    Ok(()),
+                    "{signed}"
+                );
+                assert_eq!(boom::entry::Entry::parse(&signed), Ok(entry));
+            }
+        }
+    }
+}
+
 /// Entries of each act, written by boom's own writer from a seed, each
 /// field that may be left out both written and left out, each form of actor, origin and accept,
 /// and each signed part holds to the definition of the entry of each of
 /// its act's events: an accept to `accepted_entry` of version 1 and of
 /// version 2, which the cloud writes, a reject to `rejected_entry` of
-/// each, a relationship to `proposed_entry` of version 8 alone, another
+/// each, a relationship, and a context that gives a tier, to
+/// `proposed_entry` of version 8 alone, another
 /// proposal with no correlation id to that of version 5, and of version 1
 /// where its claim names no intent, a proposal with an id or with none to
 /// that of version 7 where it names no elaboration, and of version 8 where
@@ -1737,6 +1803,7 @@ fn events_holding(entry: &boom::entry::Entry) -> Vec<&'static str> {
 #[test]
 fn every_entry_that_boom_writes() {
     let mut seeded = Seeded(0x0b00_6e17);
+    contexts_with_each_tier(&mut seeded);
     let mut written: std::collections::BTreeMap<String, std::collections::BTreeSet<String>> =
         std::collections::BTreeMap::new();
     let mut all: std::collections::BTreeMap<&str, std::collections::BTreeSet<String>> =
@@ -1840,8 +1907,6 @@ fn every_entry_that_boom_writes() {
         ("v7.Proposed", "/claim/upstream"),
         ("v7.Proposed", "/claim/downstream"),
         ("v7.Proposed", "/claim/terms"),
-        ("v8.Proposed", "/claim/testing_tier"),
-        ("v8.Proposed", "/claim/planning_tier"),
         ("v8.Proposed", "/claim/supersedes"),
     ];
     let empty = std::collections::BTreeSet::new();
@@ -2285,7 +2350,7 @@ fn each_refusal_of_a_signed_parts_form() {
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
-/// A proposal of an invariant by an agent, of rule set 10, whose claim
+/// A proposal of an invariant by an agent, of the newest rule set, whose claim
 /// names `intents`.
 fn naming_intents(intents: &[String]) -> boom::entry::Entry {
     let mut claim = boom::claim::Proposal::new(
@@ -2330,6 +2395,140 @@ fn a_version_that_names_its_intents_in_version_1() {
         reason.contains("a version that names its intents is a v5.Proposed"),
         "{reason}"
     );
+}
+
+/// The one event that `boom propose context payments` with `extra` adds to
+/// the store: its name and its signed part.
+fn payments_proposed(place: &super::support::Place, extra: &[&str]) -> (String, Value) {
+    let before = events_of(place).len();
+    let mut args = vec![
+        "propose",
+        "context",
+        "payments",
+        "Payments charges a customer's card and refunds it.",
+        "--path",
+        "shop:src/payments/**",
+    ];
+    args.extend(extra);
+    args.extend(["--provenance", "run-1"]);
+    place.json(&args);
+    let mut events = events_of(place);
+    assert_eq!(events.len(), before + 1);
+    let (_, name, args) = events.pop().unwrap();
+    let signed = args["signed"].as_str().unwrap();
+    assert_eq!(boom::entry::held_to_definition(&name, signed), Ok(()));
+    (name, serde_json::from_str(signed).unwrap())
+}
+
+/// A context proposed with a tier is one new event, a `v8.Proposed` whose
+/// signed part holds to version 8's `proposed_entry`.
+#[test]
+fn version_8_a_context_with_a_tier() {
+    let place = super::support::Place::new();
+    place.made();
+    let (name, signed) = payments_proposed(&place, &["--planning-tier", "auto"]);
+    assert_eq!(name, "v8.Proposed");
+    assert_eq!(signed["claim"]["planning_tier"], "auto");
+    assert_eq!(place.log().pop().unwrap()["counted"], true);
+}
+
+/// A context proposed with a tier and an intent is one new `v8.Proposed`,
+/// which holds both.
+#[test]
+fn version_8_a_context_with_a_tier_and_its_intents() {
+    let place = super::support::Place::new();
+    place.made();
+    place.json(&[
+        "intent",
+        "propose",
+        "orders-ship-in-a-day",
+        "Each order ships in a day.",
+        "--provenance",
+        "run-1",
+    ]);
+    let (name, signed) = payments_proposed(
+        &place,
+        &["--testing-tier", "low", "--intent", "orders-ship-in-a-day"],
+    );
+    assert_eq!(name, "v8.Proposed");
+    assert_eq!(signed["claim"]["testing_tier"], "low");
+    assert_eq!(signed["claim"]["intents"].as_array().unwrap().len(), 1);
+    assert_eq!(place.log().pop().unwrap()["counted"], true);
+}
+
+/// A context proposed with no tier and no intent stays a `v1.Proposed`.
+#[test]
+fn version_8_a_context_with_no_tier() {
+    let place = super::support::Place::new();
+    place.made();
+    let (name, signed) = payments_proposed(&place, &[]);
+    assert_eq!(name, "v1.Proposed");
+    assert!(!signed.to_string().contains("tier"), "{signed}");
+}
+
+/// A `v1.Proposed`, and a `v5.Proposed`, of a context whose claim holds a
+/// tier, committed by another program, counts for nothing: a version that
+/// gives a tier is a `v8.Proposed`.
+#[test]
+fn version_8_a_tier_in_version_1() {
+    let place = super::support::Place::new();
+    place.made();
+    let mut entry = naming_intents(&[]);
+    entry.act = boom::entry::Act::Proposed {
+        claim: Box::new(
+            boom::claim::Proposal::context(
+                "payments",
+                "Payments charges a card.",
+                None,
+                None,
+                &["shop:src/payments/**".to_owned()],
+            )
+            .giving_tiers(Some(boom::tier::TestingTier::Low), None),
+        ),
+        imported: None,
+        attach: Some(boom::entry::Attach {
+            repositories: vec!["shop".to_owned()],
+            contexts: Vec::new(),
+        }),
+        correlation: None,
+    };
+    let signed = entry.signed_part();
+    for name in ["v1.Proposed", "v5.Proposed"] {
+        let logged = committed_by_another_program(&place, name, &signed);
+        assert_eq!(logged["counted"], false, "{logged}");
+        let reason = logged["reason"].as_str().unwrap();
+        assert!(
+            reason.contains("a version that gives a tier is a v8.Proposed"),
+            "{reason}"
+        );
+    }
+    let logged = committed_by_another_program(&place, "v8.Proposed", &signed);
+    assert_eq!(logged["counted"], true, "{logged}");
+}
+
+/// Where a store speaks version 1 alone, a context with a tier is
+/// refused, naming its event, and the store holds the same events.
+#[test]
+fn a_tier_where_the_store_does_not_speak_version_8() {
+    let mut place = super::support::Place::new();
+    place.made();
+    place.env.store_speaks = super::support::SPEAKS_1;
+    let before = events_of(&place);
+    let outcome = place.run(&[
+        "propose",
+        "context",
+        "payments",
+        "Payments charges a card.",
+        "--path",
+        "shop:src/payments/**",
+        "--testing-tier",
+        "low",
+        "--provenance",
+        "run-1",
+    ]);
+    assert_ne!(outcome.code, 0, "{outcome:?}");
+    assert!(outcome.stderr.contains("v8.Proposed"), "{outcome:?}");
+    assert_eq!(events_of(&place), before);
 }
 
 /// A `v1.Proposed` event whose claim holds a field `colour`, and whose
@@ -2635,17 +2834,73 @@ fn version_7_an_id_out_of_its_length() {
     }
 }
 
-/// A `v8.Proposed` of a context that names a testing tier counts for
-/// nothing, and so does one that names a planning tier.
+/// The context `payments` as [`of_version_8`] gives it, of the rule set
+/// `rules`, whose claim holds `word` in `tier`, and its version, the
+/// fingerprint of its content with the tier.
+fn with_a_tier(rules: u32, tier: &str, word: &str) -> (Value, String) {
+    let mut signed = of_version_8(boom::claim::Kind::Context, "payments");
+    signed["rules"] = json!(rules);
+    signed["claim"][tier] = json!(word);
+    let mut entry = Entry::parse(&signed.to_string()).unwrap();
+    let Act::Proposed { claim, .. } = &mut entry.act else {
+        unreachable!("a proposal");
+    };
+    claim.version = claim.fingerprint(None);
+    let version = claim.version.clone();
+    (serde_json::from_str(&entry.signed_part()).unwrap(), version)
+}
+
+/// A `v8.Proposed` of a context of rule set 16 that names a testing tier
+/// counts, and so does one that names a planning tier: `boom show` gives
+/// the tier that each names, and null for the other.
 #[test]
 fn version_8_a_contexts_testing_tier_and_planning_tier() {
-    let context = of_version_8(boom::claim::Kind::Context, "payments");
-    let mut testing = context.clone();
-    testing["claim"]["testing_tier"] = json!("critical");
-    no_v8(&testing, "this boom reads no testing tier");
-    let mut planning = context;
-    planning["claim"]["planning_tier"] = json!("manual");
-    no_v8(&planning, "this boom reads no planning tier");
+    for (tier, word, other) in [
+        ("testing_tier", "critical", "planning_tier"),
+        ("planning_tier", "manual", "testing_tier"),
+    ] {
+        let (signed, version) = with_a_tier(16, tier, word);
+        let (place, logged) = alone_in("v8.Proposed", &signed);
+        assert_eq!(logged["counted"], true, "{logged}");
+        let shown = place.show(&format!("payments@{version}"));
+        assert_eq!(shown["status"], "proposed", "{shown}");
+        assert_eq!(shown[tier], word, "{shown}");
+        assert_eq!(shown[other], Value::Null, "{shown}");
+    }
+}
+
+/// A `v8.Proposed` of a context of rule set 15 that names either tier
+/// counts for nothing, and one that names none counts.
+#[test]
+fn version_8_a_tier_of_rule_set_15() {
+    for (tier, word) in [("testing_tier", "critical"), ("planning_tier", "manual")] {
+        let (signed, _) = with_a_tier(15, tier, word);
+        no_v8(&signed, "a context gives its tiers from rule set 16");
+    }
+    let mut signed = of_version_8(boom::claim::Kind::Context, "payments");
+    signed["rules"] = json!(15);
+    let (_, logged) = alone_in("v8.Proposed", &signed);
+    assert_eq!(logged["counted"], true, "{logged}");
+}
+
+/// A `v8.Proposed` of a context whose tier is null, or a word that is no
+/// tier, counts for nothing.
+#[test]
+fn version_8_a_tier_that_is_none() {
+    for tier in ["testing_tier", "planning_tier"] {
+        for given in [Value::Null, json!("strict")] {
+            let mut signed = of_version_8(boom::claim::Kind::Context, "payments");
+            signed["rules"] = json!(16);
+            signed["claim"][tier] = given;
+            let place = super::support::Place::new();
+            place.made();
+            let mut event = boom::entry::Event::of(&signed.to_string(), None, &[]);
+            event.name = "v8.Proposed".to_owned();
+            place.brought(&[(event.name.as_str(), event.args())]);
+            let logged = place.log().pop().unwrap();
+            assert_eq!(logged["counted"], false, "{logged}");
+        }
+    }
 }
 
 /// A `v8.Proposed` of an invariant whose `supersedes` names two claims

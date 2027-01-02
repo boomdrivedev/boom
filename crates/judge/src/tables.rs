@@ -2368,6 +2368,8 @@ fn short_proposal(row: &Row, claim: &Claim, version: String) -> Result<Proposal,
         supersedes: None,
         intents: Vec::new(),
         relationship: None,
+        testing_tier: None,
+        planning_tier: None,
     })
 }
 

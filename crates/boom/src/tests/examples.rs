@@ -1288,6 +1288,11 @@ pub fn scenarios() -> Vec<Scenario> {
         name: "stopped-by-rule-set",
         description: "A log whose tables stop before an entry of a rule set that boom does not know: a person registered and an agent's invariant, then an agent's invariant of rule set 99, and another invariant after it. Each table and each other part is that of the events before the entry of rule set 99.",
         run: stopped_by_rule_set,
+    },
+    Scenario {
+        name: "tiers",
+        description: "The tiers of contexts: an accepted context that gives both, one that gives its testing tier alone and one that gives neither, a version of the first that waits, gives its path a lighter testing tier and holds a note, and a version of rule set 15 that gives a tier, which counts for nothing.",
+        run: tiers,
     }]
 }
 
@@ -2715,6 +2720,84 @@ fn starts(place: &Place) -> &'static str {
             .sign_with(Path::new(&ada), "boom", signed.as_bytes());
         place.synced_by_hand(&[boom::entry::Event::of(signed, Some(&signature), &[])]);
     }
+    "ada"
+}
+
+/// The example `tiers`: ada accepts the context `payments` with both tiers,
+/// `billing` with a testing tier and `search` with neither; an agent
+/// proposes a version of `payments` with a lighter testing tier, which
+/// waits with ada's note on its statement; and another program commits a
+/// tier of rule set 15, which counts for nothing
+/// (a-context-can-hold-its-own-planning-level).
+fn tiers(place: &Place) -> &'static str {
+    let ada = place.made();
+    let context = |name: &str, statement: &str, extra: &[&str]| {
+        let glob = format!("shop:src/{name}/**");
+        let mut args = vec!["propose", "context", name, statement, "--path", &glob];
+        args.extend(extra);
+        args.extend(["--provenance", "run-1"]);
+        version(&ran(place, &args))
+    };
+    let statement = "Payments charges a customer's card and refunds it.";
+    let payments = context(
+        "payments",
+        statement,
+        &["--testing-tier", "critical", "--planning-tier", "manual"],
+    );
+    place.accepted("payments", &payments, &ada);
+    let billing = context(
+        "billing",
+        "Billing issues the invoices.",
+        &["--testing-tier", "standard"],
+    );
+    place.accepted("billing", &billing, &ada);
+    let search = context("search", "Search finds the shop's goods.", &[]);
+    place.accepted("search", &search, &ada);
+    let waits = context(
+        "payments",
+        statement,
+        &[
+            "--testing-tier",
+            "standard",
+            "--planning-tier",
+            "manual",
+            "--amends",
+            &payments,
+        ],
+    );
+    place.noted(
+        &format!("payments@{waits}"),
+        0,
+        "Say why a refund needs fewer tests now.",
+    );
+    // A tier of rule set 15, before a context gave one.
+    let entry = boom::entry::Entry {
+        at: 1_763_424_000,
+        rules: boom::judge::TIERS - 1,
+        read: None,
+        actor: boom::entry::Actor::Agent {
+            provenance: "run-2".to_owned(),
+        },
+        act: boom::entry::Act::Proposed {
+            claim: Box::new(
+                boom::claim::Proposal::context(
+                    "shipping",
+                    "Shipping sends each parcel.",
+                    None,
+                    None,
+                    &["shop:src/shipping/**".to_owned()],
+                )
+                .giving_tiers(None, Some(boom::tier::PlanningTier::Auto)),
+            ),
+            imported: None,
+            attach: Some(boom::entry::Attach {
+                repositories: vec!["shop".to_owned()],
+                contexts: Vec::new(),
+            }),
+            correlation: None,
+        },
+    };
+    place.commit_by_hand(&[boom::entry::Event::of(&entry.signed_part(), None, &[])]);
     "ada"
 }
 
@@ -4523,6 +4606,92 @@ fn context_terms_not_held(examples: &[(String, Value)]) -> Vec<String> {
     .collect()
 }
 
+/// Whether the claim of `signed`, the signed part of a proposal, gives its
+/// testing tier and its planning tier.
+fn tiers_given(signed: &Value) -> (bool, bool) {
+    let claim = &signed["claim"];
+    (
+        claim["testing_tier"].is_string(),
+        claim["planning_tier"].is_string(),
+    )
+}
+
+/// What the examples hold of a context's tiers.
+#[derive(Default)]
+struct TiersHeld {
+    /// Whether an accepted context gives both tiers.
+    both: bool,
+    /// Whether a context that counts gives one tier.
+    one: bool,
+    /// Whether a context that counts gives no tier.
+    neither: bool,
+    /// Whether a page gives a lighter tier.
+    lighter: bool,
+    /// Whether a proposal that gives a tier counts for nothing.
+    uncounted: bool,
+}
+
+impl TiersHeld {
+    /// Reads the proposals and the pages of `example`.
+    fn read(&mut self, example: &Value) {
+        let counted = counted_of(example);
+        let accepted = |name: &Value, version: &Value| {
+            example["tables"]["versions"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|row| {
+                    row["name"] == *name
+                        && row["version"] == *version
+                        && row["status"] == "accepted"
+                })
+        };
+        for event in example["events"].as_array().into_iter().flatten() {
+            let signed = signed_of(event);
+            if signed["act"] != "proposed" {
+                continue;
+            }
+            let given = tiers_given(&signed);
+            if !counted.contains(&event["number"].as_u64().unwrap_or_default()) {
+                self.uncounted |= event["name"] == "v8.Proposed" && given != (false, false);
+                continue;
+            }
+            let claim = &signed["claim"];
+            if claim["kind"] != "context" {
+                continue;
+            }
+            match given {
+                (true, true) => self.both |= accepted(&claim["name"], &claim["version"]),
+                (false, false) => self.neither = true,
+                _ => self.one = true,
+            }
+        }
+        for page in example["pages"].as_array().into_iter().flatten() {
+            self.lighter |= page["lighter"]
+                .as_array()
+                .is_some_and(|lighter| !lighter.is_empty());
+        }
+    }
+
+    /// What no example holds of a context's tiers, in words.
+    fn not_held(&self) -> Vec<String> {
+        [
+            (self.both, "an accepted context that gives both tiers"),
+            (self.one, "a context that gives one tier"),
+            (self.neither, "a context that gives neither tier"),
+            (self.lighter, "a page that gives a lighter tier"),
+            (
+                self.uncounted,
+                "a proposal that gives a tier and counts for nothing",
+            ),
+        ]
+        .into_iter()
+        .filter(|(held, _)| !held)
+        .map(|(_, words)| words.to_owned())
+        .collect()
+    }
+}
+
 pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     use std::collections::BTreeSet;
     let kinds_of_claims = kinds_of(examples);
@@ -4557,6 +4726,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut removed_key_act = false;
     let mut correlated = false;
     let mut levels = Levels::default();
+    let mut tiers = TiersHeld::default();
     let mut intent_states = BTreeSet::new();
     let mut reopened = false;
     let mut superseded_intent = false;
@@ -4564,6 +4734,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     let mut uncounted_intent = false;
     for (_, example) in examples {
         levels.read(example);
+        tiers.read(example);
         for row in example["tables"]["intents"]
             .as_array()
             .into_iter()
@@ -4829,6 +5000,7 @@ pub fn not_held(examples: &[(String, Value)]) -> Vec<String> {
     missing.extend(relationships_not_held(examples));
     missing.extend(context_terms_not_held(examples));
     missing.extend(map_not_held(examples));
+    missing.extend(tiers.not_held());
     for (held, words) in [
         (diagram, "a diagram"),
         (image, "an image"),
@@ -4918,7 +5090,7 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 }
 
 /// Together, the examples hold each of the twenty-three events that boom
-/// reads, an entry of each rule set from 0 to 15, an intent in each of its six states, with
+/// reads, an entry of each rule set from 0 to 16, an intent in each of its six states, with
 /// a reopen that counts, each of the six acts on an intent as the judge
 /// writes it, a superseded version of an intent, a claim's
 /// version that names two intents and an entry of an intent that counts
@@ -4942,14 +5114,15 @@ fn map_not_held(examples: &[(String, Value)]) -> Vec<String> {
 /// claim at two levels, a proposed version, a claim that a narrative
 /// includes and a claim with an open note; a relationship of each form;
 /// each part of a term of a context, as [`context_terms_not_held`] names
-/// them; and each part of the context map, as [`map_not_held`] names them.
+/// them; each part of the context map, as [`map_not_held`] names them; and
+/// what [`TiersHeld`] holds of a context's tiers.
 ///
 /// With each `v2.Rejected` event taken out of every example, the check
 /// names the event `v2.Rejected`.
 #[test]
 fn what_the_examples_hold() {
     assert_eq!(boom::entry::EVENT_NAMES.len(), 23);
-    assert_eq!(boom::judge::RULES, 15);
+    assert_eq!(boom::judge::RULES, 16);
     let mut examples = examples();
     let missing = not_held(&examples);
     assert!(
@@ -5859,4 +6032,76 @@ fn the_intent_acts_of_the_example() {
         made.intent_head,
         events.last().unwrap()["number"].as_u64().unwrap()
     );
+}
+
+// The examples hold a context's tiers
+
+/// The example `tiers` holds an accepted context with both tiers, one with
+/// one and one with neither, the page of a version that waits, whose
+/// `lighter` names its one glob, and an uncounted `v8.Proposed` whose
+/// claim gives a tier.
+#[test]
+fn tiers_among_the_examples() {
+    let (_, example) = examples()
+        .into_iter()
+        .find(|(name, _)| name == "tiers")
+        .expect("examples/ holds tiers");
+    let accepted: std::collections::BTreeMap<String, (bool, bool)> = example["tables"]["versions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| row["status"] == "accepted")
+        .map(|row| {
+            let claim: Value = serde_json::from_str(row["proposal"].as_str().unwrap()).unwrap();
+            (
+                row["name"].as_str().unwrap().to_owned(),
+                tiers_given(&json!({ "claim": claim })),
+            )
+        })
+        .collect();
+    assert_eq!(accepted["payments"], (true, true));
+    assert_eq!(accepted["billing"], (true, false));
+    assert_eq!(accepted["search"], (false, false));
+    let lighter: Vec<&Value> = example["pages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|page| &page["lighter"])
+        .collect();
+    assert_eq!(
+        lighter,
+        [&json!([{
+            "tier": "testing_tier",
+            "glob": "shop:src/payments/**",
+            "from": "critical",
+            "to": "standard",
+        }])]
+    );
+    let counted = counted_of(&example);
+    let uncounted: Vec<&str> = example["events"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|event| !counted.contains(&event["number"].as_u64().unwrap()))
+        .map(|event| event["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(uncounted, ["v8.Proposed"]);
+    let mut held = TiersHeld::default();
+    held.read(&example);
+    assert_eq!(held.not_held(), Vec::<String>::new());
+}
+
+/// With the `lighter` of each page emptied, the check of what the examples
+/// hold names a page that gives a lighter tier.
+#[test]
+fn a_lighter_tier_that_no_example_holds() {
+    let mut examples = examples();
+    for (_, example) in &mut examples {
+        for page in example["pages"].as_array_mut().into_iter().flatten() {
+            if page.get("lighter").is_some() {
+                page["lighter"] = json!([]);
+            }
+        }
+    }
+    assert_eq!(not_held(&examples), ["a page that gives a lighter tier"]);
 }

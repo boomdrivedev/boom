@@ -29,6 +29,7 @@ use crate::relationship::{
 use crate::rules::Asked;
 use crate::sign::{self, Key, Keys, Signer};
 use crate::store::{self, Append, Location, Scope, Store, Written};
+use crate::tier::{self, PlanningTier, TestingTier, Tier};
 use crate::{batch, context, repository, settings, Failure};
 
 /// What a command reads from its process: the folders a store's path
@@ -297,6 +298,21 @@ enum Command {
         /// times. Only a context owns globs.
         #[arg(long = "path", value_name = "GLOB")]
         paths: Vec<String>,
+        /// For a context, its testing tier, which decides what each gate
+        /// asks, from the lightest to the strictest. It never comes from
+        /// the planning tier. A version that names none gives none, also
+        /// where the version it amends gave one, and the policy file's
+        /// tier then counts for its paths. Only a context gives a tier.
+        #[arg(long, value_name = "TIER")]
+        testing_tier: Option<TestingTier>,
+        /// For a context, its planning tier, from the lightest to the
+        /// strictest: no plan before a build, a plan that no person has to
+        /// read, or a plan that a person reads first. It never comes from
+        /// the testing tier. A version that names none gives none, also
+        /// where the version it amends gave one, and the policy file's
+        /// tier then counts for its paths. Only a context gives a tier.
+        #[arg(long, value_name = "TIER")]
+        planning_tier: Option<PlanningTier>,
         /// For a narrative, a claim it includes, `<name>` or
         /// `<name>@<version>` of a claim of the store; any number of times.
         /// A name stores its accepted version, or its newest where none is
@@ -2057,6 +2073,8 @@ fn execute(
             changes,
             origin,
             paths,
+            testing_tier,
+            planning_tier,
             includes,
             answers,
             view,
@@ -2082,6 +2100,8 @@ fn execute(
                 changes,
                 origin,
                 paths,
+                testing_tier,
+                planning_tier,
                 includes,
                 answers,
                 view,
@@ -3791,6 +3811,8 @@ struct Proposed {
     changes: Vec<String>,
     origin: Vec<String>,
     paths: Vec<String>,
+    testing_tier: Option<TestingTier>,
+    planning_tier: Option<PlanningTier>,
     includes: Vec<String>,
     answers: Vec<String>,
     view: Option<String>,
@@ -4529,6 +4551,8 @@ fn propose(
         }
         _ => {}
     }
+    check_tier_given(&proposed, proposed.testing_tier)?;
+    check_tier_given(&proposed, proposed.planning_tier)?;
     check_relating(&proposed)?;
     let declared = if !proposed.names_its_binding()
         && proposed.amends.is_none()
@@ -4718,7 +4742,8 @@ fn propose(
                 body_fingerprint.clone(),
                 proposed.amends.clone(),
                 &proposed.paths,
-            );
+            )
+            .giving_tiers(proposed.testing_tier, proposed.planning_tier);
         }
         if proposed.kind == Kind::Term {
             return Proposal::term(
@@ -4863,6 +4888,9 @@ fn propose(
     for glob in &proposal.paths {
         words.push_str(&format!("path: {glob}\n"));
     }
+    if proposal.kind == Kind::Context {
+        words.push_str(&tiers_words(proposal.testing_tier, proposal.planning_tier));
+    }
     words.push_str(&edges_words(
         &proposal.source,
         &proposal.changes,
@@ -4937,7 +4965,64 @@ fn propose(
         json["relationship"] = json!(relationship);
         json["line"] = json!(relationship.line());
     }
+    if let (Kind::Context, Some(object)) = (proposal.kind, json.as_object_mut()) {
+        insert_tiers(object, proposal.testing_tier, proposal.planning_tier);
+    }
     Ok(Answer { json, words })
+}
+
+/// Refuses the tier `given` on a kind that is no context, and beside an
+/// elaboration as the version's origin, which the event of a version that
+/// gives a tier does not hold.
+fn check_tier_given<T: Tier>(proposed: &Proposed, given: Option<T>) -> Result<(), Failure> {
+    if given.is_none() {
+        return Ok(());
+    }
+    if proposed.kind != Kind::Context {
+        return Err(Failure::refused(format!(
+            "only a context gives a {}: {} is proposed as {} {}, with {}",
+            T::WORDS,
+            proposed.name,
+            crate::claim::article(proposed.kind),
+            proposed.kind.as_str(),
+            T::FLAG
+        )));
+    }
+    if let Some(elaboration) = proposed
+        .origin
+        .iter()
+        .find(|origin| origin.starts_with(crate::claim::ELABORATION))
+    {
+        return Err(Failure::refused(format!(
+            "a version that gives a tier names no elaboration as its origin: {} is proposed with {} and --origin {elaboration}",
+            proposed.name,
+            T::FLAG
+        )));
+    }
+    Ok(())
+}
+
+/// The two tiers of a version of a context, one line each: its tier, or
+/// the policy file's where it gives none.
+fn tiers_words(testing: Option<TestingTier>, planning: Option<PlanningTier>) -> String {
+    format!(
+        "{}: {}\n{}: {}\n",
+        TestingTier::WORDS,
+        tier::words(testing),
+        PlanningTier::WORDS,
+        tier::words(planning)
+    )
+}
+
+/// Writes the two tiers of a version of a context into its JSON, each null
+/// where it gives none.
+fn insert_tiers(
+    object: &mut serde_json::Map<String, Value>,
+    testing: Option<TestingTier>,
+    planning: Option<PlanningTier>,
+) {
+    object.insert(TestingTier::FIELD.into(), tier::json_of(testing));
+    object.insert(PlanningTier::FIELD.into(), tier::json_of(planning));
 }
 
 /// A narrative's body as boom keeps it, and its images.
@@ -5196,6 +5281,8 @@ fn supersede(
         changes: Vec::new(),
         origin: Vec::new(),
         paths: Vec::new(),
+        testing_tier: None,
+        planning_tier: None,
         includes: Vec::new(),
         answers: given.answers.clone(),
         view: None,
@@ -6765,7 +6852,9 @@ fn actor_words(actor: &Actor) -> String {
     }
 }
 
-fn version_json(view: &store::VersionView) -> serde_json::Map<String, Value> {
+/// A version's fields as `boom show` gives them, of a claim of the kind
+/// `kind`: only a context's gives its tiers.
+fn version_json(view: &store::VersionView, kind: &str) -> serde_json::Map<String, Value> {
     // A person's reject and an author's withdrawal carry their reason;
     // every other decision is an accept, a record that came in as history
     // among them.
@@ -6779,6 +6868,9 @@ fn version_json(view: &store::VersionView) -> serde_json::Map<String, Value> {
     object.insert("repositories".into(), json!(view.repositories));
     object.insert("contexts".into(), json!(view.contexts));
     object.insert("paths".into(), json!(view.paths));
+    if kind == Kind::Context.as_str() {
+        insert_tiers(&mut object, view.testing_tier, view.planning_tier);
+    }
     object.insert("proposer".into(), json!(view.proposer));
     object.insert("proposed_in".into(), json!(view.proposed_in));
     object.insert("correlation".into(), json!(view.correlation));
@@ -6928,7 +7020,7 @@ fn show_in(
     object.insert("claim".into(), json!(claim.name));
     object.insert("kind".into(), json!(claim.kind));
     object.extend(binding_json(claim));
-    object.extend(version_json(view));
+    object.extend(version_json(view, &claim.kind));
     object.insert("statement".into(), json!(view.statement));
     let (relates, relationship_words) = relationship_shown(conn, view)?;
     object.extend(relates);
@@ -7033,6 +7125,9 @@ fn show_in(
     words.push_str(&binding_words);
     for glob in &view.paths {
         words.push_str(&format!("path: {glob}\n"));
+    }
+    if claim.kind == Kind::Context.as_str() {
+        words.push_str(&tiers_words(view.testing_tier, view.planning_tier));
     }
     if let Some(history) = &history {
         words.push_str(&format!("history: {}", history.status.as_str()));
@@ -7373,8 +7468,14 @@ fn bound_shown(conn: &dyn Db, claim: &store::ClaimView) -> Result<(Value, String
 /// The other versions of a claim as a tree by base, each amendment under
 /// the version it amends and the versions of one base newest first, one
 /// line pair each, indented by its depth.
-fn tree_words(others: &[&store::VersionView]) -> String {
-    fn under(others: &[&store::VersionView], base: Option<&str>, depth: usize, words: &mut String) {
+fn tree_words(others: &[&store::VersionView], context: bool) -> String {
+    fn under(
+        others: &[&store::VersionView],
+        context: bool,
+        base: Option<&str>,
+        depth: usize,
+        words: &mut String,
+    ) {
         let roots = |view: &&&store::VersionView| match base {
             None => view
                 .base
@@ -7390,11 +7491,16 @@ fn tree_words(others: &[&store::VersionView]) -> String {
                 view.statement,
                 context::binds_words(&view.repositories, &view.contexts)
             ));
-            under(others, Some(&view.version), depth + 1, words);
+            if context {
+                for line in tiers_words(view.testing_tier, view.planning_tier).lines() {
+                    words.push_str(&format!("{indent}  {line}\n"));
+                }
+            }
+            under(others, context, Some(&view.version), depth + 1, words);
         }
     }
     let mut words = String::new();
-    under(others, None, 0, &mut words);
+    under(others, context, None, 0, &mut words);
     words
 }
 
@@ -7481,6 +7587,9 @@ fn claim_shown(
     for glob in &newest.paths {
         words.push_str(&format!("path: {glob}\n"));
     }
+    if claim.kind == Kind::Context.as_str() {
+        words.push_str(&tiers_words(newest.testing_tier, newest.planning_tier));
+    }
     if !newest.replaces.is_empty() {
         words.push_str(&format!("replaces: {}\n", newest.replaces.join(", ")));
     }
@@ -7506,7 +7615,7 @@ fn claim_shown(
     }
     if !others.is_empty() {
         words.push_str("\nother versions:\n");
-        words.push_str(&tree_words(&others));
+        words.push_str(&tree_words(&others, claim.kind == Kind::Context.as_str()));
     }
     let (resting, resting_words) = resting_shown(conn, claim)?;
     words.push_str(&resting_words);
@@ -7540,7 +7649,7 @@ fn claim_shown(
     } else {
         None
     };
-    let mut newest_json = version_json(newest);
+    let mut newest_json = version_json(newest, &claim.kind);
     newest_json.insert("statement".into(), json!(newest.statement));
     newest_json.extend(relates);
     newest_json.insert("replaces".into(), json!(newest.replaces));
@@ -7549,7 +7658,7 @@ fn claim_shown(
     let versions: Vec<Value> = claim
         .versions
         .iter()
-        .map(|view| Value::Object(version_json(view)))
+        .map(|view| Value::Object(version_json(view, &claim.kind)))
         .collect();
     let mut object = serde_json::Map::new();
     object.insert("claim".into(), json!(claim.name));
@@ -8517,7 +8626,7 @@ fn verify(json: bool, path: Result<Location, Failure>) -> Outcome {
 }
 
 /// A standing claim's fields as `boom query` gives them, in its order;
-/// `boom search` gives the same and more.
+/// `boom search` gives the same and more. Only a context gives its tiers.
 fn standing_json(
     claim: &judge::Claim,
     standing: &judge::Version,
@@ -8534,6 +8643,9 @@ fn standing_json(
     object.insert("contexts".into(), json!(standing.contexts));
     if claim.kind == Kind::Term {
         object.insert("context".into(), json!(claim.binding.context()));
+    }
+    if claim.kind == Kind::Context {
+        insert_tiers(&mut object, proposal.testing_tier, proposal.planning_tier);
     }
     object.insert(
         "accepted".into(),
@@ -8866,6 +8978,15 @@ fn query(
             ));
             if let Some(relationship) = &proposal.relationship {
                 lines.push_str(&format!("  {}\n", relationship.line()));
+            }
+            if claim.kind == Kind::Context {
+                lines.push_str(&format!(
+                    "  {} {}, {} {}\n",
+                    TestingTier::WORDS,
+                    tier::words(proposal.testing_tier),
+                    PlanningTier::WORDS,
+                    tier::words(proposal.planning_tier)
+                ));
             }
             for scenario in &proposal.scenarios {
                 lines.push_str(&format!("  - {scenario}\n"));

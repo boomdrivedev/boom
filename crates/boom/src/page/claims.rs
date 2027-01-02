@@ -18,6 +18,7 @@ use crate::judge::{Claim, State, Status, Version};
 use crate::relationship::{Piece, Relationship};
 use crate::settings::Signing;
 use crate::store;
+use crate::tier::{self, Lighter, Tier};
 use crate::view::{ClaimLevel, Held, LevelClaims};
 use crate::Failure;
 
@@ -926,6 +927,9 @@ pub fn claim_page(
         );
     }
     if shown.status == Status::Proposed {
+        if let Some(tiers) = &page.tiers {
+            main.push_str(&lighter_html(&tiers.lighter));
+        }
         let _ = writeln!(
             main,
             "<div class=\"waiting frame\"><p><span class=\"mark\">proposed, binds nothing</span> A person accepts it or rejects it in a terminal, with their key:</p><pre class=\"command\">boom accept {at}{key}</pre><pre class=\"command\">boom reject {at} --reason \"&lt;why&gt;\"{key}</pre></div>",
@@ -1274,9 +1278,54 @@ fn language_html(state: &State, name: &str, base: &str) -> String {
     html
 }
 
-/// A context's globs, each accepted relationship that names it, and each
-/// accepted claim that binds it, by kind, but its terms, which
-/// [`language_html`] gives.
+/// What the page says, before a person's accept of a version of a context
+/// that waits, of the paths that get a lighter tier by it: each glob whose
+/// paths can get one, with what gives the tier now and what gives it
+/// after, from the judge's `lighter`, and what keeps a path at a stricter
+/// tier; or that no path gets one. Boom reads no repository and no policy
+/// file, so it names globs, and says where the file's tier decides.
+pub(super) fn lighter_html(lighter: &[Lighter]) -> String {
+    if lighter.is_empty() {
+        return "<p class=\"lighter\">No path gets a lighter tier by this accept.</p>\n".to_owned();
+    }
+    // Each end of an item: the tier that a version gives with what it
+    // does, or the policy file's, which can be any tier.
+    let end = |given: Option<&str>, does: Option<&str>, files: &str| {
+        format!(
+            "<b>{}</b> ({})",
+            given.unwrap_or(tier::POLICY_FILES),
+            does.unwrap_or(files)
+        )
+    };
+    let mut html = String::from(
+        "<div class=\"lighter\"><p>The accept can give the paths of these globs a lighter tier:</p>\n<ul class=\"edges\">\n",
+    );
+    for item in lighter {
+        let _ = writeln!(
+            html,
+            "<li><code>{}</code>: {} from {} to {}</li>",
+            escape(&item.glob),
+            item.words,
+            end(item.from, item.from_does, "where the file's is stricter"),
+            end(item.to, item.to_does, "where the file's is lighter"),
+        );
+    }
+    html.push_str("</ul>\n<p class=\"hint\">A path keeps a stricter tier that another context or a pattern of the policy file gives it. A path that another glob of this version owns takes this version's tier.</p></div>\n");
+    html
+}
+
+/// One tier of a context's version: its name, what a tier of its kind
+/// says, the tier or the policy file's, and what that tier does.
+fn tier_html<T: Tier>(given: Option<T>) -> String {
+    format!(
+        "<li>{}, {}: <b>{}</b> ({})</li>\n",
+        T::WORDS,
+        T::SAYS,
+        tier::words(given),
+        tier::does(given)
+    )
+}
+
 fn context_html(
     conn: &dyn Db,
     state: &State,
@@ -1284,7 +1333,11 @@ fn context_html(
     shown: &Version,
     base: &str,
 ) -> Result<String, Failure> {
-    let mut html = String::from("<h2>Globs</h2>\n");
+    let mut html = format!(
+        "<h2>Tiers</h2>\n<ul class=\"edges tiers\">\n{}{}</ul>\n<h2>Globs</h2>\n",
+        tier_html(shown.proposal.testing_tier),
+        tier_html(shown.proposal.planning_tier)
+    );
     if shown.proposal.paths.is_empty() {
         html.push_str("<p class=\"hint\">It owns no glob.</p>\n");
     } else {

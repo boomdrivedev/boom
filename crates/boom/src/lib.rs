@@ -16,7 +16,7 @@
 // boom.
 pub use boom_judge::{
     act, binds, checkers, claim, context, entry, events, intent, judge, layout, narrative, notes,
-    relationship, round, sends, tree, view,
+    relationship, round, sends, tier, tree, view,
 };
 pub(crate) use boom_judge::{grouped, hex};
 pub use boom_judge::{sha256_hex, Failure};

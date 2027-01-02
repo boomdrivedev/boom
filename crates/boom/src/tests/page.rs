@@ -3836,3 +3836,270 @@ fn a_note_on_a_version_that_no_round_waits_on() {
         assert_eq!(signed["version"], version.as_str(), "{status}");
     }
 }
+
+// A context's tiers, and the globs whose paths can get a lighter one
+
+const PAYMENTS: &str = "payments";
+const PAYMENTS_GLOB: &str = "shop:src/payments/**";
+
+/// Proposes `payments` with one glob and `extra`, giving its version.
+fn payments(place: &Place, extra: &[&str]) -> String {
+    let mut args = vec!["--path", PAYMENTS_GLOB];
+    args.extend(extra);
+    claim_of(
+        place,
+        "context",
+        PAYMENTS,
+        "Payments charges a card.",
+        &args,
+    )
+}
+
+/// The accepted version of `payments` with `extra`.
+fn payments_accepted(place: &Place, key: &str, extra: &[&str]) -> String {
+    let version = payments(place, extra);
+    place.accepted(PAYMENTS, &version, key);
+    version
+}
+
+/// The page of `payments@version`.
+fn payments_page(place: &Place, version: &str) -> String {
+    served(place, &[])
+        .at(&format!("claims/{PAYMENTS}@{version}"))
+        .body
+}
+
+/// The item of the page for `glob`, `tier` from `from` to `to`, each a
+/// tier and what the page says of it.
+fn lighter_item(glob: &str, tier: &str, from: [&str; 2], to: [&str; 2]) -> String {
+    format!(
+        "<li><code>{glob}</code>: {tier} from <b>{}</b> ({}) to <b>{}</b> ({})</li>",
+        from[0], from[1], to[0], to[1]
+    )
+}
+
+const CRITICAL: [&str; 2] = ["critical", "each gate requires the most"];
+const STANDARD: [&str; 2] = ["standard", "each gate requires at least what low does"];
+const LOW: [&str; 2] = ["low", "each gate requires the least"];
+
+mod tiers {
+    use super::*;
+
+    #[test]
+    fn a_contexts_page_with_one_tier() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let version = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        let html = payments_page(&place, &version);
+        assert!(
+            html.contains("<li>testing tier, what each gate requires of a change: <b>critical</b> (each gate requires the most)</li>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<li>planning tier, what comes before a build: <b>the policy file's</b> (this version gives none)</li>"),
+            "{html}"
+        );
+    }
+
+    /// Each planning tier says what comes before a build.
+    #[test]
+    fn a_contexts_page_says_what_each_planning_tier_does() {
+        let place = Place::new();
+        place.made_by("chuck");
+        for (tier, does) in [
+            ("none", "no plan"),
+            (
+                "auto",
+                "the agent writes a plan, and the build starts by itself",
+            ),
+            ("manual", "a person reads the plan and lets the build start"),
+        ] {
+            let version = payments(&place, &["--planning-tier", tier]);
+            let html = payments_page(&place, &version);
+            assert!(
+                html.contains(&format!(
+                    "<li>planning tier, what comes before a build: <b>{tier}</b> ({does})</li>"
+                )),
+                "{html}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_contexts_page_of_an_older_version() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let older = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        payments_accepted(
+            &place,
+            &chuck,
+            &["--testing-tier", "standard", "--amends", &older],
+        );
+        let html = payments_page(&place, &older);
+        assert!(
+            html.contains("<li>testing tier, what each gate requires of a change: <b>critical</b> (each gate requires the most)</li>"),
+            "{html}"
+        );
+        assert!(!html.contains("class=\"lighter\""), "{html}");
+    }
+}
+
+mod lighter_tiers {
+    use super::*;
+
+    /// Where the page's words on the lighter tiers start, which is before
+    /// its accept command.
+    fn before_the_accept(html: &str, words: &str) {
+        let said = html
+            .find(words)
+            .unwrap_or_else(|| panic!("{words}: {html}"));
+        assert!(said < html.find("boom accept").unwrap(), "{html}");
+    }
+
+    #[test]
+    fn a_lighter_testing_tier() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        let next = payments(
+            &place,
+            &["--testing-tier", "standard", "--amends", &accepted],
+        );
+        let html = payments_page(&place, &next);
+        before_the_accept(
+            &html,
+            &lighter_item(PAYMENTS_GLOB, "testing tier", CRITICAL, STANDARD),
+        );
+        before_the_accept(
+            &html,
+            "A path keeps a stricter tier that another context or a pattern of the policy file gives it.",
+        );
+    }
+
+    #[test]
+    fn a_tier_left_out() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--planning-tier", "manual"]);
+        let next = payments(&place, &["--amends", &accepted]);
+        before_the_accept(
+            &payments_page(&place, &next),
+            &lighter_item(
+                PAYMENTS_GLOB,
+                "planning tier",
+                ["manual", "a person reads the plan and lets the build start"],
+                ["the policy file's", "where the file's is lighter"],
+            ),
+        );
+    }
+
+    /// A first version that gives a tier other than the strictest, whose
+    /// glob the page escapes.
+    #[test]
+    fn a_first_version_with_a_glob_escaped() {
+        let place = Place::new();
+        place.made_by("chuck");
+        let version = payments(
+            &place,
+            &["--path", "shop:src/<b>&/**", "--testing-tier", "low"],
+        );
+        let html = payments_page(&place, &version);
+        before_the_accept(
+            &html,
+            &lighter_item(
+                "shop:src/&lt;b&gt;&amp;/**",
+                "testing tier",
+                ["the policy file's", "where the file's is stricter"],
+                LOW,
+            ),
+        );
+        assert!(!html.contains("shop:src/<b>"), "{html}");
+    }
+
+    #[test]
+    fn a_stricter_tier() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "standard"]);
+        let next = payments(
+            &place,
+            &["--testing-tier", "critical", "--amends", &accepted],
+        );
+        before_the_accept(
+            &payments_page(&place, &next),
+            "No path gets a lighter tier by this accept.",
+        );
+    }
+
+    #[test]
+    fn a_version_that_was_accepted() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        let next = payments_accepted(
+            &place,
+            &chuck,
+            &["--testing-tier", "standard", "--amends", &accepted],
+        );
+        let html = payments_page(&place, &next);
+        assert!(!html.contains("lighter"), "{html}");
+    }
+}
+
+/// The view "Waiting on you" names the globs whose paths can get a lighter
+/// tier before the acts of the context's batch, where the page gives
+/// commands and where it signs, and says nothing of a claim that is no
+/// context.
+#[test]
+fn a_context_that_waits() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+    payments(&place, &["--testing-tier", "low", "--amends", &accepted]);
+    place.proposed(AMOUNTS, "Amounts are kept in cents.");
+    let item = lighter_item(PAYMENTS_GLOB, "testing tier", CRITICAL, LOW);
+    let batch = |html: &str, name: &str| {
+        between(
+            html,
+            &format!("<section class=\"wait ruling\" id=\"ruling-{name}\">"),
+            "</section>",
+        )
+        .to_owned()
+    };
+    let html = served(&place, &[]).at("waiting").body;
+    let context = batch(&html, PAYMENTS);
+    let said = context.find(&item).unwrap_or_else(|| panic!("{context}"));
+    assert!(said < context.find("boom accept").unwrap(), "{context}");
+    assert!(said < context.find("boom reject").unwrap(), "{context}");
+    assert!(!batch(&html, AMOUNTS).contains("lighter"), "{html}");
+
+    page_settings(&place, &format!("key = {{ path = \"{chuck}\" }}\n"));
+    let html = served(&place, &[]).at("waiting").body;
+    let context = batch(&html, PAYMENTS);
+    let said = context.find(&item).unwrap_or_else(|| panic!("{context}"));
+    assert!(
+        said < context.find(">Accept</button>").unwrap(),
+        "{context}"
+    );
+}
+
+/// The page of a waiting narrative whose accept takes a context names the
+/// globs whose paths can get a lighter tier, before its acts.
+#[test]
+fn a_narrative_that_includes_the_context() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+    let next = payments(&place, &["--testing-tier", "low", "--amends", &accepted]);
+    let included = format!("{PAYMENTS}@{next}");
+    place.narrative(
+        NAME,
+        TITLE,
+        NARRATIVE,
+        &["--includes", &included, "--repository", "shop"],
+    );
+    let html = html(&place, NAME, None, Some("chuck"));
+    let item = lighter_item(PAYMENTS_GLOB, "testing tier", CRITICAL, LOW);
+    let said = html.find(&item).unwrap_or_else(|| panic!("{html}"));
+    assert!(said < html.find("boom accept").unwrap(), "{html}");
+}

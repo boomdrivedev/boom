@@ -280,7 +280,7 @@ Each entry of an intent SHALL be its act's event: `intent_proposed` a `v6.Intent
 
 ### Requirement: A version that names its intents is a v5.Proposed
 
-Boom SHALL write a `proposed` entry of a relationship as a `v8.Proposed`, any other that names a correlation id as a `v7.Proposed`, any other whose claim names its intents as a `v5.Proposed`, and any other as a `v1.Proposed`. Boom SHALL judge a `v5.Proposed` as it judges a `v1.Proposed`, by the same rules. A `v5.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that a relationship is a `v8.Proposed`.
+Boom SHALL write a `proposed` entry of a relationship, or of a context that gives a tier, as a `v8.Proposed`, any other that names a correlation id as a `v7.Proposed`, any other whose claim names its intents as a `v5.Proposed`, and any other as a `v1.Proposed`. Boom SHALL judge a `v5.Proposed` as it judges a `v1.Proposed`, by the same rules. A `v5.Proposed` of the kind `relationship` SHALL count for nothing, and boom SHALL say that a relationship is a `v8.Proposed`.
 
 #### Scenario: A version of version 5 that names no intent
 
@@ -341,7 +341,7 @@ Boom's judge SHALL hold each event to the file of its version that the Rust that
 
 ### Requirement: Each act is one event
 
-Each entry SHALL be one event of the drive's boom store, named `v<N>.<Name>` for its act: version 2's `KeyAdded` and `KeyRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, and `v7.IntentAnswered` for its answer; `v8.Proposed` for a relationship; `v5.Proposed` for another that names its intents; and version 1's event of each other act, `Appended` for another tool's entry. An event that boom reads whose name is not its act's SHALL count for nothing.
+Each entry SHALL be one event of the drive's store, named `v<N>.<Name>` for its act: version 2's `KeyAdded` and `KeyRemoved`; `Accepted` or `Rejected` of version 1 or 2; version 6's event of each act on an intent, `v7.IntentAnswered` for its answer; `v8.Proposed` for a relationship or a context's tier; `v5.Proposed` for another that names intents; and version 1's event of each other act, `Appended` for another tool's. An event that boom reads whose name is not its act's SHALL count for nothing.
 
 #### Scenario: A proposal's event
 
@@ -547,7 +547,7 @@ Boom SHALL hold only a body that an event is the first to carry to the check of 
 
 ### Requirement: Boom judges a v8.Proposed by the rules of its kind
 
-Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` SHALL count for nothing where it is of the kind `example`, names a context's testing tier or planning tier, or names superseded claims, and boom SHALL name each part that it does not read.
+Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` SHALL count for nothing where it is of the kind `example`, or names superseded claims, and boom SHALL name each part that it does not read.
 
 #### Scenario: A decision of version 8
 
@@ -566,8 +566,8 @@ Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.P
 
 #### Scenario: A context's testing tier and planning tier
 
-- **WHEN** another program commits a `v8.Proposed` event of a context that names a testing tier, and one of a context that names a planning tier
-- **THEN** each entry counts for nothing, and `boom log --json` says that this boom reads no testing tier, and no planning tier
+- **WHEN** another program commits a `v8.Proposed` event of a context of rule set 16 that names a testing tier, and one of a context that names a planning tier
+- **THEN** each entry counts, and `boom show` gives each version with the tier that it names, and null for the other
 
 #### Scenario: A list of superseded claims
 
@@ -683,3 +683,47 @@ A `v1.Proposed` or a `v5.Proposed` that names a `correlation` SHALL count for no
 
 - **WHEN** an agent proposes a relationship with `BOOM_CORRELATION` set
 - **THEN** the event is a `v8.Proposed` that holds the id, and the relationship's version is `proposed`
+
+### Requirement: A context that gives a tier is a v8.Proposed
+
+Boom SHALL write each `proposed` entry whose claim gives a testing tier or a planning tier as a `v8.Proposed`, whether it names its intents or a correlation id or neither. A tier in a `proposed` entry of another version SHALL count for nothing.
+
+#### Scenario: A context with a tier
+
+- **WHEN** an agent proposes a context with `--planning-tier auto`
+- **THEN** the store holds one new event, named `v8.Proposed`, whose signed part holds to version 8's `proposed_entry`
+
+#### Scenario: A context with a tier and its intents
+
+- **WHEN** an agent proposes a context with `--testing-tier low` and `--intent orders-ship-in-a-day`
+- **THEN** the store holds one new event, named `v8.Proposed`, whose claim holds both `testing_tier` and `intents`
+
+#### Scenario: A context with no tier
+
+- **WHEN** an agent proposes a context with no tier and no intent
+- **THEN** the store holds one new event, named `v1.Proposed`
+
+#### Scenario: Every context that boom writes
+
+- **WHEN** boom's property test writes entries of contexts with each tier, one tier, both and neither
+- **THEN** each entry's signed part holds to the definition of its event's entry
+
+#### Scenario: A tier in version 1
+
+- **WHEN** another program commits a `v1.Proposed` event of a context whose claim holds `testing_tier`
+- **THEN** the entry counts for nothing, and `boom log --json` says that a version that gives a tier is a `v8.Proposed`
+
+#### Scenario: A context with a tier and a correlation id
+
+- **WHEN** an agent proposes a context with `--testing-tier low` and with `BOOM_CORRELATION` set
+- **THEN** the event is a `v8.Proposed` that holds both, and the context's version is `proposed`
+
+#### Scenario: A tier where the store does not speak version 8
+
+- **WHEN** a store speaks version 1 alone, and an agent proposes a context with `--testing-tier low` on it
+- **THEN** boom refuses, naming `v8.Proposed`, and appends nothing
+
+#### Scenario: A tier that is null
+
+- **WHEN** the sync brings a `v8.Proposed` event of a context whose claim holds `testing_tier` as null, or as a word that is no testing tier
+- **THEN** the entry counts for nothing

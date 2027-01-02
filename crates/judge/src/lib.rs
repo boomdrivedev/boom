@@ -64,6 +64,7 @@ pub mod secret;
 pub mod sends;
 pub mod sign;
 pub mod tables;
+pub mod tier;
 pub mod tree;
 pub mod view;
 // The WebAssembly module's exports, through wasm-bindgen.

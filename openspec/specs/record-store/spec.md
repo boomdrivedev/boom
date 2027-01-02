@@ -243,13 +243,13 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: An entry of a later rule set between good entries
 
-- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 16 and then an agent's `v1.Proposed` of rule set 10
-- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 16}`, and the store's log holds four events
+- **WHEN** a store holds two entries, and the sync brings an agent's `v1.Proposed` of rule set 17 and then an agent's `v1.Proposed` of rule set 10
+- **THEN** every table is as it was at entry 2, `boom log --json` gives two entries and gives `stopped` as `{"number": 3, "event": "v1.Proposed", "rules": 17}`, and the store's log holds four events
 
 #### Scenario: A relationship and a term of a context of a later rule set
 
-- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 16 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 16 to another
-- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 16`
+- **WHEN** the sync brings an agent's `v8.Proposed` of a relationship of rule set 17 to one store, and an agent's `v1.Proposed` of a term that binds a context of rule set 17 to another
+- **THEN** `boom log --json` gives each store's entries before it alone, and `stopped` gives its number, its event and `"rules": 17`
 
 #### Scenario: One log under two judges
 
@@ -258,8 +258,8 @@ The tables SHALL stop before an entry whose rule set is later than the newest th
 
 #### Scenario: A ledger file with an entry of a later rule set
 
-- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 16
-- **THEN** it exits 3, naming entry 4 and rule set 16, and commits nothing
+- **WHEN** `boom import ledger` reads a file whose entry 4 is of rule set 17
+- **THEN** it exits 3, naming entry 4 and rule set 17, and commits nothing
 
 ### Requirement: A skipped event leaves its leaf alone
 
