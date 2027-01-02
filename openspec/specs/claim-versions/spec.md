@@ -560,6 +560,15 @@ The plan words SHALL be `wave`, `phase`, `milestone`, `sprint`, `epic`, `user st
 - **WHEN** an agent's program calls the MCP tool `propose` with a statement that holds `roadmap`
 - **THEN** the result is not an error, and its `boom-propose/2` object gives `roadmap` in `plan_words`
 
+### Requirement: No other field is read for plan words
+
+Boom SHALL read no provenance, no origin and no name of a claim for the plan words, so a version can name the work that it came from (`a-claim-or-narrative-describes-the-system-and-names-no-plan`).
+
+#### Scenario: A plan word in the provenance
+
+- **WHEN** an agent proposes a version with `--provenance "the roadmap session"`, whose statement and body hold no plan word
+- **THEN** boom warns of nothing, and `plan_words` is empty
+
 ### Requirement: A decision is refused without the parts of one
 
 `boom propose`, the MCP tool `propose` and `boom supersede` with `--body` SHALL read the body of a decision for its parts, and SHALL refuse the version for five things and no other:

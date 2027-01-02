@@ -181,7 +181,7 @@ An `origin` edge SHALL name a file that boom keeps, a file in a commit, or an el
 
 ### Requirement: An origin names the elaboration that a version came from
 
-`--origin elaboration:<repository>/<name>` SHALL name the elaboration that a version came from, as sounding names it. The repository SHALL be in kebab case. The name SHALL be lowercase letters, digits and hyphens, beginning and ending with a letter or a digit. A version SHALL name one elaboration at most. Boom SHALL NOT read the elaboration. `boom show` SHALL give its repository, its name and its reference.
+`--origin elaboration:<repository>/<name>` SHALL name the elaboration that a version came from. The repository SHALL be in kebab case. The name SHALL be lowercase letters, digits and hyphens, beginning and ending with a letter or a digit. A version SHALL name one elaboration at most. Boom SHALL NOT read the elaboration. `boom show` SHALL give its repository, its name and its reference.
 
 #### Scenario: A narrative from an elaboration
 

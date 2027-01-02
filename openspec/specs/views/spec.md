@@ -95,6 +95,15 @@ A repository's chapter, with its sections, SHALL take the template that the outl
 - **WHEN** the outline names the template `house` for the drive and `command-line` for `till`
 - **THEN** `boom outline --repository till` gives `command-line`, and `boom outline --repository stock` gives `house`
 
+### Requirement: The outline alone gives the layout of the book
+
+Boom SHALL read the layout of the book from the body of the outline, and from no file of a repository. A narrative SHALL give no heading and no template. Boom SHALL judge the text of an outline where it is proposed and where its entry is read, and SHALL have no command that only checks it (`a-views-outline-is-a-claim-and-its-levels-come-from-the-view`).
+
+#### Scenario: A fault found at the proposal
+
+- **WHEN** an agent runs `boom propose outline` with a `--body` that names a template that nobody defined
+- **THEN** boom refuses the proposal itself, and the book keeps the layout that it had
+
 ### Requirement: Boom's own template keeps its four headings
 
 Boom's own template, `boom`, SHALL give each of its four headings the description that `a-views-outline-is-a-claim-and-its-levels-come-from-the-view` gives it, word for word, and SHALL have no sections and no instructions. No release of Boom SHALL rename or remove one of the four.

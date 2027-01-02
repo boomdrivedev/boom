@@ -33,6 +33,29 @@ How boom's site, its pages, is published and served: as the component `site` of 
 - **WHEN** the case reads, each in place of the tree's policy, one whose `boom-site.tar.gz` is built by `site:build`, and one whose `[build.outputs]` names `boom.tar.gz`
 - **THEN** it reports a line for each, naming the task and `site:build`, or `[build.outputs]` and `boom.tar.gz`
 
+### Requirement: site:install takes its packages from the shell's cache with no network
+
+`site:install` SHALL install what `site/bun.lock` locks, frozen and offline, from the cache that the devenv shell builds from that lockfile with flume's `site/packages.nix`, and gives as `BOOM_SITE_PACKAGES`. The tree SHALL hold no copy of that function. The install SHALL run no package's lifecycle script (`a-site-installs-its-packages-with-no-network-from-its-lockfile`).
+
+#### Scenario: An install in the gate's sandbox
+
+- **WHEN** `site:install` runs in the devenv shell with no network
+- **THEN** it installs each package that `site/bun.lock` locks
+
+#### Scenario: No cache given
+
+- **WHEN** `site:install` runs where `BOOM_SITE_PACKAGES` is not set
+- **THEN** it exits 1, says that the devenv shell sets the variable, and installs nothing
+
+### Requirement: site:install leaves the user's own cache alone
+
+`site:install` SHALL read a writable copy of the shell's cache in a scratch folder of its own, which it removes after, and SHALL neither read nor write the user's own cache of packages.
+
+#### Scenario: The scratch folder after an install
+
+- **WHEN** `site:install` ends, whether it installed or failed
+- **THEN** its scratch folder is gone, and the user's own cache is as it was
+
 ### Requirement: Main's gate builds the site's archive on the pool
 
 The gate of `main` in `.config/sluice.toml` SHALL require `site:archive` where it requires any archive. The gate of a bolt need not, so a merge into a bolt waits for no archive. The gates of `main` and of each bolt SHALL name `linux-x64` alone for `site:archive`, which the pool `forge` runs on GitHub's runner, and SHALL trust the signer `forge`.
