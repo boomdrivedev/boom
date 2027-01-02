@@ -18,3 +18,8 @@ The gate's read of the license of each crate that boom's build takes, so that no
 
 - **WHEN** a crate that boom's build resolves has no license, or only a license that `deny.toml` does not list, such as GPL-3.0
 - **THEN** cargo-deny names the crate and `boom:lint` fails
+
+#### Scenario: A crate that names no license
+
+- **WHEN** `boom:lint` reads a crate of LiveStore, whose manifest names no license, and `deny.toml` clarifies that crate by name with its repository's license file, Apache-2.0
+- **THEN** the crate passes, and a crate with no license that `deny.toml` does not name still fails

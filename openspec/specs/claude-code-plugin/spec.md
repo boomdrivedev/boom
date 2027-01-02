@@ -112,6 +112,24 @@ The plugin SHALL hold four skills, each a folder of `skills/` with its `SKILL.md
 - **WHEN** the plugin's test lists the files of `skills/`
 - **THEN** it finds `using-boom/SKILL.md`, `proposing-claims/SKILL.md`, `proposing-claims/kinds.md`, `writing-decisions/SKILL.md` and `writing-narratives/SKILL.md`, and it reads none of them
 
+### Requirement: The plugin teaches an agent what goes to Boom
+
+The skill `proposing-claims` SHALL give the one question that tests a finding: would an agent that does another change in this scope make a mistake without it? It SHALL send to OpenSpec what one change builds, such as an event's fields, a store's version number or a command's flags. It SHALL let a decision of one repository into Boom only where the person wants it outside OpenSpec (`boom-holds-an-invariant-or-a-decision-only-where-it-guides-other-work`).
+
+#### Scenario: A finding of one change
+
+- **WHEN** an agent with the skill finds the flags that its change gives a command
+- **THEN** the skill sends the finding to the change's OpenSpec design, and not to `boom propose`
+
+### Requirement: The plugin teaches an agent what a claim never says
+
+The skill `proposing-claims` SHALL say that a claim and a narrative name no step of the work, no order of the work and no status of it, such as "not built yet", and no client, whose role they name in its place. It SHALL say that the provenance carries the session and the person's words (`a-claim-or-narrative-describes-the-system-and-names-no-plan`, `no-tool-of-the-family-holds-a-list-of-private-names`).
+
+#### Scenario: A rule that the code does not keep yet
+
+- **WHEN** an agent with the skill writes a rule that the code does not keep yet
+- **THEN** the skill has it say what the system does, and leave the gap to the plan
+
 ### Requirement: The plugin teaches an agent to write a rule or a decision
 
 The skill `writing-decisions` SHALL say when something is a rule, a decision or a part of a spec, and how to write each part of a decision that `boom propose` asks for, and what stands in a rule, with one whole example of each that `boom propose` takes. `proposing-claims` SHALL send an agent that proposes a rule or a decision to it.

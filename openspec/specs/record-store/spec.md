@@ -33,6 +33,20 @@ boom SHALL keep a drive's ledger in the LiveStore store `boom_<drive>`, opened t
 - **WHEN** `boom propose` runs where the drive's store holds no event, and no account's `host.toml` names the drive
 - **THEN** it exits 3 naming the store and saying `boom init` makes one, and no folder is made
 
+### Requirement: A drive's id has one form
+
+A drive's id SHALL be one ASCII letter, digit, `-` or `_`, or more of them, the form that `weir-drive-id` holds for each tool. Boom SHALL refuse any other id from `--drive` or `BOOM_DRIVE`, exit 2, before it opens or makes a store. In the store's id `boom_<drive>`, all after the first `_` SHALL be the drive's id (`a-store-of-a-drive-is-named-by-its-store-and-its-drive`).
+
+#### Scenario: An id of another form
+
+- **WHEN** `boom init --drive "d 1"` runs
+- **THEN** boom exits 2, names the id and the form, and makes no folder
+
+#### Scenario: An id that holds an underscore
+
+- **WHEN** a command names the drive `shop_two-b`
+- **THEN** its store is `boom_shop_two-b`, in `stores/boom_shop_two-b/`
+
 ### Requirement: A drive with no store is told the stores of its folder
 
 Where the drive has no entry, here or in the cloud, boom SHALL name the drive and, by drive, the stores of the other drives of the folder, which `BOOM_DRIVE=<drive>` reads. It SHALL offer `boom import ledger` for the ledger file `boom.sqlite` beside them only where no store of the folder holds its entries, and otherwise `boom init`. Boom SHALL tell a store that holds them by its first entry alone, which has the act hash of the file's first entry.

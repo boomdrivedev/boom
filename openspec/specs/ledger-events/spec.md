@@ -545,6 +545,15 @@ Boom SHALL hold only a body that an event is the first to carry to the check of 
 - **WHEN** an agent amends that claim with another body that holds the same run
 - **THEN** boom exits 2 naming the claim and the line
 
+### Requirement: Boom keeps no list of private names
+
+No command, file, event or table of Boom SHALL hold a list of private names, and Boom SHALL check no text for one. The form of a secret SHALL be the one thing in a text's words for which Boom refuses it as private (`no-tool-of-the-family-holds-a-list-of-private-names`).
+
+#### Scenario: A body that names a company
+
+- **WHEN** an agent proposes a claim whose body names a company and holds no secret's form
+- **THEN** boom takes the version, and says nothing of the name
+
 ### Requirement: Boom judges a v8.Proposed by the rules of its kind
 
 Boom SHALL judge a `v8.Proposed` of each kind that it holds as it judges a `v1.Proposed`, by the same rules. A `v8.Proposed` SHALL count for nothing where it is of the kind `example`, or names superseded claims, and boom SHALL name each part that it does not read.

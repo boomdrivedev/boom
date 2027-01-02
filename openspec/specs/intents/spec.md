@@ -194,6 +194,15 @@ An intent's state SHALL change only by a counted act of a person: their own vers
 - **WHEN** another program commits a `v7.IntentAnswered` event that says `accept`, whose actor is an agent and whose signature is null
 - **THEN** the entry counts for nothing, `boom log --json` says that only a person answers an intent, and the intent stays `proposed`
 
+### Requirement: An intent's state changes no claim
+
+No act on an intent SHALL change the status of a claim's version. A claim of an intent that is `done` or `canceled` SHALL bind as it did, and each read SHALL give it as before (`an-intent-is-proposed-in-progress-done-or-canceled`).
+
+#### Scenario: A rule of a done intent
+
+- **WHEN** `each-order-ships-in-a-day` is accepted and names the intent `orders-ship-in-a-day`, and a person marks that intent done
+- **THEN** the claim stays `accepted`, and `boom query` and `boom rules` give it as before
+
 ### Requirement: A person reads the words that they sign
 
 Before a person's key signs an act on an intent, boom SHALL tell the person the act, the intent's name and version, the version's subject and its body, and, for a split, the name, the version and the subject of each intent that it makes. Boom SHALL give each control character, and each character that hides words or turns their order, as its escape, such as `\u{1b}`.
