@@ -1,0 +1,1093 @@
+{
+  "description": "The tiers of contexts: an accepted context that gives both, one that gives its testing tier alone and one that gives neither, a version of the first that waits, gives its path a lighter testing tier and holds a note, and a version of rule set 15 that gives a tier, which counts for nothing.",
+  "accepter": "ada",
+  "events": [
+    {
+      "number": 1,
+      "parent": 0,
+      "name": "v1.Registered",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDAGuXfJFkjO2s\nYivR2oXQl5VsVt9HRqtOxos6VAaDX+1tKJODXfDJW8tY/Mgb+9mxgcMMDHkubLCW/6hgNc\nzwABAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}"
+      }
+    },
+    {
+      "number": 2,
+      "parent": 1,
+      "name": "v8.Proposed",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"payments\",\"kind\":\"context\",\"version\":\"009eda12381d\",\"base\":null,\"statement\":\"Payments charges a customer's card and refunds it.\",\"body\":null,\"paths\":[\"shop:src/payments/**\"],\"testing_tier\":\"critical\",\"planning_tier\":\"manual\"},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 3,
+      "parent": 2,
+      "name": "v1.Accepted",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJkR9CghdiE6J3\n/RvewzZymeQ0qRMvlp6u+/fcstUTrlm9sHBztHJP64nZPc2tvNlBPG3zS+NeUFXcxZxNxh\nugEBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"15467745ef5dc70c621783b5da5bc2232c3b33165689224e904e91497e61b794\"},\"signers_last_act\":\"ab333b00835140cb95432ffc72ad528885b807145d8d8efd52c46865865b8c95\",\"name\":\"payments\",\"version\":\"009eda12381d\"}"
+      }
+    },
+    {
+      "number": 4,
+      "parent": 3,
+      "name": "v8.Proposed",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"2287ee5bf267\",\"base\":null,\"statement\":\"Billing issues the invoices.\",\"body\":null,\"paths\":[\"shop:src/billing/**\"],\"testing_tier\":\"standard\"},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 5,
+      "parent": 4,
+      "name": "v1.Accepted",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBUZrMFXr5AcKn\ncY+hXqqaYdU7wvysG1BekIXul2EWoxW+zxYxS+BdDuB4I8iTO6q+YrOxq0XyCr6LtlkUVL\nBwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"c1330790a5a0d9edaedb94665912a0948e72a558fb571e4f86d1b5f8da630762\"},\"signers_last_act\":\"7d96bf2983b9c2b1cbf6f3569edfae2f175cb3de9e0c624d816c553c87ec947d\",\"name\":\"billing\",\"version\":\"2287ee5bf267\"}"
+      }
+    },
+    {
+      "number": 6,
+      "parent": 5,
+      "name": "v1.Proposed",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"search\",\"kind\":\"context\",\"version\":\"44103bda73c7\",\"base\":null,\"statement\":\"Search finds the shop's goods.\",\"body\":null,\"paths\":[\"shop:src/search/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 7,
+      "parent": 6,
+      "name": "v1.Accepted",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJZ85QT5po2z3S\nBJlXwl2kgjWgnmYC4Vm8c3V9fPQTEuaSrmCcH7ERiK9eePDVR/HxvA3z66y75Vk6egqhT/\nTQgBAAAAAQ==\n-----END SSH SIGNATURE-----\n",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"fee5927d111295c2d7e1ea8efdac3f2a7d42eed697954c8eb229f186734d81ee\"},\"signers_last_act\":\"b8e1b471587214b63d513f6b69dce38920839ef9b62a8f4540667ca8ad86c3be\",\"name\":\"search\",\"version\":\"44103bda73c7\"}"
+      }
+    },
+    {
+      "number": 8,
+      "parent": 7,
+      "name": "v8.Proposed",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"payments\",\"kind\":\"context\",\"version\":\"317293228329\",\"base\":\"009eda12381d\",\"statement\":\"Payments charges a customer's card and refunds it.\",\"body\":null,\"paths\":[\"shop:src/payments/**\"],\"testing_tier\":\"standard\",\"planning_tier\":\"manual\"},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    },
+    {
+      "number": 9,
+      "parent": 8,
+      "name": "v1.Noted",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"name\":\"payments\",\"version\":\"317293228329\",\"paragraph\":0,\"fingerprint\":\"a7858f8550ef\",\"words\":\"Say why a refund needs fewer tests now.\"}"
+      }
+    },
+    {
+      "number": 10,
+      "parent": 9,
+      "name": "v8.Proposed",
+      "client": "0ab1e4f9ec923e39d8afd3942ffbc391",
+      "session": "resident",
+      "args": {
+        "blobs": [],
+        "files": [],
+        "signature": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":15,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"shipping\",\"kind\":\"context\",\"version\":\"94b85b8d74de\",\"base\":null,\"statement\":\"Shipping sends each parcel.\",\"body\":null,\"paths\":[\"shop:src/shipping/**\"],\"planning_tier\":\"auto\"},\"attach\":{\"repositories\":[\"shop\"]}}"
+      }
+    }
+  ],
+  "tables": {
+    "persons": [
+      {
+        "name": "ada",
+        "owner": 1,
+        "registered_in": 1
+      }
+    ],
+    "keys": [
+      {
+        "key": "sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=",
+        "person": "ada",
+        "added_in": 1,
+        "removed_in": null
+      }
+    ],
+    "claims": [
+      {
+        "name": "billing",
+        "term": "",
+        "kind": "context",
+        "standing": "2287ee5bf267"
+      },
+      {
+        "name": "payments",
+        "term": "",
+        "kind": "context",
+        "standing": "009eda12381d"
+      },
+      {
+        "name": "search",
+        "term": "",
+        "kind": "context",
+        "standing": "44103bda73c7"
+      }
+    ],
+    "versions": [
+      {
+        "name": "billing",
+        "term": "",
+        "version": "2287ee5bf267",
+        "base": null,
+        "statement": "Billing issues the invoices.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 4,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 5,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"2287ee5bf267\",\"base\":null,\"statement\":\"Billing issues the invoices.\",\"body\":null,\"paths\":[\"shop:src/billing/**\"],\"testing_tier\":\"standard\"}",
+        "correlation": null
+      },
+      {
+        "name": "payments",
+        "term": "",
+        "version": "009eda12381d",
+        "base": null,
+        "statement": "Payments charges a customer's card and refunds it.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 2,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 3,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"payments\",\"kind\":\"context\",\"version\":\"009eda12381d\",\"base\":null,\"statement\":\"Payments charges a customer's card and refunds it.\",\"body\":null,\"paths\":[\"shop:src/payments/**\"],\"testing_tier\":\"critical\",\"planning_tier\":\"manual\"}",
+        "correlation": null
+      },
+      {
+        "name": "payments",
+        "term": "",
+        "version": "317293228329",
+        "base": "009eda12381d",
+        "statement": "Payments charges a customer's card and refunds it.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8,
+        "status": "proposed",
+        "decided_by": null,
+        "decided_in": null,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"payments\",\"kind\":\"context\",\"version\":\"317293228329\",\"base\":\"009eda12381d\",\"statement\":\"Payments charges a customer's card and refunds it.\",\"body\":null,\"paths\":[\"shop:src/payments/**\"],\"testing_tier\":\"standard\",\"planning_tier\":\"manual\"}",
+        "correlation": null
+      },
+      {
+        "name": "search",
+        "term": "",
+        "version": "44103bda73c7",
+        "base": null,
+        "statement": "Search finds the shop's goods.",
+        "scenarios": "[]",
+        "body": null,
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 6,
+        "status": "accepted",
+        "decided_by": "ada",
+        "decided_in": 7,
+        "reason": null,
+        "repositories": "[\"shop\"]",
+        "contexts": "[]",
+        "imported": null,
+        "proposal": "{\"name\":\"search\",\"kind\":\"context\",\"version\":\"44103bda73c7\",\"base\":null,\"statement\":\"Search finds the shop's goods.\",\"body\":null,\"paths\":[\"shop:src/search/**\"]}",
+        "correlation": null
+      }
+    ],
+    "repositories": [],
+    "judgments": [
+      {
+        "seq": 1,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 2,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 3,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 4,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 5,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 6,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 7,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 8,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 9,
+        "counted": 1,
+        "reason": null
+      },
+      {
+        "seq": 10,
+        "counted": 0,
+        "reason": "a context gives its tiers from rule set 16: this one is of rule set 15"
+      }
+    ],
+    "edges": [],
+    "paths": [
+      {
+        "name": "billing",
+        "term": "",
+        "version": "2287ee5bf267",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/billing/**"
+      },
+      {
+        "name": "payments",
+        "term": "",
+        "version": "009eda12381d",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/payments/**"
+      },
+      {
+        "name": "payments",
+        "term": "",
+        "version": "317293228329",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/payments/**"
+      },
+      {
+        "name": "search",
+        "term": "",
+        "version": "44103bda73c7",
+        "position": 0,
+        "repository": "shop",
+        "pattern": "src/search/**"
+      }
+    ],
+    "bindings": [],
+    "notes": [
+      {
+        "name": "f1931d1dfb86",
+        "claim": "payments",
+        "version": "317293228329",
+        "paragraph": 0,
+        "fingerprint": "a7858f8550ef",
+        "words": "Say why a refund needs fewer tests now.",
+        "person": "ada",
+        "at": 1763424000,
+        "noted_in": 9,
+        "selected": null,
+        "before": null,
+        "after": null,
+        "sent_in": null
+      }
+    ],
+    "acts": [
+      {
+        "seq": 1,
+        "act_hash": "ab333b00835140cb95432ffc72ad528885b807145d8d8efd52c46865865b8c95",
+        "act": "registered",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"registered\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":0,\"head\":\"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\"},\"signers_last_act\":null,\"person\":\"ada\",\"key\":\"sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29cAAAABHNzaDo=\",\"owner\":true}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQDAGuXfJFkjO2s\nYivR2oXQl5VsVt9HRqtOxos6VAaDX+1tKJODXfDJW8tY/Mgb+9mxgcMMDHkubLCW/6hgNc\nzwABAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 2,
+        "act_hash": "ba119e9dec375a52b1021475a457160d73532c27bd64d8f845fe92b06744cf8e",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"payments\",\"kind\":\"context\",\"version\":\"009eda12381d\",\"base\":null,\"statement\":\"Payments charges a customer's card and refunds it.\",\"body\":null,\"paths\":[\"shop:src/payments/**\"],\"testing_tier\":\"critical\",\"planning_tier\":\"manual\"},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 3,
+        "act_hash": "7d96bf2983b9c2b1cbf6f3569edfae2f175cb3de9e0c624d816c553c87ec947d",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":2,\"head\":\"15467745ef5dc70c621783b5da5bc2232c3b33165689224e904e91497e61b794\"},\"signers_last_act\":\"ab333b00835140cb95432ffc72ad528885b807145d8d8efd52c46865865b8c95\",\"name\":\"payments\",\"version\":\"009eda12381d\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJkR9CghdiE6J3\n/RvewzZymeQ0qRMvlp6u+/fcstUTrlm9sHBztHJP64nZPc2tvNlBPG3zS+NeUFXcxZxNxh\nugEBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 4,
+        "act_hash": "4ab57e93a61cda037ab925053e163008602f355c05ac5b4bb7f2edb1ec8a821c",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"billing\",\"kind\":\"context\",\"version\":\"2287ee5bf267\",\"base\":null,\"statement\":\"Billing issues the invoices.\",\"body\":null,\"paths\":[\"shop:src/billing/**\"],\"testing_tier\":\"standard\"},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 5,
+        "act_hash": "b8e1b471587214b63d513f6b69dce38920839ef9b62a8f4540667ca8ad86c3be",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":4,\"head\":\"c1330790a5a0d9edaedb94665912a0948e72a558fb571e4f86d1b5f8da630762\"},\"signers_last_act\":\"7d96bf2983b9c2b1cbf6f3569edfae2f175cb3de9e0c624d816c553c87ec947d\",\"name\":\"billing\",\"version\":\"2287ee5bf267\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQBUZrMFXr5AcKn\ncY+hXqqaYdU7wvysG1BekIXul2EWoxW+zxYxS+BdDuB4I8iTO6q+YrOxq0XyCr6LtlkUVL\nBwwBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 6,
+        "act_hash": "814d2be0bbb2408f6a7de7b88379e2fc090c21e0f66bdf22a931acfaa628e7d2",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"search\",\"kind\":\"context\",\"version\":\"44103bda73c7\",\"base\":null,\"statement\":\"Search finds the shop's goods.\",\"body\":null,\"paths\":[\"shop:src/search/**\"]},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 7,
+        "act_hash": "06a8e86a7383d798fb2aad69be6c25a11e4c425dcf2f875b968c3366670ed5fa",
+        "act": "accepted",
+        "counted": 1,
+        "signer": "ada",
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":6,\"head\":\"fee5927d111295c2d7e1ea8efdac3f2a7d42eed697954c8eb229f186734d81ee\"},\"signers_last_act\":\"b8e1b471587214b63d513f6b69dce38920839ef9b62a8f4540667ca8ad86c3be\",\"name\":\"search\",\"version\":\"44103bda73c7\"}",
+        "signature": "-----BEGIN SSH SIGNATURE-----\nU1NIU0lHAAAAAQAAAEoAAAAac2stc3NoLWVkMjU1MTlAb3BlbnNzaC5jb20AAAAgiojj3X\nQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1wAAAAEc3NoOgAAAARib29tAAAAAAAAAAZz\naGE1MTIAAABnAAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAQJZ85QT5po2z3S\nBJlXwl2kgjWgnmYC4Vm8c3V9fPQTEuaSrmCcH7ERiK9eePDVR/HxvA3z66y75Vk6egqhT/\nTQgBAAAAAQ==\n-----END SSH SIGNATURE-----\n"
+      },
+      {
+        "seq": 8,
+        "act_hash": "d4e3b4de0f7a503a88f3c1fc4517d16a5ce85dd4fc056adfd98abd9a0c4bb5c2",
+        "act": "proposed",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":16,\"actor\":{\"agent\":{\"provenance\":\"run-1\"}},\"claim\":{\"name\":\"payments\",\"kind\":\"context\",\"version\":\"317293228329\",\"base\":\"009eda12381d\",\"statement\":\"Payments charges a customer's card and refunds it.\",\"body\":null,\"paths\":[\"shop:src/payments/**\"],\"testing_tier\":\"standard\",\"planning_tier\":\"manual\"},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      },
+      {
+        "seq": 9,
+        "act_hash": "31cb1d49ec41e987d5a73ece7bc11752871118c75bc28d21c1e0b04b4ebde5be",
+        "act": "noted",
+        "counted": 1,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"noted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"name\":\"payments\",\"version\":\"317293228329\",\"paragraph\":0,\"fingerprint\":\"a7858f8550ef\",\"words\":\"Say why a refund needs fewer tests now.\"}",
+        "signature": null
+      },
+      {
+        "seq": 10,
+        "act_hash": "04698b2abe716601a8984394efbd1c0b63657e67d99f0a20ebed08547b6befdb",
+        "act": "proposed",
+        "counted": 0,
+        "signer": null,
+        "signed": "{\"format\":\"boom-entry/1\",\"act\":\"proposed\",\"at\":1763424000,\"rules\":15,\"actor\":{\"agent\":{\"provenance\":\"run-2\"}},\"claim\":{\"name\":\"shipping\",\"kind\":\"context\",\"version\":\"94b85b8d74de\",\"base\":null,\"statement\":\"Shipping sends each parcel.\",\"body\":null,\"paths\":[\"shop:src/shipping/**\"],\"planning_tier\":\"auto\"},\"attach\":{\"repositories\":[\"shop\"]}}",
+        "signature": null
+      }
+    ],
+    "links": [],
+    "approvals": [],
+    "changes": [],
+    "change_files": [],
+    "blobs": [],
+    "files": [],
+    "book": [],
+    "book_headings": [],
+    "levels": [
+      {
+        "level": "shop",
+        "repository": "shop",
+        "context": null,
+        "context_version": null
+      },
+      {
+        "level": "shop/billing",
+        "repository": "shop",
+        "context": "billing",
+        "context_version": "2287ee5bf267"
+      },
+      {
+        "level": "shop/payments",
+        "repository": "shop",
+        "context": "payments",
+        "context_version": "009eda12381d"
+      },
+      {
+        "level": "shop/search",
+        "repository": "shop",
+        "context": "search",
+        "context_version": "44103bda73c7"
+      },
+      {
+        "level": "system",
+        "repository": null,
+        "context": null,
+        "context_version": null
+      }
+    ],
+    "level_claims": [],
+    "page_paragraphs": [
+      {
+        "claim": "billing",
+        "version": "2287ee5bf267",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "1e6d5861190a",
+        "html": "<p>Billing issues the invoices.</p>"
+      },
+      {
+        "claim": "payments",
+        "version": "009eda12381d",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a7858f8550ef",
+        "html": "<p>Payments charges a customer&#39;s card and refunds it.</p>"
+      },
+      {
+        "claim": "payments",
+        "version": "317293228329",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "a7858f8550ef",
+        "html": "<p>Payments charges a customer&#39;s card and refunds it.</p>"
+      },
+      {
+        "claim": "search",
+        "version": "44103bda73c7",
+        "number": 0,
+        "kind": "statement",
+        "fingerprint": "c5ebbc4f6e13",
+        "html": "<p>Search finds the shop&#39;s goods.</p>"
+      }
+    ],
+    "page_claims": [],
+    "page_notes": [
+      {
+        "note": "f1931d1dfb86",
+        "claim": "payments",
+        "version": "317293228329",
+        "paragraph": 0,
+        "entry": 9,
+        "open": 1,
+        "shown": "{\"note\":\"f1931d1dfb86\",\"claim\":\"payments\",\"version\":\"317293228329\",\"paragraph\":0,\"fingerprint\":\"a7858f8550ef\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say why a refund needs fewer tests now.\",\"at\":1763424000,\"entry\":9,\"elaboration\":null,\"correlation\":null,\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "page_relationships": [],
+    "page_tiers": [
+      {
+        "claim": "billing",
+        "version": "2287ee5bf267",
+        "testing_tier": "standard",
+        "planning_tier": null,
+        "lighter": "[]"
+      },
+      {
+        "claim": "payments",
+        "version": "009eda12381d",
+        "testing_tier": "critical",
+        "planning_tier": "manual",
+        "lighter": "[]"
+      },
+      {
+        "claim": "payments",
+        "version": "317293228329",
+        "testing_tier": "standard",
+        "planning_tier": "manual",
+        "lighter": "[{\"tier\":\"testing_tier\",\"glob\":\"shop:src/payments/**\",\"from\":\"critical\",\"to\":\"standard\"}]"
+      },
+      {
+        "claim": "search",
+        "version": "44103bda73c7",
+        "testing_tier": null,
+        "planning_tier": null,
+        "lighter": "[]"
+      }
+    ],
+    "search": [
+      {
+        "name": "billing",
+        "term": "",
+        "version": "2287ee5bf267",
+        "legacy": null,
+        "statement": "Billing issues the invoices.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "payments",
+        "term": "",
+        "version": "009eda12381d",
+        "legacy": null,
+        "statement": "Payments charges a customer's card and refunds it.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      },
+      {
+        "name": "search",
+        "term": "",
+        "version": "44103bda73c7",
+        "legacy": null,
+        "statement": "Search finds the shop's goods.",
+        "section": null,
+        "scenarios": "[]",
+        "body": null
+      }
+    ],
+    "waiting": [
+      {
+        "name": "payments",
+        "term": "",
+        "version": "317293228329",
+        "author": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "proposed_in": 8
+      }
+    ],
+    "waiting_batches": [
+      {
+        "batch": "payments@317293228329",
+        "shape": "ruling",
+        "since": 8,
+        "claim": "payments",
+        "version": "317293228329",
+        "kind": "context",
+        "title": "Payments charges a customer's card and refunds it.",
+        "counts": "1 context",
+        "proposer": "{\"agent\":{\"provenance\":\"run-1\"}}",
+        "repositories": "[\"shop\"]",
+        "refused": null,
+        "correlation": null
+      }
+    ],
+    "waiting_batch_versions": [
+      {
+        "batch": "payments@317293228329",
+        "shape": "ruling",
+        "claim": "payments",
+        "version": "317293228329",
+        "position": 0,
+        "kind": "context",
+        "status": "proposed",
+        "proposed_in": 8,
+        "refused": null,
+        "supersedes": null
+      }
+    ],
+    "waiting_batch_notes": [
+      {
+        "batch": "payments@317293228329",
+        "shape": "ruling",
+        "note": "f1931d1dfb86",
+        "claim": "payments",
+        "entry": 9,
+        "shown": "{\"note\":\"f1931d1dfb86\",\"claim\":\"payments\",\"version\":\"317293228329\",\"paragraph\":0,\"fingerprint\":\"a7858f8550ef\",\"selected\":null,\"person\":\"ada\",\"words\":\"Say why a refund needs fewer tests now.\",\"at\":1763424000,\"entry\":9,\"elaboration\":null,\"correlation\":null,\"status\":\"open\",\"answer\":null}"
+      }
+    ],
+    "closed_batches": [
+      {
+        "number": 3,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "payments",
+        "version": "009eda12381d",
+        "kind": "context",
+        "title": "Payments charges a customer's card and refunds it.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 5,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "billing",
+        "version": "2287ee5bf267",
+        "kind": "context",
+        "title": "Billing issues the invoices.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      },
+      {
+        "number": 7,
+        "position": 0,
+        "shape": "ruling",
+        "claim": "search",
+        "version": "44103bda73c7",
+        "kind": "context",
+        "title": "Search finds the shop's goods.",
+        "act": "accepted",
+        "person": "ada",
+        "at": 1763424000,
+        "reason": null,
+        "correlation": null
+      }
+    ],
+    "map_repositories": [
+      {
+        "repository": "shop",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_contexts": [
+      {
+        "context": "billing",
+        "version": "2287ee5bf267",
+        "statement": "Billing issues the invoices.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "payments",
+        "version": "009eda12381d",
+        "statement": "Payments charges a customer's card and refunds it.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      },
+      {
+        "context": "search",
+        "version": "44103bda73c7",
+        "statement": "Search finds the shop's goods.",
+        "repositories": "[\"shop\"]",
+        "invariants": 0,
+        "decisions": 0,
+        "assumptions": 0,
+        "terms": 0
+      }
+    ],
+    "map_relationships": [],
+    "map_claims": [],
+    "map_terms": [],
+    "map_narratives": [],
+    "intents": [],
+    "intent_versions": [],
+    "claim_intents": [],
+    "tree": [
+      {
+        "number": 1,
+        "leaf": "b1fedba4ef4bb69e4adf0783ad27f03a629748abeead41348a6ba7bba302e721",
+        "head": "b1fedba4ef4bb69e4adf0783ad27f03a629748abeead41348a6ba7bba302e721"
+      },
+      {
+        "number": 2,
+        "leaf": "466d7ef9a79f138d3c00e352575bce76065e9eb607d60910e93eb25bd7fd63bc",
+        "head": "15467745ef5dc70c621783b5da5bc2232c3b33165689224e904e91497e61b794"
+      },
+      {
+        "number": 3,
+        "leaf": "cee751f945b990ed0d69bafb722775da72140e107959d8c039118bc54bf71b82",
+        "head": "7c49868b492bc1c314ce4bf8af5569352769beebc53141b3d1b26058012ada7d"
+      },
+      {
+        "number": 4,
+        "leaf": "7cd803a81c586ad236541ad6bab93b1f5d181c5baf410a702228857468233c11",
+        "head": "c1330790a5a0d9edaedb94665912a0948e72a558fb571e4f86d1b5f8da630762"
+      },
+      {
+        "number": 5,
+        "leaf": "cd479a92c5217497465e5299b6513d27944d76cc819cd026b0931ba01c38ada7",
+        "head": "04eb9b38afeed5f84a02a64c264baafebf9200c861d8a386ec869c7f3405e696"
+      },
+      {
+        "number": 6,
+        "leaf": "ab7371bf29f13e4e911eaaa72fbca7f77cff3918815b03880d8e117dbcd29d0b",
+        "head": "fee5927d111295c2d7e1ea8efdac3f2a7d42eed697954c8eb229f186734d81ee"
+      },
+      {
+        "number": 7,
+        "leaf": "a7708752f7219b92278bbec7eba18f0a3b77a15a655fab2613a1e9418059d9f5",
+        "head": "b615a5f0605765ee71c14357c436363bc98e0c9c7c1857f9b6f2b557330a11a2"
+      },
+      {
+        "number": 8,
+        "leaf": "1f9fc746a8ff5b4617886dddbd681824f17d3e1bc19f751c15a0ec0b381cb959",
+        "head": "d61d7c1743bbc8d5b18d88f5c02687ab22500bd86b4c65dc8e263809e5243712"
+      },
+      {
+        "number": 9,
+        "leaf": "840cce2575b374b096b2b85d904c016503f776bb3dd9548b8378c4445a1f72f5",
+        "head": "b1d097a881daefaa01da61d4da76fcd4fb7d190239cbb0ab17d1456de84416b3"
+      },
+      {
+        "number": 10,
+        "leaf": "42d61a1831b97c24e66c94adaeaed5e3d4cb9e33c30cdfca0d2071119086d5d1",
+        "head": "873a36f2ccdde2194bd8a8ef6b6b043fa0706acc3b1b2b741afe3e53b87f9f33"
+      }
+    ],
+    "tree_edge": [
+      {
+        "level": 1,
+        "hash": "9df29426e6f0a7dbeb005df0dc391c7de1c2a856b2b6806b1690d8ddb3938881"
+      },
+      {
+        "level": 3,
+        "hash": "d61d7c1743bbc8d5b18d88f5c02687ab22500bd86b4c65dc8e263809e5243712"
+      }
+    ]
+  },
+  "waiting": [
+    {
+      "shape": "ruling",
+      "claim": "payments",
+      "version": "317293228329",
+      "kind": "context",
+      "correlation": null,
+      "title": "Payments charges a customer's card and refunds it.",
+      "counts": "1 context",
+      "proposer": {
+        "agent": {
+          "provenance": "run-1"
+        }
+      },
+      "repositories": ["shop"],
+      "refused": null,
+      "versions": [
+        {
+          "claim": "payments",
+          "version": "317293228329",
+          "kind": "context",
+          "status": "proposed"
+        }
+      ],
+      "accepted": [],
+      "closed": [],
+      "notes": [
+        {
+          "note": "f1931d1dfb86",
+          "claim": "payments",
+          "version": "317293228329",
+          "paragraph": 0,
+          "fingerprint": "a7858f8550ef",
+          "selected": null,
+          "person": "ada",
+          "words": "Say why a refund needs fewer tests now.",
+          "at": 1763424000,
+          "entry": 9,
+          "elaboration": null,
+          "correlation": null,
+          "status": "open",
+          "answer": null
+        }
+      ],
+      "leaves_force": []
+    }
+  ],
+  "closed": [
+    {
+      "shape": "ruling",
+      "claim": "payments",
+      "version": "009eda12381d",
+      "kind": "context",
+      "correlation": null,
+      "title": "Payments charges a customer's card and refunds it.",
+      "act": "accepted",
+      "number": 3,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "billing",
+      "version": "2287ee5bf267",
+      "kind": "context",
+      "correlation": null,
+      "title": "Billing issues the invoices.",
+      "act": "accepted",
+      "number": 5,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    },
+    {
+      "shape": "ruling",
+      "claim": "search",
+      "version": "44103bda73c7",
+      "kind": "context",
+      "correlation": null,
+      "title": "Search finds the shop's goods.",
+      "act": "accepted",
+      "number": 7,
+      "person": "ada",
+      "at": 1763424000,
+      "reason": null
+    }
+  ],
+  "pages": [
+    {
+      "claim": "payments",
+      "kind": "context",
+      "version": "317293228329",
+      "correlation": null,
+      "paragraphs": [
+        {
+          "number": 0,
+          "kind": "statement",
+          "fingerprint": "a7858f8550ef",
+          "words": "Payments charges a customer's card and refunds it.",
+          "html": "<p>Payments charges a customer&#39;s card and refunds it.</p>",
+          "claims": [],
+          "notes": [
+            {
+              "note": "f1931d1dfb86",
+              "claim": "payments",
+              "version": "317293228329",
+              "paragraph": 0,
+              "fingerprint": "a7858f8550ef",
+              "selected": null,
+              "person": "ada",
+              "words": "Say why a refund needs fewer tests now.",
+              "at": 1763424000,
+              "entry": 9,
+              "elaboration": null,
+              "correlation": null,
+              "status": "open",
+              "answer": null
+            }
+          ]
+        }
+      ],
+      "unnamed": [],
+      "others": [],
+      "testing_tier": "standard",
+      "planning_tier": "manual",
+      "lighter": [
+        {
+          "tier": "testing_tier",
+          "glob": "shop:src/payments/**",
+          "from": "critical",
+          "to": "standard"
+        }
+      ]
+    }
+  ],
+  "unsent": [],
+  "sends": [],
+  "book": {
+    "outline": null,
+    "system": {
+      "narratives": [],
+      "sections": []
+    },
+    "repositories": []
+  },
+  "levels": [
+    {
+      "level": "system",
+      "repository": null,
+      "context": null,
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop",
+      "repository": "shop",
+      "context": null,
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/billing",
+      "repository": "shop",
+      "context": {
+        "name": "billing",
+        "version": "2287ee5bf267",
+        "status": "accepted",
+        "statement": "Billing issues the invoices.",
+        "globs": ["shop:src/billing/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/payments",
+      "repository": "shop",
+      "context": {
+        "name": "payments",
+        "version": "009eda12381d",
+        "status": "accepted",
+        "statement": "Payments charges a customer's card and refunds it.",
+        "globs": ["shop:src/payments/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    },
+    {
+      "level": "shop/search",
+      "repository": "shop",
+      "context": {
+        "name": "search",
+        "version": "44103bda73c7",
+        "status": "accepted",
+        "statement": "Search finds the shop's goods.",
+        "globs": ["shop:src/search/**"]
+      },
+      "accepted": [],
+      "proposed": []
+    }
+  ],
+  "acts": [
+    {
+      "asked": {
+        "act": "accept",
+        "claim": "payments",
+        "version": "317293228329",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 10,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"accepted\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"873a36f2ccdde2194bd8a8ef6b6b043fa0706acc3b1b2b741afe3e53b87f9f33\"},\"signers_last_act\":\"06a8e86a7383d798fb2aad69be6c25a11e4c425dcf2f875b968c3366670ed5fa\",\"name\":\"payments\",\"version\":\"317293228329\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEDbhqHzp1sKgeI76h7OtzIvJiGGVKDXVdQ9Be6o980EvNdD15GsbUxtWJO5maChxefvjWm9bHOPvWVgLd7TH6xk",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "payments",
+            "version": "317293228329",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "send_back",
+        "claim": "payments",
+        "version": "317293228329",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 10,
+        "reason": ""
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"873a36f2ccdde2194bd8a8ef6b6b043fa0706acc3b1b2b741afe3e53b87f9f33\"},\"signers_last_act\":\"06a8e86a7383d798fb2aad69be6c25a11e4c425dcf2f875b968c3366670ed5fa\",\"name\":\"payments\",\"version\":\"317293228329\",\"reason\":\"\",\"round\":\"send_back\",\"notes\":[\"f1931d1dfb86\"]}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEBBDfLhkKD9zzjWIjE7ASkgUcSCwbckscT2c-piKjtQtYJU56sYCOn_qq4k4BEjwx8B2zjIYjC2D4c3B6v8i7C1",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "payments",
+            "version": "317293228329",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    },
+    {
+      "asked": {
+        "act": "drop",
+        "claim": "payments",
+        "version": "317293228329",
+        "person": "ada",
+        "at": 1763424000,
+        "fixed": 10,
+        "reason": "Not now."
+      },
+      "signed": "{\"format\":\"boom-entry/1\",\"act\":\"rejected\",\"at\":1763424000,\"rules\":16,\"actor\":{\"person\":\"ada\"},\"read_up_to\":{\"number\":10,\"head\":\"873a36f2ccdde2194bd8a8ef6b6b043fa0706acc3b1b2b741afe3e53b87f9f33\"},\"signers_last_act\":\"06a8e86a7383d798fb2aad69be6c25a11e4c425dcf2f875b968c3366670ed5fa\",\"name\":\"payments\",\"version\":\"317293228329\",\"reason\":\"Not now.\",\"round\":\"drop\"}",
+      "signed_data": "U1NIU0lHAAAABGJvb20AAAAAAAAABnNoYTUxMgAAAEAT3dVpSMjkLOqW3qwSoc8RWBs3lvOFKkcR7_5eocOZQPUZcNbL3z6FBftj8TdPW7ncvE1f5XKri4X5yUX9pHRq",
+      "authors": {
+        "person": "ada",
+        "versions": [
+          {
+            "claim": "payments",
+            "version": "317293228329",
+            "author": {
+              "agent": {
+                "provenance": "run-1"
+              }
+            }
+          }
+        ],
+        "by_author": false
+      }
+    }
+  ]
+}

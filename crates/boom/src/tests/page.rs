@@ -3701,7 +3701,7 @@ fn a_note_sent_on_a_decisions_paragraph() {
     place.settings_key(&chuck);
     let body = place.file(
         "decision.md",
-        "## Context\n\nWe weigh the other option and take this one.\n",
+        &support::decision_of("## Context\n\nWe weigh the other option and take this one.\n"),
     );
     let v1 = version(&place.json(&[
         "propose",
@@ -3834,5 +3834,443 @@ fn a_note_on_a_version_that_no_round_waits_on() {
         assert_eq!(last["counted"], true, "{last}");
         let signed: Value = serde_json::from_str(last["signed"].as_str().unwrap()).unwrap();
         assert_eq!(signed["version"], version.as_str(), "{status}");
+    }
+}
+
+// A context's tiers, and the globs whose paths can get a lighter one
+
+const PAYMENTS: &str = "payments";
+const PAYMENTS_GLOB: &str = "shop:src/payments/**";
+
+/// Proposes `payments` with one glob and `extra`, giving its version.
+fn payments(place: &Place, extra: &[&str]) -> String {
+    let mut args = vec!["--path", PAYMENTS_GLOB];
+    args.extend(extra);
+    claim_of(
+        place,
+        "context",
+        PAYMENTS,
+        "Payments charges a card.",
+        &args,
+    )
+}
+
+/// The accepted version of `payments` with `extra`.
+fn payments_accepted(place: &Place, key: &str, extra: &[&str]) -> String {
+    let version = payments(place, extra);
+    place.accepted(PAYMENTS, &version, key);
+    version
+}
+
+/// The page of `payments@version`.
+fn payments_page(place: &Place, version: &str) -> String {
+    served(place, &[])
+        .at(&format!("claims/{PAYMENTS}@{version}"))
+        .body
+}
+
+/// The item of the page for `glob`, `tier` from `from` to `to`, each a
+/// tier and what the page says of it.
+fn lighter_item(glob: &str, tier: &str, from: [&str; 2], to: [&str; 2]) -> String {
+    format!(
+        "<li><code>{glob}</code>: {tier} from <b>{}</b> ({}) to <b>{}</b> ({})</li>",
+        from[0], from[1], to[0], to[1]
+    )
+}
+
+const CRITICAL: [&str; 2] = ["critical", "each gate requires the most"];
+const STANDARD: [&str; 2] = ["standard", "each gate requires at least what low does"];
+const LOW: [&str; 2] = ["low", "each gate requires the least"];
+
+mod tiers {
+    use super::*;
+
+    #[test]
+    fn a_contexts_page_with_one_tier() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let version = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        let html = payments_page(&place, &version);
+        assert!(
+            html.contains("<li>testing tier, what each gate requires of a change: <b>critical</b> (each gate requires the most)</li>"),
+            "{html}"
+        );
+        assert!(
+            html.contains("<li>planning tier, what comes before a build: <b>the policy file's</b> (this version gives none)</li>"),
+            "{html}"
+        );
+    }
+
+    /// Each planning tier says what comes before a build.
+    #[test]
+    fn a_contexts_page_says_what_each_planning_tier_does() {
+        let place = Place::new();
+        place.made_by("chuck");
+        for (tier, does) in [
+            ("none", "no plan"),
+            (
+                "auto",
+                "the agent writes a plan, and the build starts by itself",
+            ),
+            ("manual", "a person reads the plan and lets the build start"),
+        ] {
+            let version = payments(&place, &["--planning-tier", tier]);
+            let html = payments_page(&place, &version);
+            assert!(
+                html.contains(&format!(
+                    "<li>planning tier, what comes before a build: <b>{tier}</b> ({does})</li>"
+                )),
+                "{html}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_contexts_page_of_an_older_version() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let older = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        payments_accepted(
+            &place,
+            &chuck,
+            &["--testing-tier", "standard", "--amends", &older],
+        );
+        let html = payments_page(&place, &older);
+        assert!(
+            html.contains("<li>testing tier, what each gate requires of a change: <b>critical</b> (each gate requires the most)</li>"),
+            "{html}"
+        );
+        assert!(!html.contains("class=\"lighter\""), "{html}");
+    }
+}
+
+mod lighter_tiers {
+    use super::*;
+
+    /// Where the page's words on the lighter tiers start, which is before
+    /// its accept command.
+    fn before_the_accept(html: &str, words: &str) {
+        let said = html
+            .find(words)
+            .unwrap_or_else(|| panic!("{words}: {html}"));
+        assert!(said < html.find("boom accept").unwrap(), "{html}");
+    }
+
+    #[test]
+    fn a_lighter_testing_tier() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        let next = payments(
+            &place,
+            &["--testing-tier", "standard", "--amends", &accepted],
+        );
+        let html = payments_page(&place, &next);
+        before_the_accept(
+            &html,
+            &lighter_item(PAYMENTS_GLOB, "testing tier", CRITICAL, STANDARD),
+        );
+        before_the_accept(
+            &html,
+            "A path keeps a stricter tier that another context or a pattern of the policy file gives it.",
+        );
+    }
+
+    #[test]
+    fn a_tier_left_out() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--planning-tier", "manual"]);
+        let next = payments(&place, &["--amends", &accepted]);
+        before_the_accept(
+            &payments_page(&place, &next),
+            &lighter_item(
+                PAYMENTS_GLOB,
+                "planning tier",
+                ["manual", "a person reads the plan and lets the build start"],
+                ["the policy file's", "where the file's is lighter"],
+            ),
+        );
+    }
+
+    /// A first version that gives a tier other than the strictest, whose
+    /// glob the page escapes.
+    #[test]
+    fn a_first_version_with_a_glob_escaped() {
+        let place = Place::new();
+        place.made_by("chuck");
+        let version = payments(
+            &place,
+            &["--path", "shop:src/<b>&/**", "--testing-tier", "low"],
+        );
+        let html = payments_page(&place, &version);
+        before_the_accept(
+            &html,
+            &lighter_item(
+                "shop:src/&lt;b&gt;&amp;/**",
+                "testing tier",
+                ["the policy file's", "where the file's is stricter"],
+                LOW,
+            ),
+        );
+        assert!(!html.contains("shop:src/<b>"), "{html}");
+    }
+
+    #[test]
+    fn a_stricter_tier() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "standard"]);
+        let next = payments(
+            &place,
+            &["--testing-tier", "critical", "--amends", &accepted],
+        );
+        before_the_accept(
+            &payments_page(&place, &next),
+            "No path gets a lighter tier by this accept.",
+        );
+    }
+
+    #[test]
+    fn a_version_that_was_accepted() {
+        let place = Place::new();
+        let chuck = place.made_by("chuck");
+        let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+        let next = payments_accepted(
+            &place,
+            &chuck,
+            &["--testing-tier", "standard", "--amends", &accepted],
+        );
+        let html = payments_page(&place, &next);
+        assert!(!html.contains("lighter"), "{html}");
+    }
+}
+
+/// The view "Waiting on you" names the globs whose paths can get a lighter
+/// tier before the acts of the context's batch, where the page gives
+/// commands and where it signs, and says nothing of a claim that is no
+/// context.
+#[test]
+fn a_context_that_waits() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+    payments(&place, &["--testing-tier", "low", "--amends", &accepted]);
+    place.proposed(AMOUNTS, "Amounts are kept in cents.");
+    let item = lighter_item(PAYMENTS_GLOB, "testing tier", CRITICAL, LOW);
+    let batch = |html: &str, name: &str| {
+        between(
+            html,
+            &format!("<section class=\"wait ruling\" id=\"ruling-{name}\">"),
+            "</section>",
+        )
+        .to_owned()
+    };
+    let html = served(&place, &[]).at("waiting").body;
+    let context = batch(&html, PAYMENTS);
+    let said = context.find(&item).unwrap_or_else(|| panic!("{context}"));
+    assert!(said < context.find("boom accept").unwrap(), "{context}");
+    assert!(said < context.find("boom reject").unwrap(), "{context}");
+    assert!(!batch(&html, AMOUNTS).contains("lighter"), "{html}");
+
+    page_settings(&place, &format!("key = {{ path = \"{chuck}\" }}\n"));
+    let html = served(&place, &[]).at("waiting").body;
+    let context = batch(&html, PAYMENTS);
+    let said = context.find(&item).unwrap_or_else(|| panic!("{context}"));
+    assert!(
+        said < context.find(">Accept</button>").unwrap(),
+        "{context}"
+    );
+}
+
+/// The page of a waiting narrative whose accept takes a context names the
+/// globs whose paths can get a lighter tier, before its acts.
+#[test]
+fn a_narrative_that_includes_the_context() {
+    let place = Place::new();
+    let chuck = place.made_by("chuck");
+    let accepted = payments_accepted(&place, &chuck, &["--testing-tier", "critical"]);
+    let next = payments(&place, &["--testing-tier", "low", "--amends", &accepted]);
+    let included = format!("{PAYMENTS}@{next}");
+    place.narrative(
+        NAME,
+        TITLE,
+        NARRATIVE,
+        &["--includes", &included, "--repository", "shop"],
+    );
+    let html = html(&place, NAME, None, Some("chuck"));
+    let item = lighter_item(PAYMENTS_GLOB, "testing tier", CRITICAL, LOW);
+    let said = html.find(&item).unwrap_or_else(|| panic!("{html}"));
+    assert!(said < html.find("boom accept").unwrap(), "{html}");
+}
+
+// The page names each claim that an accept takes out of force.
+
+mod leaves_force {
+    use super::super::support::{Place, NARRATIVE, RETIRED, RETIRING, RETIRING_WORDS};
+    use super::{after_body, html, served, version, NAME, TITLE};
+
+    /// The item of `claim`, `<name>@<version>`, in a list of the claims
+    /// that leave force under the token of `base`, with its reason.
+    fn item(base: &str, claim: &str) -> String {
+        let (kind, _, statement, reason) = RETIRED
+            .into_iter()
+            .find(|(_, name, _, _)| claim.starts_with(&format!("{name}@")))
+            .unwrap();
+        format!(
+            "<li>{kind} <a href=\"{base}/claims/{claim}\"><code>{claim}</code></a><br>{statement}<br><span class=\"why\">Why: {reason}</span></li>"
+        )
+    }
+
+    /// The items stand in `html` in the order of `claims`.
+    fn listed(html: &str, base: &str, claims: &[String]) {
+        let at: Vec<usize> = claims
+            .iter()
+            .map(|claim| {
+                let item = item(base, claim);
+                html.find(&item)
+                    .unwrap_or_else(|| panic!("no {item}: {html}"))
+            })
+            .collect();
+        assert!(at.is_sorted(), "{at:?}");
+    }
+
+    #[test]
+    fn a_ruling_that_retires_three_claims() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        let r1 = place.retiring(&three);
+        let page = served(&place, &[]);
+        let html = page.at("waiting").body;
+        let said = html
+            .find("This accept takes 3 claims out of force:")
+            .unwrap_or_else(|| panic!("{html}"));
+        listed(&html[said..], &page.base(), &three);
+        let acts = html[said..].find(&format!("boom accept {r1}"));
+        let last = html[said..].find(&item(&page.base(), &three[2]));
+        assert!(last < acts, "{last:?} {acts:?}: {html}");
+    }
+
+    #[test]
+    fn a_narratives_accept_that_retires_a_claim() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        let r1 = place.retiring(&three);
+        let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", &r1]));
+        let html = after_body(&html(&place, NAME, Some(&story), Some("ada")));
+        let beside = html
+            .find(&format!("<li>invariant <code>{r1}</code>"))
+            .unwrap_or_else(|| panic!("{html}"));
+        listed(&html[beside..], "/t", &three);
+    }
+
+    #[test]
+    fn the_page_of_the_version() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        let r1 = place.retiring(&three);
+        let page = served(&place, &[]);
+        let at = format!("claims/{r1}");
+        let waits = page.at(&at).body;
+        assert!(
+            waits.contains("This accept takes 3 claims out of force:"),
+            "{waits}"
+        );
+        listed(&waits, &page.base(), &three);
+        place.json(&["accept", &r1, "--key", &ada]);
+        let accepted = page.at(&at).body;
+        assert!(accepted.contains("It supersedes:"), "{accepted}");
+        listed(&accepted, &page.base(), &three);
+    }
+
+    #[test]
+    fn a_reason_that_holds_markup() {
+        let place = Place::new();
+        let ada = place.made();
+        let three = place.three_of_shop(&ada);
+        place.of_shop(
+            "invariant",
+            RETIRING,
+            RETIRING_WORDS,
+            &["--supersedes", &format!("{}=<b>It follows.</b>", three[0])],
+        );
+        let html = served(&place, &[]).at("waiting").body;
+        assert!(
+            html.contains("Why: &lt;b&gt;It follows.&lt;/b&gt;"),
+            "{html}"
+        );
+        assert!(!html.contains("<b>It follows."), "{html}");
+    }
+
+    #[test]
+    fn a_batch_that_retires_nothing() {
+        let place = Place::new();
+        place.made();
+        place.of_shop("invariant", RETIRING, RETIRING_WORDS, &[]);
+        let html = served(&place, &[]).at("waiting").body;
+        assert!(html.contains(RETIRING_WORDS), "{html}");
+        assert!(!html.contains("out of force"), "{html}");
+    }
+}
+
+// The page marks a link to a claim that left force.
+
+mod left_force {
+    use super::super::support::{Place, NARRATIVE, RETIRED};
+    use super::{between, html, served, version, NAME, TITLE};
+
+    /// A store with ada and `no-refund-over-the-total@<n1>`, accepted;
+    /// gives ada's key and the claim.
+    fn a_total(place: &Place) -> (String, String) {
+        let ada = place.made();
+        let (kind, name, statement, _) = RETIRED[0];
+        let n1 = place.of_shop(kind, name, statement, &[]);
+        place.json(&["accept", &n1, "--key", &ada]);
+        (ada, n1)
+    }
+
+    /// `refund-within-payment@<r1>`, accepted, which superseded `claim`.
+    fn taken_out(place: &Place, key: &str, claim: &str) -> String {
+        let r1 = place.retiring(&[claim.to_owned()]);
+        place.json(&["accept", &r1, "--key", key]);
+        r1
+    }
+
+    #[test]
+    fn an_included_claim_that_left_force() {
+        let place = Place::new();
+        let (ada, n1) = a_total(&place);
+        let story = version(&place.narrative(NAME, TITLE, NARRATIVE, &["--includes", &n1]));
+        place.accepted(NAME, &story, &ada);
+        let r1 = taken_out(&place, &ada, &n1);
+        let html = html(&place, NAME, Some(&story), Some("ada"));
+        let head = between(&html, "<div class=\"box claim\">", "</div>");
+        assert!(head.contains(&n1), "{head}");
+        assert!(
+            head.contains(&format!("out of date: superseded by {r1}")),
+            "{head}"
+        );
+    }
+
+    #[test]
+    fn the_edges_of_a_claims_page() {
+        let place = Place::new();
+        let (ada, n1) = a_total(&place);
+        let name = "refunds-are-checked-by-hand";
+        let decision = place.of_shop("decision", name, "A person checks.", &["--source", &n1]);
+        let r1 = taken_out(&place, &ada, &n1);
+        let page = served(&place, &[]);
+        let late = format!("out of date: superseded by {r1}");
+        let html = page.at(&format!("claims/{decision}")).body;
+        let sources = between(&html, "Sources", "</ul>");
+        assert!(sources.contains(&n1), "{sources}");
+        assert!(sources.contains(&late), "{sources}");
+        let html = page.at(&format!("claims/{n1}")).body;
+        let named = between(&html, "<ul class=\"edges\" id=\"named-by\">", "</ul>");
+        let item = between(&named, &format!("<li data-claim=\"{name}\">"), "</li>");
+        assert!(item.contains(&late), "{item}");
     }
 }

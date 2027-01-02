@@ -93,6 +93,11 @@ pub struct Scope {
     /// short: those that a proposal's edges and contexts, and an
     /// approval's or a change record's covers, name.
     pub cited: BTreeSet<(String, String)>,
+    /// The claims, among `names`, that a deprecation takes out of force. Of
+    /// each that is a context, each relationship that names it and each
+    /// accepted term that binds it are read whole, which the judge holds the
+    /// deprecation to.
+    pub deprecated: BTreeSet<String>,
     /// The records that an import brings, each by its file's name and its
     /// number or id, whose versions the store may hold already.
     pub imported: BTreeSet<(String, Option<String>)>,
@@ -203,7 +208,7 @@ impl Scope {
                             .chain(&claim.includes)
                             .chain(&claim.narratives)
                             .chain(&claim.cause)
-                            .chain(claim.supersedes.as_ref().map(|s| &s.claim))
+                            .chain(claim.supersessions().iter().map(|one| &one.claim))
                             .chain(crate::judge::contexts(attach.as_ref()))
                             .filter_map(|edge| cited(edge)),
                     );
@@ -228,6 +233,11 @@ impl Scope {
                     scope
                         .names
                         .extend(versions.iter().map(|named| named.name.clone()));
+                }
+                Act::Deprecated { versions, .. } => {
+                    let names = versions.iter().map(|named| named.name.clone());
+                    scope.names.extend(names.clone());
+                    scope.deprecated.extend(names);
                 }
                 Act::Noted {
                     name,
@@ -565,11 +575,25 @@ impl Was {
             .count()
     }
 
-    /// Whether each of its versions was rejected or withdrawn.
+    /// Whether the narrative was closed, as `view::closed` says it of one:
+    /// each of its versions was rejected or withdrawn, or it had left force
+    /// and none waited.
     pub(crate) fn closed(&self) -> bool {
-        self.versions
-            .values()
-            .all(|decision| matches!(decision.status, Status::Rejected | Status::Withdrawn))
+        let is = |wanted: Status| {
+            self.versions
+                .values()
+                .any(|decision| decision.status == wanted)
+        };
+        let left_force = self.standing.is_none()
+            && self.versions.values().any(|decision| {
+                decision.decided_in.is_some()
+                    && matches!(decision.status, Status::Superseded | Status::Deprecated)
+            });
+        (left_force && !is(Status::Proposed))
+            || self
+                .versions
+                .values()
+                .all(|decision| matches!(decision.status, Status::Rejected | Status::Withdrawn))
     }
 
     /// Whether the note `note` was there and `answer`, a version or none
@@ -656,9 +680,9 @@ fn write_touched(
         Act::Accepted { versions } => {
             for named in versions {
                 write_claim(writes, before, holding(state, &named.name, &named.version))?;
-                // The claim that the accept took out of force, or the wider
+                // Each claim that the accept took out of force, or the wider
                 // term that it moved.
-                if let Some(superseded) = judge::superseded_by(state, &named.name, &named.version) {
+                for superseded in judge::superseded_by(state, &named.name, &named.version) {
                     write_claim(writes, before, superseded)?;
                 }
             }
@@ -674,7 +698,7 @@ fn write_touched(
                 write_note(writes, &state.notes[name]);
             }
         }
-        Act::Withdrawn { versions, .. } => {
+        Act::Withdrawn { versions, .. } | Act::Deprecated { versions, .. } => {
             for named in versions {
                 write_claim(writes, before, holding(state, &named.name, &named.version))?;
             }
@@ -1509,14 +1533,14 @@ fn write_scope(writes: &mut Writes, name: &str, term: &str, version: &Version) {
 
 /// A row for each edge of a version, in its order: each `source` and
 /// `changes` with the claim and the version it meant, each `origin` with
-/// its form and, for a file, its fingerprint, the version it supersedes,
+/// its form and, for a file, its fingerprint, each version it supersedes,
 /// and, for a relationship, each context that it `relates` and each term
 /// that `crosses` it. Its base is the `base` of its
 /// row in `versions`.
 fn write_edges(writes: &mut Writes, name: &str, term: &str, proposal: &Proposal) {
     let cause: Vec<String> = proposal.cause.iter().cloned().collect();
     let supersedes: Vec<String> = proposal
-        .supersedes
+        .supersessions()
         .iter()
         .map(|supersession| supersession.claim.clone())
         .collect();
@@ -1672,6 +1696,50 @@ fn load_pairs(
     load_whole(db, state, &names)
 }
 
+/// Reads whole into `state`, of each claim of `names` that is a context,
+/// each relationship with a version that names it and each accepted term
+/// that binds it.
+fn load_naming_contexts(
+    db: &dyn Db,
+    state: &mut State,
+    names: &BTreeSet<String>,
+) -> Result<(), Failure> {
+    let mut naming: BTreeSet<String> = BTreeSet::new();
+    for name in names {
+        if !state
+            .named(name)
+            .iter()
+            .any(|claim| claim.kind == Kind::Context)
+        {
+            continue;
+        }
+        naming.extend(relationships_with(db, name)?);
+        for row in db.rows(
+            "SELECT DISTINCT claims.name FROM bindings JOIN claims ON claims.name = bindings.name \
+             AND claims.term = bindings.term AND claims.standing = bindings.version \
+             WHERE bindings.context = ? AND claims.kind = 'term' ORDER BY claims.name",
+            &binds![name],
+        )? {
+            naming.insert(row.get(0)?);
+        }
+    }
+    let naming: Vec<String> = naming.into_iter().collect();
+    load_whole(db, state, &naming)
+}
+
+/// The name of each claim with a version that supersedes a version of the
+/// claim `name`, as the rows `supersedes` of `edges` hold them, sorted.
+fn superseding_names(db: &dyn Db, name: &str) -> Result<Vec<String>, Failure> {
+    db.rows(
+        "SELECT DISTINCT name FROM edges WHERE edge = 'supersedes' AND target_name = ? \
+         ORDER BY name",
+        &binds![name],
+    )?
+    .into_iter()
+    .map(|row| row.get(0))
+    .collect()
+}
+
 /// The log's last entry, `(number, the tree's head there)`: `(0, the head
 /// of no leaves)` for an empty log.
 pub fn head_entry(db: &dyn Db) -> Result<(u64, String), Failure> {
@@ -1718,7 +1786,8 @@ pub fn load_state(db: &dyn Db) -> Result<State, Failure> {
 /// The part of the state the tables hold that `scope` names, with every
 /// person and every repository, and the number that the next entry takes.
 /// Read whole, the claims it names with the claims their versions
-/// supersede and their notes, each note it names with its claim and that
+/// supersede, the claims whose versions superseded one that left force
+/// and their notes, each note it names with its claim and that
 /// claim's notes, each relationship of the contexts that a relationship
 /// among them joins and of each pair that it names, and, where it asks,
 /// each outline; then read short, the versions that it cites and those
@@ -1761,12 +1830,22 @@ fn load_scope(db: &dyn Db, state: &mut State, scope: &Scope) -> Result<(), Failu
         .iter()
         .flat_map(|name| state.named(name))
         .flat_map(|claim| &claim.versions)
-        .filter_map(|version| version.proposal.supersedes.as_ref())
+        .flat_map(|version| version.proposal.supersessions())
         .filter_map(|supersession| supersession.claim.split_once('@'))
         .map(|(target, _)| target.to_owned())
         .collect();
     let superseded: Vec<String> = superseded.into_iter().collect();
     load_whole(db, state, &superseded)?;
+    // The claims whose versions superseded a claim that left force, for the
+    // judge to name the one that did.
+    let mut superseding: BTreeSet<String> = BTreeSet::new();
+    for name in &names {
+        if state.named(name).iter().any(|claim| claim.left_force()) {
+            superseding.extend(superseding_names(db, name)?);
+        }
+    }
+    let superseding: Vec<String> = superseding.into_iter().collect();
+    load_whole(db, state, &superseding)?;
     load_notes_on(db, state, &names)?;
     // Each note that an answer, a send back or a send names, with the claim
     // that it is on, for the judge to read whether a round waits on its
@@ -1800,6 +1879,7 @@ fn load_scope(db: &dyn Db, state: &mut State, scope: &Scope) -> Result<(), Failu
     // accept of it is judged against, once each claim named is read whole.
     load_related(db, state, &names)?;
     load_pairs(db, state, &scope.pairs)?;
+    load_naming_contexts(db, state, &scope.deprecated)?;
     // What it cites, short: the judge reads of each only its claim's kind
     // and accepted version, and the columns of the version.
     let mut wanted = scope.cited.clone();
@@ -2368,6 +2448,8 @@ fn short_proposal(row: &Row, claim: &Claim, version: String) -> Result<Proposal,
         supersedes: None,
         intents: Vec::new(),
         relationship: None,
+        testing_tier: None,
+        planning_tier: None,
     })
 }
 

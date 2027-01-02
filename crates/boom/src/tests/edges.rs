@@ -174,7 +174,7 @@ fn a_file_is_kept_by_its_fingerprint_and_read_back() {
     assert_eq!(outcome.stdout, "<svg>overview</svg>\n");
     assert_eq!(outcome.bytes, None);
     let shown = place.json(&["show", "--artifact", fingerprint]);
-    assert_eq!(shown["format"], "boom-show/3");
+    assert_eq!(shown["format"], "boom-show/4");
     assert_eq!(shown["name"], "mockup.svg");
     assert_eq!(shown["text"], "<svg>overview</svg>\n");
     assert_eq!(shown["size"], 20);
@@ -324,6 +324,7 @@ fn an_edge_out_of_date() {
             "statement": "flume has one resident on each host.",
             "accepted": newer,
             "out_of_date": true,
+            "superseded_by": null,
         }])
     );
     let words = place.run(&["show", &format!("{SOCKET}@{version}")]).stdout;
@@ -489,7 +490,10 @@ fn a_claim_named_as_a_source_and_changed() {
 fn a_name_in_a_body_is_no_edge() {
     let place = Place::new();
     two_claims(&place);
-    let body = place.file("body.md", &format!("This rests on {RESIDENT}.\n"));
+    let body = place.file(
+        "body.md",
+        &format!("Breaks the rule:\n- a status that {RESIDENT} lacks\n"),
+    );
     place.proposed_with_body("status-on-a-socket", "Status is read from a socket.", &body);
     assert_eq!(place.show(RESIDENT)["source_of"], json!([]));
 }
@@ -1020,15 +1024,22 @@ fn a_supersession_from_an_intent() {
         "Orders ship from the store nearest the buyer.",
         "--body",
         &body,
+        "--reason",
+        "The nearest store ships faster.",
         "--intent",
         ORDERS,
         "--provenance",
         "run-2",
     ]);
     assert_eq!(answer["intents"], json!([format!("{ORDERS}@{v1}")]));
+    let claim = last_claim(&place);
+    assert_eq!(claim["intents"], json!([format!("{ORDERS}@{v1}")]));
     assert_eq!(
-        last_claim(&place)["intents"],
-        json!([format!("{ORDERS}@{v1}")])
+        claim["supersedes"],
+        json!([{
+            "claim": format!("orders-ship-from-one-store@{one}"),
+            "reason": "The nearest store ships faster.",
+        }])
     );
 }
 
@@ -1400,4 +1411,188 @@ fn a_versions_intents_shown() {
         )),
         "{outcome:?}"
     );
+}
+
+// A link to a claim that left force is out of date.
+
+const TOTAL: &str = "no-refund-over-the-total";
+const HAND: &str = "refunds-are-checked-by-hand";
+
+/// `<name>@<version>` as its version.
+fn version_of(claim: &str) -> &str {
+    claim.split_once('@').unwrap().1
+}
+
+/// A store with ada and `no-refund-over-the-total@<n1>`, accepted; gives
+/// ada's key and the claim.
+fn a_total(place: &Place) -> (String, String) {
+    let ada = place.made();
+    let (kind, name, statement, _) = support::RETIRED[0];
+    let n1 = place.of_shop(kind, name, statement, &[]);
+    place.json(&["accept", &n1, "--key", &ada]);
+    (ada, n1)
+}
+
+/// `refund-within-payment@<r1>` proposed and accepted, which supersedes
+/// `claim`.
+fn taken_out(place: &Place, key: &str, claim: &str) -> String {
+    let r1 = place.retiring(&[claim.to_owned()]);
+    place.json(&["accept", &r1, "--key", key]);
+    r1
+}
+
+/// Asserts that `link`, a link of an answer to `claim`, is out of date
+/// since `by` superseded the claim.
+fn left_by(link: &Value, claim: &str, by: &str) {
+    assert_eq!(link["claim"], TOTAL, "{link}");
+    assert_eq!(link["version"], version_of(claim), "{link}");
+    assert_eq!(link["out_of_date"], true, "{link}");
+    assert_eq!(link["accepted"], Value::Null, "{link}");
+    assert_eq!(link["superseded_by"], by, "{link}");
+}
+
+#[test]
+fn left_force_a_source_that_left_force() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let decision = place.of_shop("decision", HAND, "A person checks.", &["--source", &n1]);
+    let r1 = taken_out(&place, &ada, &n1);
+    let words = place.run(&["show", &decision]).stdout;
+    assert!(
+        words.contains(&format!(
+            "source: {n1}, out of date: {r1} superseded {TOTAL}\n"
+        )),
+        "{words}"
+    );
+    left_by(&place.show(&decision)["source"][0], &n1, &r1);
+}
+
+#[test]
+fn left_force_an_include_and_a_cause_that_left_force() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let story = place.narrative(
+        "refunds-end-to-end",
+        "Refunds, end to end",
+        support::NARRATIVE,
+        &["--includes", &n1],
+    );
+    let story = format!("refunds-end-to-end@{}", story["version"].as_str().unwrap());
+    place.json(&["accept", &story, "--key", &ada]);
+    let first = place.proposed(MONEY, "Every amount names its currency.");
+    place.accepted(MONEY, &first, &ada);
+    let caused = place.json(&[
+        "propose",
+        "invariant",
+        MONEY,
+        "Every amount names one currency.",
+        "--amends",
+        &first,
+        "--cause",
+        &n1,
+        "--provenance",
+        "run-2",
+    ]);
+    let caused = format!("{MONEY}@{}", caused["version"].as_str().unwrap());
+    let r1 = taken_out(&place, &ada, &n1);
+    left_by(&place.show(&story)["includes"][0], &n1, &r1);
+    left_by(&place.show(&caused)["cause"][0], &n1, &r1);
+    for shown in [&story, &caused] {
+        let words = place.run(&["show", shown]).stdout;
+        assert!(
+            words.contains(&format!("{n1}, out of date: {r1} superseded {TOTAL}")),
+            "{shown}: {words}"
+        );
+    }
+}
+
+#[test]
+fn left_force_a_covered_claim_that_left_force() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let plan = place.file("plan.md", "# The plan\n");
+    place.json(&["approve", &plan, "--covers", TOTAL, "--key", &ada]);
+    let approval = place.log().last().unwrap()["act_hash"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let root = place.dir.path().join("openspec/changes/refunds");
+    std::fs::create_dir_all(&root).unwrap();
+    std::fs::write(root.join("proposal.md"), "## Why\n").unwrap();
+    std::fs::write(root.join("tasks.md"), "- [ ] 1.1 Build it\n").unwrap();
+    place.json(&[
+        "record",
+        "change",
+        "shop:refunds",
+        "--approval",
+        &approval,
+        "--unit",
+        "refunds",
+        "--bolt",
+        "b-1",
+        "--covers",
+        TOTAL,
+        "--provenance",
+        "run-1",
+    ]);
+    let r1 = taken_out(&place, &ada, &n1);
+    let walked = place.json(&["lineage", &approval]);
+    left_by(&walked["entry"]["covers"][0], &n1, &r1);
+    let shown = place.json(&["show", "shop:refunds"]);
+    left_by(&shown["versions"][0]["covers"][0], &n1, &r1);
+    for args in [["lineage", &approval], ["show", "shop:refunds"]] {
+        let words = place.run(&args).stdout;
+        assert!(
+            words.contains(&format!("{n1}, out of date: {r1} superseded {TOTAL}")),
+            "{args:?}: {words}"
+        );
+    }
+}
+
+#[test]
+fn left_force_a_link_behind_a_claim_that_moved_on_and_then_left_force() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let decision = place.of_shop("decision", HAND, "A person checks.", &["--source", &n1]);
+    let n2 = place.amended(
+        TOTAL,
+        "The refunds of an order have a limit.",
+        version_of(&n1),
+    );
+    place.accepted(TOTAL, &n2, &ada);
+    let r1 = taken_out(&place, &ada, &format!("{TOTAL}@{n2}"));
+    left_by(&place.show(&decision)["source"][0], &n1, &r1);
+}
+
+#[test]
+fn left_force_a_link_to_a_claim_that_came_back() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let decision = place.of_shop("decision", HAND, "A person checks.", &["--source", &n1]);
+    taken_out(&place, &ada, &n1);
+    let m1 = place.of_shop("invariant", TOTAL, "Refunds stop at the total.", &[]);
+    place.json(&["accept", &m1, "--key", &ada]);
+    let source = place.show(&decision)["source"][0].clone();
+    assert_eq!(source["out_of_date"], true, "{source}");
+    assert_eq!(source["accepted"], version_of(&m1), "{source}");
+    assert_eq!(source["superseded_by"], Value::Null, "{source}");
+    let words = place.run(&["show", &decision]).stdout;
+    assert!(
+        words.contains(&format!("source: {n1}, out of date: {m1} is accepted\n")),
+        "{words}"
+    );
+}
+
+#[test]
+fn left_force_a_link_to_a_draft() {
+    let place = Place::new();
+    place.made();
+    let d1 = place.of_shop("invariant", TOTAL, "A draft of a rule.", &[]);
+    let decision = place.of_shop("decision", HAND, "A person checks.", &["--source", &d1]);
+    place.amended(TOTAL, "A second draft of a rule.", version_of(&d1));
+    let source = place.show(&decision)["source"][0].clone();
+    assert_eq!(source["out_of_date"], false, "{source}");
+    assert_eq!(source["superseded_by"], Value::Null, "{source}");
+    let words = place.run(&["show", &decision]).stdout;
+    assert!(words.contains(&format!("source: {d1}\n")), "{words}");
 }

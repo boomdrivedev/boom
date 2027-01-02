@@ -1094,3 +1094,142 @@ fn an_accepted_ruling_as_json() {
     assert_eq!(batch["shape"], "ruling");
     assert_eq!(batch["claim"], AMOUNTS);
 }
+
+// A waiting batch gives the claims that its accept takes out of force.
+
+/// The batches that wait, judged as ada's accept, as the judge reads them.
+fn waiting_on_ada(place: &Place) -> Vec<boom::batch::Batch> {
+    place
+        .opened()
+        .read(|db| boom::batch::waiting(db, Some("ada")))
+        .unwrap()
+        .batches
+}
+
+/// `refund-within-payment@<r1>`, which supersedes three claims, waits: its
+/// batch gives the three in the order that it names them.
+#[test]
+fn leaves_force_a_ruling_that_supersedes_three_claims() {
+    let place = Place::new();
+    let ada = place.made();
+    let three = place.three_of_shop(&ada);
+    let r1 = place.retiring(&three);
+    let waiting = waiting_on_ada(&place);
+    assert_eq!(waiting.len(), 1);
+    let leaving: Vec<(String, Option<&str>, &str)> = waiting[0]
+        .leaves_force
+        .iter()
+        .map(|left| (left.target(), left.reason.as_deref(), left.by.as_str()))
+        .collect();
+    let named: Vec<(String, Option<&str>, &str)> = three
+        .iter()
+        .zip(support::RETIRED)
+        .map(|(claim, (_, _, _, reason))| (claim.clone(), Some(reason), r1.as_str()))
+        .collect();
+    assert_eq!(leaving, named);
+}
+
+#[test]
+fn leaves_force_a_batch_of_an_amendment() {
+    let place = Place::new();
+    let (_, _, money) = status_and_money(&place);
+    let next = place.amended(MONEY, "Every amount names one currency.", &money);
+    let waiting = waiting_on_ada(&place);
+    let batch = waiting
+        .iter()
+        .find(|batch| batch.json()["version"] == next.as_str())
+        .unwrap();
+    assert!(batch.leaves_force.is_empty());
+    assert_eq!(batch.json()["leaves_force"], serde_json::json!([]));
+}
+
+// The accept of a narrative refuses an include that it takes out of force.
+
+const REFUNDS: &str = "refunds-end-to-end";
+
+/// A store with ada and `no-refund-over-the-total@<n1>`, accepted; gives
+/// ada's key and the claim.
+fn a_total(place: &Place) -> (String, String) {
+    let ada = place.made();
+    let (kind, name, words, _) = support::RETIRED[0];
+    let n1 = place.of_shop(kind, name, words, &[]);
+    place.json(&["accept", &n1, "--key", &ada]);
+    (ada, n1)
+}
+
+/// The accept of `args` with `key` is refused, naming each of `named`: the
+/// key signs nothing and the log is as it was.
+fn accept_refused(place: &Place, args: &[&str], key: &str, named: &[&str]) {
+    let signatures = place.keys.signatures();
+    let mut all = vec!["accept"];
+    all.extend(args);
+    all.extend(["--key", key]);
+    let outcome = place.refused(&all, named[0]);
+    for name in named {
+        assert!(outcome.stderr.contains(name), "{name}: {outcome:?}");
+    }
+    assert_eq!(place.keys.signatures(), signatures);
+}
+
+#[test]
+fn an_include_taken_out_of_force_by_the_rule_that_retires_it() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let r1 = place.retiring(std::slice::from_ref(&n1));
+    let e1 = format!("{REFUNDS}@{}", narrative(&place, REFUNDS, &[&n1, &r1]));
+    accept_refused(&place, &[&e1], &ada, &[&e1, &n1, &r1]);
+}
+
+#[test]
+fn an_include_taken_out_of_force_by_a_newer_version() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let e1 = format!("{REFUNDS}@{}", narrative(&place, REFUNDS, &[&n1]));
+    let (name, version) = n1.split_once('@').unwrap();
+    let n2 = format!(
+        "{name}@{}",
+        place.amended(name, "The refunds of an order have a limit.", version)
+    );
+    accept_refused(&place, &[&e1, &n2], &ada, &[&e1, &n1, &n2]);
+}
+
+/// A narrative of the rule that remains, whose accept takes three claims
+/// that the narrative does not include out of force.
+#[test]
+fn an_include_taken_out_of_force_in_no_narrative_of_the_rule_that_remains() {
+    let place = Place::new();
+    let ada = place.made();
+    let three = place.three_of_shop(&ada);
+    let r1 = place.retiring(&three);
+    let e2 = format!("{REFUNDS}@{}", narrative(&place, REFUNDS, &[&r1]));
+    let entries = place.log().len();
+    place.json(&["accept", &e2, "--key", &ada]);
+    assert_eq!(place.log().len(), entries + 1);
+    assert_eq!(last_accepted(&place), [e2, r1]);
+    for claim in &three {
+        let (name, version) = claim.split_once('@').unwrap();
+        assert_eq!(place.status(name, version), "superseded", "{claim}");
+    }
+}
+
+/// Each batch alone is accepted, and the two together take an include of
+/// the first out of force: `boom accept --waiting` leaves out the second,
+/// with why.
+#[test]
+fn an_include_taken_out_of_force_by_a_later_batch_is_left_out() {
+    let place = Place::new();
+    let (ada, n1) = a_total(&place);
+    let e1 = format!("{REFUNDS}@{}", narrative(&place, REFUNDS, &[&n1]));
+    let r1 = place.retiring(std::slice::from_ref(&n1));
+    let answer = place.json(&["accept", "--waiting", "--key", &ada]);
+    assert_eq!(last_accepted(&place), std::slice::from_ref(&e1));
+    let left = &answer["left_out"][0];
+    let (name, version) = r1.split_once('@').unwrap();
+    assert_eq!(left["claim"], name, "{answer}");
+    assert_eq!(left["version"], version, "{answer}");
+    let why = left["refused"].as_str().unwrap();
+    for named in [&e1, &n1, &r1] {
+        assert!(why.contains(named.as_str()), "{named}: {why}");
+    }
+    assert_eq!(place.status(name, version), "proposed");
+}

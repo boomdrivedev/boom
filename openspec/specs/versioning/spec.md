@@ -204,7 +204,7 @@ The paths of the component `boom` SHALL hold each file that boom's flake builds 
 
 ### Requirement: timber's policy gives boom's bump
 
-`.config/timber.toml`'s `[version]` SHALL give `features_always_bump_minor = true` and `breaking_always_bump_major = false`, the bump that `cliff.toml`'s `[bump]` gave each version up to `v0.43.3`: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0. A case of `nix:test` SHALL report each key that the table does not give so.
+`.config/timber.toml`'s `[version]` SHALL give `features_always_bump_minor = true` and `breaking_always_bump_major = false`, the bump that `cliff.toml`'s `[bump]` gave each version up to `v0.43.3`: a feature bumps the minor version, and a breaking change bumps the minor version while the major version is 0, and the major version from 1.0.0 on. A case of `nix:test` SHALL report each key that the table does not give so.
 
 #### Scenario: The bump as it lands
 

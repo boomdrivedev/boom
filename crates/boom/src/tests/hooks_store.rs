@@ -28,7 +28,7 @@ pub const ONE_READ: &str = "one-forge-read-per-repository-per-interval";
 pub const ONE_READ_WORDS: &str =
     "A resident reads the forge one time at most in each interval for each repository.";
 
-pub const ONE_READ_BODY: &str = "A resident reads the forge one time at most in each interval for each repository.\n\nBreaks the rule:\n- a forge read for each client request\n\nDoes not break it:\n- a test with a paused clock that counts the reads of an idle repository\n";
+pub const ONE_READ_BODY: &str = "Breaks the rule:\n- a forge read for each client request\n\nDoes not break it:\n- a test with a paused clock that counts the reads of an idle repository\n";
 
 pub const QUEUE: &str = "the-queue-lands-one-at-a-time";
 

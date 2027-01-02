@@ -118,8 +118,11 @@ fn money_in_shop(place: &Place) -> (String, String) {
     (ada, version)
 }
 
-const ROUNDING: &str = "# Amounts in cents\n\nAmounts are kept as integers of the smallest unit, \
-                        so no rounding ever loses a cent between two ledgers.\n";
+const ROUNDING: &str = concat!(
+    "## Context\n\nAmounts are kept as integers of the smallest unit, \
+     so no rounding ever loses a cent between two ledgers.\n",
+    support::after_context!()
+);
 
 #[test]
 fn found_by_its_statement() {

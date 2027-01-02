@@ -727,31 +727,69 @@ fn generated(seed: u64) -> Place {
                 }
                 tried(&args);
             }
-            // A version of a new claim that supersedes an invariant that a
-            // person accepted, where it stands still.
+            // A version of a new claim that supersedes one to three of the
+            // invariants that a person accepted, each where it stands still.
             6 => {
-                let targets: Vec<&String> = accepted
+                let named: std::collections::BTreeSet<&String> = accepted
                     .iter()
                     .filter(|name| name.starts_with("claim-"))
                     .collect();
-                if targets.is_empty() {
-                    continue;
+                let mut targets: Vec<String> = named
+                    .into_iter()
+                    .filter_map(|name| {
+                        let shown = place.show(name);
+                        Some(format!("{name}@{}", shown["accepted"].as_str()?))
+                    })
+                    .collect();
+                let count = 1 + numbers.below(3);
+                while targets.len() > count {
+                    targets.remove(numbers.below(targets.len()));
                 }
-                let target = targets[numbers.below(targets.len())].clone();
-                let name = format!("supersedes-{act}");
-                let mut args = vec![
-                    "supersede",
-                    &target,
-                    &name,
-                    "A claim that supersedes another.",
-                    "--reason",
-                    "the generator",
-                ];
-                args.extend(&by);
-                if let Some(answer) = tried(&args) {
+                // Where fewer stand, ada accepts an agent's new ones.
+                for more in targets.len()..count {
+                    let name = format!("claim-{act}-{more}");
+                    let version = place.proposed(&name, "A claim to supersede.");
+                    place.accepted(&name, &version, persons[0].1);
+                    targets.push(format!("{name}@{version}"));
+                    accepted.push(name.clone());
                     made.push(Made {
                         name,
-                        version: answer["version"].as_str().unwrap().to_owned(),
+                        version,
+                        author: None,
+                    });
+                }
+                let name = format!("supersedes-{act}");
+                let targets: Vec<String> = targets
+                    .into_iter()
+                    .map(|target| format!("{target}=The generator's reason at {act}."))
+                    .collect();
+                let mut args = vec![
+                    "propose",
+                    "invariant",
+                    &name,
+                    "A claim that supersedes others.",
+                    "--system",
+                ];
+                for target in &targets {
+                    args.extend(["--supersedes", target]);
+                }
+                args.extend(&by);
+                if let Some(answer) = tried(&args) {
+                    let version = answer["version"].as_str().unwrap().to_owned();
+                    // Two times of three, a person who is not its author
+                    // accepts it at once, so each claim is still accepted.
+                    if numbers.below(3) > 0 {
+                        let person = author.map_or(0, |author| 1 - author);
+                        tried(&[
+                            "accept",
+                            &format!("{name}@{version}"),
+                            "--key",
+                            persons[person].1,
+                        ]);
+                    }
+                    made.push(Made {
+                        name,
+                        version,
                         author,
                     });
                 }
@@ -892,6 +930,45 @@ fn generated(seed: u64) -> Place {
     place
 }
 
+/// Whether an accept that counts in the log of `held` names a version that
+/// supersedes two claims or more.
+fn retired_several(held: &Held) -> bool {
+    let at = ledger::table_names()
+        .iter()
+        .position(|table| *table == "judgments")
+        .unwrap();
+    let counted: std::collections::BTreeSet<u64> = held.rows[at]
+        .iter()
+        .filter(|row| row[1] == 1)
+        .filter_map(|row| row[0].as_u64())
+        .collect();
+    let signed: Vec<(u64, Value)> = held
+        .logged
+        .iter()
+        .map(|event| {
+            let signed = event.args["signed"].as_str().unwrap();
+            (event.number, serde_json::from_str(signed).unwrap())
+        })
+        .collect();
+    let several: std::collections::BTreeSet<&str> = signed
+        .iter()
+        .map(|(_, signed)| &signed["claim"])
+        .filter(|claim| {
+            claim["supersedes"]
+                .as_array()
+                .is_some_and(|claims| claims.len() > 1)
+        })
+        .filter_map(|claim| claim["version"].as_str())
+        .collect();
+    signed.iter().any(|(number, signed)| {
+        signed["act"] == "accepted"
+            && counted.contains(number)
+            && signed["version"]
+                .as_str()
+                .is_some_and(|version| several.contains(version))
+    })
+}
+
 #[test]
 fn a_generated_log_folds_to_what_the_judge_replays() {
     // Each log in the store that its commands wrote, whose tree's heads
@@ -920,6 +997,10 @@ fn a_generated_log_folds_to_what_the_judge_replays() {
     ] {
         assert!(acts.contains(act), "no {act} in {acts:?}");
     }
+    assert!(
+        logs.iter().any(retired_several),
+        "no accept takes several claims out of force"
+    );
     let entries: Vec<Entry> = logs
         .iter()
         .flat_map(|held| &held.logged)

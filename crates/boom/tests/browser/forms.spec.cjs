@@ -4,7 +4,7 @@
 // against the `boom page --touch-for 4` that BOOM_PAGE_BASE names
 // (`page::the_forms_in_a_browser_at_a_phones_width` and
 // `page::the_forms_in_a_browser_at_a_desktops_width`):
-// BOOM_PAGE_CLAIM, a proposed invariant whose body has three paragraphs
+// BOOM_PAGE_CLAIM, a proposed assumption whose body has three paragraphs
 // and which waits as a ruling; the rulings `the-<width>-<use>` that
 // `page::the_forms_in_a_browser` proposes, each for the test that names
 // it; and chuck's key at BOOM_PAGE_KEY, whose program, key.mjs, signs once

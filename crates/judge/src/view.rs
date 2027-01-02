@@ -162,10 +162,12 @@ pub fn shown(claim: &Claim) -> Option<&Version> {
 }
 
 /// The outline of the design book: the outline with a version of the
-/// view `book` that is not rejected or withdrawn, the first by name.
+/// view `book` that is not rejected or withdrawn, the first by name; none
+/// that left force.
 pub fn book_outline(state: &State) -> Option<&Claim> {
     state.claims.values().find(|claim| {
         claim.kind == Kind::Outline
+            && !closed(claim)
             && claim.versions.iter().any(|version| {
                 !matches!(version.status, Status::Rejected | Status::Withdrawn)
                     && version.proposal.view.as_deref() == Some(claim::BOOK)
@@ -280,13 +282,19 @@ pub(crate) fn places(outline: &Version) -> BTreeMap<String, usize> {
 }
 
 /// Whether no version of `claim` stands, waits or gave way to another: a
-/// person rejected each, or its author withdrew it. The book holds such a
-/// narrative only where its outline does.
+/// person rejected each, or its author withdrew it, or the claim left force
+/// and no version of it waits. The book holds such a narrative only where
+/// its outline does.
 pub(crate) fn closed(claim: &Claim) -> bool {
-    claim
+    let waits = claim
         .versions
         .iter()
-        .all(|version| matches!(version.status, Status::Rejected | Status::Withdrawn))
+        .any(|version| version.status == Status::Proposed);
+    (claim.left_force() && !waits)
+        || claim
+            .versions
+            .iter()
+            .all(|version| matches!(version.status, Status::Rejected | Status::Withdrawn))
 }
 
 /// The headings of the book that `layout` says, as the rows of the table

@@ -2976,6 +2976,116 @@ pub fn meant(
     .transpose()
 }
 
+/// How a link to a version of a claim stands now: whether it is out of
+/// date, and why
+/// (a-claims-links-form-a-graph-and-a-link-behind-its-targets-newest-version-is-out-of-date).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    /// The claim that the link names.
+    pub name: String,
+    /// The version that the link meant.
+    pub meant: String,
+    /// The accepted version of the claim, where it has one.
+    pub accepted: Option<String>,
+    /// Whether the claim left force: it has no accepted version, and a
+    /// version of it stood.
+    pub left_force: bool,
+    /// Whether a person deprecated the claim, where it left force: nothing
+    /// took its place.
+    pub deprecated: bool,
+    /// The version, `<name>@<version>`, whose accept took the claim out of
+    /// force, where it left force by one.
+    pub superseded_by: Option<String>,
+}
+
+impl Link {
+    /// Whether the link is out of date: another version of the claim is
+    /// accepted, or the claim left force.
+    pub fn out_of_date(&self) -> bool {
+        self.why().is_some()
+    }
+
+    /// Why the link is out of date, in words; none where it is not.
+    pub fn why(&self) -> Option<String> {
+        match (&self.accepted, &self.superseded_by) {
+            (Some(accepted), _) if *accepted == self.meant => None,
+            (Some(accepted), _) => Some(format!("{}@{accepted} is accepted", self.name)),
+            (None, _) if !self.left_force => None,
+            (None, _) if self.deprecated => Some(format!("{} is deprecated", self.name)),
+            (None, Some(by)) => Some(format!("{by} superseded {}", self.name)),
+            (None, None) => Some(format!("{} left force", self.name)),
+        }
+    }
+
+    /// Its mark as a line of a command ends: `, out of date: <why>`, or
+    /// nothing.
+    pub fn words(&self) -> String {
+        self.why()
+            .map(|why| format!(", out of date: {why}"))
+            .unwrap_or_default()
+    }
+}
+
+/// How a link to the version `meant` of the claim `name` stands now, as
+/// the tables hold the claim: every mark of a link to a claim is made
+/// here. A draft that a newer draft superseded never stood, and neither
+/// did a version from history, so a claim of these alone left no force.
+pub fn link(db: &dyn Db, name: &str, meant: &str) -> Result<Link, Failure> {
+    let accepted: Option<String> = db
+        .row(
+            "SELECT c.standing FROM versions v \
+             JOIN claims c ON c.name = v.name AND c.term = v.term \
+             WHERE v.name = ? AND v.version = ?",
+            &binds![name, meant],
+        )?
+        .map(|row| row.get::<Option<String>>(0))
+        .transpose()?
+        .flatten();
+    // The version of the claim that stood last, with its status, where none
+    // stands now.
+    let last: Option<(String, String)> = if accepted.is_some() {
+        None
+    } else {
+        db.row(
+            "SELECT s.version, s.status FROM versions v \
+             JOIN versions s ON s.name = v.name AND s.term = v.term \
+             WHERE v.name = ? AND v.version = ? \
+             AND s.status IN ('superseded', 'deprecated') AND s.decided_in IS NOT NULL \
+             AND json_extract(s.proposal, '$.history') IS NULL \
+             ORDER BY s.decided_in DESC LIMIT 1",
+            &binds![name, meant],
+        )?
+        .map(|row| Ok::<_, Failure>((row.get(0)?, row.get(1)?)))
+        .transpose()?
+    };
+    let deprecated = last
+        .as_ref()
+        .is_some_and(|(_, status)| *status == judge::Status::Deprecated.as_str());
+    let superseded_by = match &last {
+        Some((last, _)) if !deprecated => db
+            .row(
+                "SELECT e.name || '@' || e.version FROM edges e \
+                 JOIN versions s ON s.name = e.name AND s.version = e.version \
+                 WHERE e.edge = 'supersedes' AND e.target_name = ? AND e.target_version = ? \
+                 AND s.decided_in IS NOT NULL \
+                 AND s.status IN ('accepted', 'superseded', 'deprecated') \
+                 ORDER BY s.decided_in LIMIT 1",
+                &binds![name, last],
+            )?
+            .map(|row| row.get(0))
+            .transpose()?,
+        _ => None,
+    };
+    Ok(Link {
+        name: name.to_owned(),
+        meant: meant.to_owned(),
+        accepted,
+        left_force: last.is_some(),
+        deprecated,
+        superseded_by,
+    })
+}
+
 /// The name of the file an origin edge keeps under `fingerprint`, where
 /// one does.
 pub fn artifact_name(db: &dyn Db, fingerprint: &str) -> Result<Option<String>, Failure> {
@@ -3147,7 +3257,7 @@ fn moved_in(db: &dyn Db) -> Result<BTreeMap<(String, String), u64>, Failure> {
     let mut lines: BTreeMap<Of, Line> = BTreeMap::new();
     for row in db.rows(
         "SELECT name, term, version, base, \
-           CASE WHEN status IN ('accepted', 'superseded') THEN decided_in END \
+           CASE WHEN status IN ('accepted', 'superseded', 'deprecated') THEN decided_in END \
          FROM versions WHERE term LIKE 'context:%'",
         &[],
     )? {
@@ -3185,7 +3295,8 @@ fn moved_in(db: &dyn Db) -> Result<BTreeMap<(String, String), u64>, Failure> {
 ///
 /// A version comes in force by its accept. It leaves by the accept of the
 /// version that stood next in its claim, of the version of another claim
-/// that supersedes it, or of the term of a context that it moved to. A
+/// that supersedes it, or of the term of a context that it moved to, or by
+/// a person's act that deprecates it. A
 /// term of the whole system that a term of `repository` stands over is not
 /// in the text, and neither is a term of a context, so each counts for
 /// nothing.
@@ -3204,10 +3315,11 @@ pub fn rules_changed_in(
                 JOIN versions s ON s.name = e.name AND s.version = e.version \
                 WHERE e.edge = 'supersedes' AND e.target_name = v.name \
                 AND e.target_version = v.version AND s.decided_in IS NOT NULL \
-                AND s.status IN ('accepted', 'superseded')), \
+                AND s.status IN ('accepted', 'superseded', 'deprecated')), \
                json_extract(v.proposal, '$.kind'), v.version \
              FROM versions v \
-             WHERE v.status IN ('accepted', 'superseded') AND v.decided_in IS NOT NULL \
+             WHERE v.status IN ('accepted', 'superseded', 'deprecated') \
+             AND v.decided_in IS NOT NULL \
              AND json_extract(v.proposal, '$.history') IS NULL \
              ORDER BY v.name, v.term, v.decided_in, v.proposed_in",
             &[],
@@ -3231,6 +3343,7 @@ pub fn rules_changed_in(
         })
         .collect::<Result<Vec<Stood>, Failure>>()?;
     let moved = moved_in(db)?;
+    let deprecated = deprecations(db)?;
     // The words that have a term of the repository's own: only a term has
     // a repository in `term`.
     let own: BTreeSet<&str> = stood
@@ -3252,10 +3365,15 @@ pub fn rules_changed_in(
             .get(at + 1)
             .filter(|next| next.name == version.name && next.term == version.term)
             .map(|next| next.came);
-        let moved = moved
-            .get(&(version.name.clone(), version.version.clone()))
-            .copied();
-        let left = version.superseded.or(moved).or(next).unwrap_or(0);
+        let at = (version.name.clone(), version.version.clone());
+        let moved = moved.get(&at).copied();
+        let deprecated = deprecated.get(&at).map(|act| act.entry);
+        let left = version
+            .superseded
+            .or(moved)
+            .or(deprecated)
+            .or(next)
+            .unwrap_or(0);
         newest = newest.max(version.came).max(left);
     }
     Ok(newest)
@@ -3414,15 +3532,19 @@ pub struct VersionView {
     pub images: Vec<String>,
     /// The globs of a context version.
     pub paths: Vec<String>,
+    /// The testing tier that a context's version gives.
+    pub testing_tier: Option<crate::tier::TestingTier>,
+    /// The planning tier that a context's version gives.
+    pub planning_tier: Option<crate::tier::PlanningTier>,
     /// The view of an outline.
     pub view: Option<String>,
     /// The narratives an outline holds, each `<name>@<version>`, in order.
     pub narratives: Vec<String>,
     /// The version of another claim that forced it, `<name>@<version>`.
     pub cause: Option<String>,
-    /// The accepted version of another claim that it supersedes, with its
-    /// reason.
-    pub supersedes: Option<crate::claim::Supersession>,
+    /// The accepted version of each other claim that it supersedes, with
+    /// its reason, in the order that it names them.
+    pub supersedes: Vec<crate::claim::Supersession>,
     /// The intent versions it came from, each `<name>@<version>`, in
     /// order.
     pub intents: Vec<String>,
@@ -3449,6 +3571,143 @@ pub struct VersionView {
     pub decided_in: Option<u64>,
     /// Why it was rejected.
     pub reason: Option<String>,
+    /// The act that took it out of force with nothing in its place, where
+    /// a person deprecated it.
+    pub deprecated: Option<Deprecation>,
+}
+
+/// A person's act that deprecates a version, as `boom show` gives it
+/// (boom-supersede-retires-an-accepted-claim).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Deprecation {
+    /// The person.
+    pub by: String,
+    /// The entry of the act.
+    pub entry: u64,
+    /// When the person made it, in Unix seconds.
+    pub at: u64,
+    /// Why, one line.
+    pub reason: String,
+}
+
+/// Each version that a person deprecated, by its claim's name and the
+/// version, with the act that did. The row of the version keeps its accept,
+/// so the act is read from the log's signed acts.
+pub fn deprecations(db: &dyn Db) -> Result<BTreeMap<(String, String), Deprecation>, Failure> {
+    let mut found = BTreeMap::new();
+    for row in db.rows(
+        "SELECT seq, signed FROM acts WHERE act = 'deprecated' AND counted = 1 ORDER BY seq",
+        &[],
+    )? {
+        let number: u64 = row.get(0)?;
+        let signed: String = row.get(1)?;
+        let parsed = Entry::parse(&signed).map_err(Failure::NotRun)?;
+        if let (Actor::Person(by), entry::Act::Deprecated { versions, reason }) =
+            (parsed.actor, parsed.act)
+        {
+            let act = Deprecation {
+                by,
+                entry: number,
+                at: parsed.at,
+                reason,
+            };
+            for named in versions {
+                found.insert((named.name, named.version), act.clone());
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// A version, accepted or waiting, that names a claim: what a person reads
+/// of a claim before they take it out of force.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NamedBy {
+    /// How it names the claim: an edge of `edges`, `binds` for a version
+    /// that binds the context, or `amends` for a version of the claim itself
+    /// that waits.
+    pub how: String,
+    /// The kind of its claim.
+    pub kind: String,
+    /// Its claim.
+    pub name: String,
+    /// The version.
+    pub version: String,
+    /// Its status.
+    pub status: String,
+}
+
+impl NamedBy {
+    /// What it does to the claim, in words.
+    pub fn does(&self) -> &str {
+        match self.how.as_str() {
+            "source" => "names it as its source",
+            "changes" => "changes it",
+            "includes" => "includes it",
+            "narratives" => "holds it",
+            "cause" => "names it as its cause",
+            "supersedes" => "supersedes it",
+            "relates" => "relates it to another context",
+            "crosses" => "names it as a term that crosses",
+            "binds" => "binds it",
+            "amends" => "amends it",
+            other => other,
+        }
+    }
+
+    /// It in one line: its kind, `<name>@<version>`, its status and what it
+    /// does.
+    pub fn words(&self) -> String {
+        format!(
+            "{} {}@{}, {}, {}",
+            self.kind,
+            self.name,
+            self.version,
+            self.status,
+            self.does()
+        )
+    }
+}
+
+/// Each version, accepted or waiting, that names a version of the claim
+/// that `name@version` is of, in the order of the claims' names, then their
+/// versions.
+pub fn named_by(db: &dyn Db, name: &str, version: &str) -> Result<Vec<NamedBy>, Failure> {
+    db.rows(
+        "SELECT DISTINCT e.edge AS how, c.kind AS kind, v.name AS name, v.version AS version, \
+           v.status AS status \
+         FROM versions o JOIN versions t ON t.name = o.name AND t.term = o.term \
+         JOIN edges e ON e.target_name = t.name AND e.target_version = t.version \
+         JOIN versions v ON v.name = e.name AND v.version = e.version \
+         JOIN claims c ON c.name = v.name AND c.term = v.term \
+         WHERE o.name = ? AND o.version = ? AND v.status IN ('accepted', 'proposed') \
+         UNION ALL \
+         SELECT 'binds', c.kind, v.name, v.version, v.status \
+         FROM versions o JOIN claims k ON k.name = o.name AND k.term = o.term \
+         JOIN bindings b ON b.context = k.name \
+         JOIN versions v ON v.name = b.name AND v.version = b.version \
+         JOIN claims c ON c.name = v.name AND c.term = v.term \
+         WHERE o.name = ? AND o.version = ? AND k.kind = 'context' \
+         AND v.status IN ('accepted', 'proposed') \
+         UNION ALL \
+         SELECT 'amends', c.kind, v.name, v.version, v.status \
+         FROM versions o JOIN versions v ON v.name = o.name AND v.term = o.term \
+         JOIN claims c ON c.name = v.name AND c.term = v.term \
+         WHERE o.name = ? AND o.version = ? AND v.status = 'proposed' \
+         ORDER BY name, version, how",
+        &binds![name, version, name, version, name, version],
+    )?
+    .into_iter()
+    .map(|row| {
+        Ok(NamedBy {
+            how: row.get(0)?,
+            kind: row.get(1)?,
+            name: row.get(2)?,
+            version: row.get(3)?,
+            status: row.get(4)?,
+        })
+    })
+    .collect()
 }
 
 /// The claims named `name`: none, one, or for a word with several terms
@@ -3483,15 +3742,26 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
         &binds![name, term],
     )?;
     let mut versions = Vec::with_capacity(rows.len());
+    let mut deprecated: Option<BTreeMap<(String, String), Deprecation>> = None;
     for row in rows {
+        let version: String = row.get(0)?;
+        let status: String = row.get(7)?;
+        if status == judge::Status::Deprecated.as_str() && deprecated.is_none() {
+            deprecated = Some(deprecations(db)?);
+        }
+        let act = deprecated
+            .as_ref()
+            .and_then(|acts| acts.get(&(name.to_owned(), version.clone())))
+            .cloned();
         let scenarios: String = row.get(3)?;
         let proposer: String = row.get(5)?;
         let repositories: String = row.get(11)?;
         let contexts: String = row.get(12)?;
         let proposal: String = row.get(13)?;
         let proposal = from_json::<Proposal>(&proposal)?;
+        let supersedes = proposal.supersessions().to_vec();
         versions.push(VersionView {
-            version: row.get(0)?,
+            version,
             base: row.get(1)?,
             statement: row.get(2)?,
             scenarios: from_json(&scenarios)?,
@@ -3504,10 +3774,12 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             answers: proposal.answers,
             images: proposal.images,
             paths: proposal.paths,
+            testing_tier: proposal.testing_tier,
+            planning_tier: proposal.planning_tier,
             view: proposal.view,
             narratives: proposal.narratives,
             cause: proposal.cause,
-            supersedes: proposal.supersedes,
+            supersedes,
             intents: proposal.intents,
             relationship: proposal.relationship,
             correlation: row.get(14)?,
@@ -3515,10 +3787,11 @@ fn version_views(db: &dyn Db, name: &str, term: &str) -> Result<Vec<VersionView>
             contexts: from_json(&contexts)?,
             proposer: from_json(&proposer)?,
             proposed_in: row.get(6)?,
-            status: row.get(7)?,
+            status,
             decided_by: row.get(8)?,
             decided_in: row.get(9)?,
             reason: row.get(10)?,
+            deprecated: act,
         });
     }
     Ok(versions)

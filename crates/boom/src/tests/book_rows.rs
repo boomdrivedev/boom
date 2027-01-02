@@ -1,6 +1,7 @@
 //! The pages of the design book as rows, which the materializer writes
 //! for a reader that runs no judge: the levels, the claims of each level,
-//! and the paragraphs, the included claims and the notes of each version.
+//! and the paragraphs, the included claims, the notes, the relationship and
+//! the tiers of each version.
 //! Each test folds a store's log onto tables in memory, reads the rows by
 //! SQL and looks at the statements of the events that it adds
 //! (a-stores-materializers-write-what-a-view-reads).
@@ -15,13 +16,14 @@ use super::fold::{self, Fold, Folded};
 use super::support::{self, Place};
 
 /// The tables of the book's pages.
-const PAGES: [&str; 6] = [
+const PAGES: [&str; 7] = [
     "levels",
     "level_claims",
     "page_paragraphs",
     "page_claims",
     "page_notes",
     "page_relationships",
+    "page_tiers",
 ];
 
 /// The remote of the repository `name`.
@@ -622,6 +624,88 @@ fn how_the_contexts_of_a_relationship_relate() {
     assert_eq!(pages.fold.rows("page_relationships"), rows);
 }
 
+/// The rows give the tiers of each version of a context, and each glob
+/// whose paths can get a lighter tier by the accept of a version that
+/// waits, written again where an act on another version changes them.
+#[test]
+fn the_tiers_of_each_version_of_a_context() {
+    const GLOB: &str = "shop:src/payments/**";
+    let tiers = |pages: &Pages, target: &str| {
+        let (name, version) = target.split_once('@').unwrap();
+        let row = pages
+            .read(
+                "SELECT testing_tier, planning_tier, lighter FROM page_tiers \
+                 WHERE claim = ? AND version = ?",
+                &[name, version],
+            )
+            .remove(0);
+        let lighter: Value = serde_json::from_str(row[2].as_str().unwrap()).unwrap();
+        json!([row[0], row[1], lighter])
+    };
+    let lighter = |from: &str, to: &str| json!([{"tier": "testing_tier", "glob": GLOB, "from": from, "to": to}]);
+    let mut pages = Pages::new();
+    let payments = |pages: &Pages, statement: &str, extra: &[&str]| {
+        let args = [&["--path", GLOB][..], extra].concat();
+        pages.proposed("context", "payments", statement, &args)
+    };
+    let first = payments(
+        &pages,
+        "Payments charges a card.",
+        &["--testing-tier", "critical"],
+    );
+    pages.accept(&first);
+    // A claim of another kind has no row.
+    pages.proposed("invariant", "clocks-agree", "The clocks agree.", &[]);
+    pages.taken();
+    assert_eq!(tiers(&pages, &first), json!(["critical", null, []]));
+    assert_eq!(pages.fold.rows("page_tiers").len(), 1);
+
+    // Two versions that wait, each compared with the accepted one.
+    let (_, base) = first.split_once('@').unwrap();
+    let low = payments(
+        &pages,
+        "Payments charges a card.",
+        &["--testing-tier", "low", "--amends", base],
+    );
+    let standard = payments(
+        &pages,
+        "Payments charges a card.",
+        &[
+            "--testing-tier",
+            "standard",
+            "--planning-tier",
+            "manual",
+            "--amends",
+            base,
+        ],
+    );
+    pages.taken();
+    assert_eq!(
+        tiers(&pages, &low),
+        json!(["low", null, lighter("critical", "low")])
+    );
+    let waiting = json!(["standard", "manual", lighter("critical", "standard")]);
+    assert_eq!(tiers(&pages, &standard), waiting);
+
+    // The end of one's wait empties its row, and writes no other.
+    pages
+        .place
+        .json(&["reject", &low, "--drop", "--key", &pages.ada]);
+    let drop = pages.one();
+    let written = on(&drop, &PAGES);
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert!(written[0].sql.contains("INTO page_tiers "), "{written:?}");
+    assert_eq!(tiers(&pages, &low), json!(["low", null, []]));
+    assert_eq!(tiers(&pages, &standard), waiting);
+
+    // So does an accept, and the accepted version's row stays.
+    pages.accept(&standard);
+    pages.taken();
+    assert_eq!(tiers(&pages, &standard), json!(["standard", "manual", []]));
+    assert_eq!(tiers(&pages, &first), json!(["critical", null, []]));
+    support::held_to_every_page(&pages.fold.tables, "the accept");
+}
+
 /// A term of a context stands at the context's level, and one that moves
 /// there leaves its row at its repository, whose version is out of force.
 #[test]
@@ -1048,6 +1132,20 @@ fn the_rows_are_the_judges_pages_after_each_event() {
         None,
     );
     pages.context_proposed("drafts", &["books:drafts/**"], None);
+    // A context with a tier, and two versions that wait and give its paths
+    // a lighter one: the one is dropped, and the other accepted.
+    let tiered = |tier: &str, extra: &[&str]| {
+        let mut args = vec!["--path", "shop:src/payments/**", "--testing-tier", tier];
+        args.extend(extra);
+        pages.proposed("context", "payments", "Payments charges a card.", &args)
+    };
+    let critical = tiered("critical", &[]);
+    pages.accept(&critical);
+    let (_, base) = critical.split_once('@').unwrap();
+    let low = tiered("low", &["--amends", base]);
+    let standard = tiered("standard", &["--amends", base]);
+    place.json(&["reject", &low, "--drop", "--key", &pages.ada]);
+    pages.accept(&standard);
     // Claims that bind each level.
     let clocks = pages.proposed("invariant", "clocks-agree", "The clocks agree.", &[]);
     pages.accept(&clocks);
@@ -1237,7 +1335,7 @@ fn the_rows_are_the_judges_pages_after_each_event() {
     }
 }
 
-/// An event writes only the rows of the six tables that it changes.
+/// An event writes only the rows of the seven tables that it changes.
 #[test]
 fn an_event_writes_the_rows_that_it_changes() {
     // One version among others.

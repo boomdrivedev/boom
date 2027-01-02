@@ -10,6 +10,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::relationship::Relationship;
+use crate::tier::{PlanningTier, TestingTier, Tier};
 
 /// The kind of a claim, fixed with its name at its first proposal. With
 /// the feature `clap`, boom's command line takes it as an argument.
@@ -261,11 +262,13 @@ pub struct Proposal {
     /// which a revision names; written only where there is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cause: Option<String>,
-    /// The accepted version of another claim that this version
-    /// supersedes, with its reason; written only where there is one
+    /// The accepted version of each other claim that this version
+    /// supersedes, each with its reason, in the form that its entry
+    /// holds, which [`Proposal::supersessions`] reads; written only where
+    /// there is one
     /// (boom-supersede-retires-an-accepted-claim).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub supersedes: Option<Supersession>,
+    pub supersedes: Option<Supersedes>,
     /// The intent versions it came from, each `<name>@<version>`, each
     /// intent one time, in the order given; written only where there is
     /// one, and only from rule set 10
@@ -277,6 +280,66 @@ pub struct Proposal {
     /// (a-relationship-between-two-contexts-is-a-claim-of-its-own-kind).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relationship: Option<Relationship>,
+    /// For a context, its testing tier, set by itself; written only where
+    /// it gives one, and only from rule set 16
+    /// (a-context-can-hold-its-own-planning-level).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::entry::present"
+    )]
+    pub testing_tier: Option<TestingTier>,
+    /// For a context, its planning tier, set by itself; written only where
+    /// it gives one, and only from rule set 16.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::entry::present"
+    )]
+    pub planning_tier: Option<PlanningTier>,
+}
+
+/// The claims that a version supersedes, in the form that its entry holds:
+/// read and written back as it was, so an older version keeps its
+/// fingerprint.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum Supersedes {
+    /// One claim, one object, as an entry before rule set 16 holds it.
+    One(Supersession),
+    /// Each claim, in the order given, as an entry from rule set 16 holds
+    /// them.
+    List(Vec<Supersession>),
+}
+
+impl<'de> Deserialize<'de> for Supersedes {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Supersedes, D::Error> {
+        struct Forms;
+        impl<'de> serde::de::Visitor<'de> for Forms {
+            type Value = Supersedes;
+
+            fn expecting(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                to.write_str("a superseded claim, or a list of superseded claims")
+            }
+
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                map: A,
+            ) -> Result<Supersedes, A::Error> {
+                Supersession::deserialize(serde::de::value::MapAccessDeserializer::new(map))
+                    .map(Supersedes::One)
+            }
+
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                list: A,
+            ) -> Result<Supersedes, A::Error> {
+                Vec::deserialize(serde::de::value::SeqAccessDeserializer::new(list))
+                    .map(Supersedes::List)
+            }
+        }
+        from.deserialize_any(Forms)
+    }
 }
 
 /// The accepted version of another claim that a version supersedes, and
@@ -285,9 +348,29 @@ pub struct Proposal {
 pub struct Supersession {
     /// The version it supersedes, `<name>@<version>`.
     pub claim: String,
-    /// Why, one line; written only where given.
+    /// Why, one line; written only where given. Each claim of a list
+    /// gives one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+impl Supersession {
+    /// The supersession that `<name>@<version>=<reason>` gives: the words
+    /// after the first `=` are the reason.
+    pub fn parse(given: &str) -> Result<Supersession, String> {
+        given
+            .split_once('=')
+            .filter(|(claim, reason)| edge(claim).is_ok() && !reason.trim().is_empty())
+            .map(|(claim, reason)| Supersession {
+                claim: claim.to_owned(),
+                reason: Some(reason.to_owned()),
+            })
+            .ok_or_else(|| {
+                format!(
+                    "a superseded claim is <name>@<version>=<reason>, its accepted version and why: --supersedes {given} is not"
+                )
+            })
+    }
 }
 
 /// The kinds of claim that supersede a claim and are superseded: an
@@ -646,9 +729,10 @@ pub fn once<T: PartialEq + Clone>(edges: &[T]) -> Vec<T> {
 
 /// The content a version is the fingerprint of, in the order it is
 /// written: its history, a term's repository or its context, by name, a
-/// term's old words, the globs of a context and its edges, a narrative's images, the claim it
-/// supersedes, the intent versions it came from, and how the two contexts
-/// of a relationship relate last,
+/// term's old words, the globs of a context and its edges, a narrative's images, the claims it
+/// supersedes, the intent versions it came from, how the two contexts of a
+/// relationship relate, and the testing tier and the planning tier of a
+/// context last,
 /// each only where present, so a version with none keeps the fingerprint
 /// it had before they were.
 #[derive(Serialize)]
@@ -688,14 +772,28 @@ struct Content<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     cause: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    supersedes: Option<&'a Supersession>,
+    supersedes: Option<&'a Supersedes>,
     #[serde(skip_serializing_if = "<[String]>::is_empty")]
     intents: &'a [String],
     #[serde(skip_serializing_if = "Option::is_none")]
     relationship: Option<&'a Relationship>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    testing_tier: Option<TestingTier>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    planning_tier: Option<PlanningTier>,
 }
 
 impl Proposal {
+    /// Each claim that this version supersedes, in the order given,
+    /// whichever form its entry holds.
+    pub fn supersessions(&self) -> &[Supersession] {
+        match &self.supersedes {
+            None => &[],
+            Some(Supersedes::One(one)) => std::slice::from_ref(one),
+            Some(Supersedes::List(list)) => list,
+        }
+    }
+
     /// The elaboration that this version came from, which its origin
     /// names, if any.
     pub fn elaboration(&self) -> Option<&Origin> {
@@ -737,6 +835,8 @@ impl Proposal {
             supersedes: None,
             intents: Vec::new(),
             relationship: None,
+            testing_tier: None,
+            planning_tier: None,
         };
         proposal.version = proposal.fingerprint(None);
         proposal
@@ -776,15 +876,33 @@ impl Proposal {
         proposal
     }
 
+    /// The version of a context with the tiers that it gives, each by
+    /// itself, and its fingerprint with them.
+    pub fn giving_tiers(
+        mut self,
+        testing: Option<TestingTier>,
+        planning: Option<PlanningTier>,
+    ) -> Proposal {
+        self.testing_tier = testing;
+        self.planning_tier = planning;
+        self.version = self.fingerprint(None);
+        self
+    }
+
+    /// Whether the version gives a testing tier or a planning tier.
+    pub fn gives_a_tier(&self) -> bool {
+        self.testing_tier.is_some() || self.planning_tier.is_some()
+    }
+
     /// The first 12 hexadecimal characters of the SHA-256 of its kind,
     /// name, statement, scenarios, body's fingerprint, base and, where
     /// it has them, its history, the repository or the context of a term,
     /// given as `binding` and none for a claim of another kind, the old
     /// words of a term, the globs of a context, its edges `source`, `changes`, `origin` and `includes`, the answers
     /// and the images of a narrative, the view and the narratives of an outline, its
-    /// cause, the claim it supersedes with its reason, the intent
-    /// versions it came from, and how the two contexts of a relationship
-    /// relate.
+    /// cause, each claim it supersedes with its reason, the intent
+    /// versions it came from, how the two contexts of a relationship
+    /// relate, and the two tiers of a context.
     pub fn fingerprint(&self, binding: Option<&Binding>) -> String {
         let content = serde_json::to_string(&Content {
             kind: self.kind,
@@ -810,6 +928,8 @@ impl Proposal {
             supersedes: self.supersedes.as_ref(),
             intents: &self.intents,
             relationship: self.relationship.as_ref(),
+            testing_tier: self.testing_tier,
+            planning_tier: self.planning_tier,
         })
         .expect("a version's content is JSON");
         crate::sha256_hex(content.as_bytes())[..12].to_owned()
@@ -826,10 +946,12 @@ impl Proposal {
     /// entry binds, or the whole system where they are none
     /// ([`Binding::of_term`]), and only a term replaces words. A context owns one glob at least, each one time and
     /// sorted, and binds the repositories of its globs; only a context
-    /// owns globs. A narrative has no scenarios and no history, and only a
+    /// owns globs, and only a context gives a testing tier or a planning
+    /// tier. A narrative has no scenarios and no history, and only a
     /// narrative includes claims and answers notes. Only an invariant, a
-    /// decision or an assumption with no history supersedes another claim,
-    /// with a reason of one line where it gives one.
+    /// decision or an assumption with no history supersedes other claims,
+    /// each one time, with a reason of one line, which each claim of a
+    /// list gives.
     pub fn check(&self, repositories: &[String], contexts: &[String]) -> Result<(), String> {
         check_name(&self.name)?;
         check_statement(&self.statement)?;
@@ -858,6 +980,8 @@ impl Proposal {
             return Err("a narrative has no scenarios and no history".to_owned());
         }
         self.check_paths(repositories)?;
+        self.check_tier(self.testing_tier)?;
+        self.check_tier(self.planning_tier)?;
         self.check_edges()?;
         self.check_narrative()?;
         check_images(&self.images)?;
@@ -915,6 +1039,14 @@ impl Proposal {
             ));
         }
         Ok(())
+    }
+
+    /// A tier is a context's alone.
+    fn check_tier<T: Tier>(&self, tier: Option<T>) -> Result<(), String> {
+        if tier.is_none() || self.kind == Kind::Context {
+            return Ok(());
+        }
+        Err(only_a_context_gives::<T>(&self.name, self.kind))
     }
 
     /// The form of its edges: each edge to a claim `<name>@<version>` of
@@ -1086,19 +1218,37 @@ impl Proposal {
         Ok(())
     }
 
-    /// The claim it supersedes: an edge `<name>@<version>` of another
-    /// claim, from an invariant, a decision or an assumption with no
-    /// history, with a reason of one line where it gives one.
+    /// The claims it supersedes: each an edge `<name>@<version>` of
+    /// another claim, no claim twice, from an invariant, a decision or an
+    /// assumption with no history, with a reason of one line, which each
+    /// claim of a list gives.
     fn check_supersedes(&self) -> Result<(), String> {
-        let Some(supersession) = &self.supersedes else {
+        let Some(supersedes) = &self.supersedes else {
             return Ok(());
         };
-        let (name, _) = edge(&supersession.claim)?;
-        if name == self.name {
+        let supersessions = self.supersessions();
+        let Some(first) = supersessions.first() else {
             return Err(format!(
-                "{NOT_ITSELF}, and a version of its own claim amends it, with --amends: {} supersedes {}",
-                self.name, supersession.claim
+                "a list of superseded claims names one at least: {} lists none",
+                self.name
             ));
+        };
+        let mut named: Vec<&str> = Vec::with_capacity(supersessions.len());
+        for supersession in supersessions {
+            let (name, _) = edge(&supersession.claim)?;
+            if name == self.name {
+                return Err(format!(
+                    "{NOT_ITSELF}, and a version of its own claim amends it, with --amends: {} supersedes {}",
+                    self.name, supersession.claim
+                ));
+            }
+            if named.contains(&name) {
+                return Err(format!(
+                    "a version supersedes each claim one time: {} supersedes {name} twice",
+                    self.name
+                ));
+            }
+            named.push(name);
         }
         if !supersedes_kind(self.kind) {
             return Err(format!(
@@ -1111,11 +1261,20 @@ impl Proposal {
         if self.history.is_some() {
             return Err(format!(
                 "a version that comes in as history supersedes no claim: {} supersedes {}",
-                self.name, supersession.claim
+                self.name, first.claim
             ));
         }
-        if let Some(reason) = &supersession.reason {
-            check_reason(reason)?;
+        for supersession in supersessions {
+            match (&supersession.reason, supersedes) {
+                (Some(reason), _) => check_reason(reason)?,
+                (None, Supersedes::One(_)) => {}
+                (None, Supersedes::List(_)) => {
+                    return Err(format!(
+                        "each claim of a list of superseded claims gives its reason: {} gives none",
+                        supersession.claim
+                    ))
+                }
+            }
         }
         Ok(())
     }
@@ -1157,6 +1316,17 @@ impl Proposal {
 /// The words of a refusal of a relationship that names an elaboration.
 pub const NO_ELABORATION: &str =
     "a relationship names no elaboration as its origin: it names a file or a commit";
+
+/// The words of a refusal of the tier `T` on the claim `name`, of a kind
+/// that is no context.
+pub fn only_a_context_gives<T: Tier>(name: &str, kind: Kind) -> String {
+    format!(
+        "only a context gives a {}: {name} is {} {}",
+        T::WORDS,
+        article(kind),
+        kind.as_str()
+    )
+}
 
 /// The article of a kind's name, `an invariant` or `a term`.
 pub fn article(kind: Kind) -> &'static str {
@@ -1717,10 +1887,10 @@ mod tests {
             None,
             None,
         );
-        version.supersedes = Some(Supersession {
+        version.supersedes = Some(Supersedes::One(Supersession {
             claim: claim.to_owned(),
             reason: reason.map(str::to_owned),
-        });
+        }));
         version.version = version.fingerprint(None);
         version
     }
@@ -1800,18 +1970,18 @@ mod tests {
             &Binding::System,
             &[],
         );
-        term.supersedes = Some(Supersession {
+        term.supersedes = Some(Supersedes::One(Supersession {
             claim: "owner@aaaaaaaaaaaa".to_owned(),
             reason: None,
-        });
+        }));
         term.version = term.fingerprint(None);
         let refused = term.check(&[], &[]).unwrap_err();
         assert!(refused.starts_with(SUPERSEDED_KINDS), "{refused}");
         let mut history = floats(Vec::new(), Some(superseded(Some("amounts-in-cents"))));
-        history.supersedes = Some(Supersession {
+        history.supersedes = Some(Supersedes::One(Supersession {
             claim: "amounts-in-pence@aaaaaaaaaaaa".to_owned(),
             reason: None,
-        });
+        }));
         history.version = history.fingerprint(None);
         let refused = history.check(&[], &[]).unwrap_err();
         assert!(refused.contains("history supersedes no claim"), "{refused}");
@@ -1829,6 +1999,162 @@ mod tests {
             .check(&[], &[])
             .unwrap_err();
             assert!(refused.starts_with(words), "{reason:?}: {refused}");
+        }
+    }
+
+    /// A version of `refund-within-payment` that supersedes `claims`, each
+    /// with its reason, in a list.
+    fn listing(claims: &[(&str, Option<&str>)]) -> Proposal {
+        let mut version = Proposal::new(
+            Kind::Invariant,
+            "refund-within-payment",
+            "A refund is never more than what is left of its payment.",
+            Vec::new(),
+            None,
+            Some("5d1c3b2a9f8e".to_owned()),
+            None,
+        );
+        version.supersedes = Some(Supersedes::List(
+            claims
+                .iter()
+                .map(|(claim, reason)| Supersession {
+                    claim: (*claim).to_owned(),
+                    reason: reason.map(str::to_owned),
+                })
+                .collect(),
+        ));
+        version.version = version.fingerprint(None);
+        version
+    }
+
+    /// The version of the published example of `v8.Proposed` that
+    /// supersedes two claims is the fingerprint of its content, each claim
+    /// in its order with its reason, and it reads and writes back as it
+    /// was.
+    #[test]
+    fn several_claims_in_the_content() {
+        let total = (
+            "no-refund-over-the-total@c9eb54c4520d",
+            Some("It follows from this one."),
+        );
+        let names = (
+            "a-refund-names-its-payment@3f2a9c1d7e4b",
+            Some("The payment bounds the refund, so each refund names it."),
+        );
+        let version = listing(&[total, names]);
+        assert_eq!(version.version, "2191cdb625f6");
+        assert_eq!(version.check(&[], &[]), Ok(()));
+        let claims: Vec<&str> = version
+            .supersessions()
+            .iter()
+            .map(|one| one.claim.as_str())
+            .collect();
+        assert_eq!(claims, [total.0, names.0]);
+        assert_ne!(listing(&[names, total]).version, version.version);
+        let written = serde_json::to_string(&version).unwrap();
+        assert!(
+            written.contains(r#""supersedes":[{"claim":"no-refund-over-the-total@c9eb54c4520d","reason":"It follows from this one."},{"#),
+            "{written}"
+        );
+        assert_eq!(serde_json::from_str::<Proposal>(&written).unwrap(), version);
+        // A list of one is not the one object: each keeps its own form and
+        // its own fingerprint.
+        let one = listing(&[total]);
+        let mut object = one.clone();
+        object.supersedes = Some(Supersedes::One(one.supersessions()[0].clone()));
+        object.version = object.fingerprint(None);
+        assert_ne!(object.version, one.version);
+        assert_eq!(object.supersessions(), one.supersessions());
+        assert!(
+            Proposal::new(Kind::Invariant, "a", "A.", Vec::new(), None, None, None)
+                .supersessions()
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn a_list_of_supersessions_has_its_form() {
+        let reason = Some("It follows.");
+        let refused =
+            |claims: &[(&str, Option<&str>)]| listing(claims).check(&[], &[]).unwrap_err();
+        for (claims, words) in [
+            (vec![], "a list of superseded claims names one at least"),
+            (
+                vec![("a-claim@aaaaaaaaaaaa", reason), ("a-claim@bbbbbbbbbbbb", reason)],
+                "a version supersedes each claim one time: refund-within-payment supersedes a-claim twice",
+            ),
+            (
+                vec![
+                    ("a-claim@aaaaaaaaaaaa", reason),
+                    ("refund-within-payment@bbbbbbbbbbbb", reason),
+                ],
+                NOT_ITSELF,
+            ),
+            (
+                vec![("a-claim@aaaaaaaaaaaa", reason), ("another@bbbbbbbbbbbb", None)],
+                "each claim of a list of superseded claims gives its reason: another@bbbbbbbbbbbb gives none",
+            ),
+            (
+                vec![
+                    ("a-claim@aaaaaaaaaaaa", reason),
+                    ("another@bbbbbbbbbbbb", Some("Two\nlines.")),
+                ],
+                "a reason is one line",
+            ),
+            (
+                vec![("a-claim@aaaaaaaaaaaa", reason), ("another", reason)],
+                "an edge names a claim of the store",
+            ),
+        ] {
+            let why = refused(&claims);
+            assert!(why.starts_with(words), "{claims:?}: {why}");
+        }
+        let mut narrative = listing(&[("a-claim@aaaaaaaaaaaa", reason)]);
+        narrative.kind = Kind::Narrative;
+        narrative.body = Some("a".repeat(64));
+        narrative.version = narrative.fingerprint(None);
+        let why = narrative.check(&[], &[]).unwrap_err();
+        assert!(why.starts_with(SUPERSEDED_KINDS), "{why}");
+    }
+
+    /// A field that boom does not know in a supersession of a list, or in
+    /// the one object, is read past: the supersession is the same one
+    /// without it (a-reader-ignores-properties-its-pinned-set-lacks).
+    #[test]
+    fn a_supersession_is_read_past_a_field_that_boom_does_not_know() {
+        for (with, without) in [
+            (
+                r#"[{"claim":"a-claim@aaaaaaaaaaaa","reason":"It follows.","by":"x"}]"#,
+                r#"[{"claim":"a-claim@aaaaaaaaaaaa","reason":"It follows."}]"#,
+            ),
+            (
+                r#"{"claim":"a-claim@aaaaaaaaaaaa","by":"x"}"#,
+                r#"{"claim":"a-claim@aaaaaaaaaaaa"}"#,
+            ),
+        ] {
+            let read = |text| serde_json::from_str::<Supersedes>(text).unwrap();
+            assert_eq!(read(with), read(without));
+        }
+    }
+
+    #[test]
+    fn a_supersession_is_given_with_its_reason() {
+        assert_eq!(
+            Supersession::parse("a-claim@aaaaaaaaaaaa=total = payment, so it follows."),
+            Ok(Supersession {
+                claim: "a-claim@aaaaaaaaaaaa".to_owned(),
+                reason: Some("total = payment, so it follows.".to_owned()),
+            })
+        );
+        for given in [
+            "a-claim=It follows.",
+            "a-claim@aaaaaaaaaaaa",
+            "a-claim@aaaaaaaaaaaa=",
+            "a-claim@aaaaaaaaaaaa= ",
+            "@aaaaaaaaaaaa=It follows.",
+        ] {
+            let why = Supersession::parse(given).unwrap_err();
+            assert!(why.contains("<name>@<version>=<reason>"), "{given}: {why}");
         }
     }
 
@@ -1946,6 +2272,95 @@ mod tests {
             let written = serde_json::to_string(&version).unwrap();
             assert!(!written.contains("intents"), "{written}");
         }
+    }
+
+    /// The context `payments` of the published examples of `v8.Proposed`,
+    /// with the tiers given.
+    fn payments(testing: Option<TestingTier>, planning: Option<PlanningTier>) -> Proposal {
+        Proposal::context(
+            "payments",
+            "Payments charges a customer's card and refunds it.",
+            None,
+            None,
+            &["shop:src/payments/**".to_owned()],
+        )
+        .giving_tiers(testing, planning)
+    }
+
+    #[test]
+    fn a_contexts_tiers_give_the_version_of_the_published_example() {
+        let both = payments(Some(TestingTier::Critical), Some(PlanningTier::Manual));
+        assert_eq!(both.version, "009eda12381d");
+        assert_eq!(both.check(&["shop".to_owned()], &[]), Ok(()));
+        let written = serde_json::to_string(&both).unwrap();
+        assert!(
+            written.ends_with(r#""testing_tier":"critical","planning_tier":"manual"}"#),
+            "{written}"
+        );
+        assert_eq!(serde_json::from_str::<Proposal>(&written).unwrap(), both);
+    }
+
+    #[test]
+    fn a_contexts_tiers_are_part_of_its_content() {
+        let mut versions: Vec<String> = [
+            payments(None, None),
+            payments(None, Some(PlanningTier::None)),
+            payments(Some(TestingTier::Low), None),
+            payments(Some(TestingTier::Low), Some(PlanningTier::None)),
+        ]
+        .map(|version| version.version)
+        .into();
+        versions.sort();
+        versions.dedup();
+        assert_eq!(versions.len(), 4, "{versions:?}");
+    }
+
+    /// `ledger-core` as boom computed its fingerprint before contexts gave
+    /// tiers.
+    #[test]
+    fn a_contexts_tiers_left_out_keep_its_fingerprint() {
+        let context = before_intents().remove(4);
+        assert_eq!(context.kind, Kind::Context);
+        assert_eq!(context.version, "b33f57692eec");
+        let again = context.clone().giving_tiers(None, None);
+        assert_eq!(again, context);
+        assert!(!serde_json::to_string(&again).unwrap().contains("tier"));
+    }
+
+    #[test]
+    fn a_contexts_tiers_are_no_other_kinds() {
+        let mut kinds = Vec::new();
+        for version in before_intents() {
+            if version.kind == Kind::Context {
+                continue;
+            }
+            kinds.push(version.kind);
+            let bound: Vec<String> = match version.kind {
+                Kind::Term => vec!["boom".to_owned()],
+                _ => Vec::new(),
+            };
+            let binding =
+                (version.kind == Kind::Term).then(|| Binding::Repository("boom".to_owned()));
+            for (testing, planning, words) in [
+                (Some(TestingTier::Low), None, "testing tier"),
+                (None, Some(PlanningTier::Auto), "planning tier"),
+            ] {
+                let mut given = version.clone();
+                given.testing_tier = testing;
+                given.planning_tier = planning;
+                given.version = given.fingerprint(binding.as_ref());
+                assert_eq!(
+                    given.check(&bound, &[]),
+                    Err(format!(
+                        "only a context gives a {words}: {} is {} {}",
+                        given.name,
+                        article(given.kind),
+                        given.kind.as_str()
+                    ))
+                );
+            }
+        }
+        assert_eq!(kinds.len(), 6, "{kinds:?}");
     }
 
     /// The same words with one more intent give another version: the

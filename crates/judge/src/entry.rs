@@ -14,8 +14,9 @@ use livestore_schema::Event as _;
 use serde::{Deserialize, Serialize};
 use weir_instance::{Checkers, Refused};
 
-use crate::claim::{Kind, Proposal};
+use crate::claim::{Kind, Proposal, Supersedes};
 use crate::events::{v1, v2, v5, v6, v7, v8};
+use crate::tier::{PlanningTier, TestingTier, Tier as _};
 
 /// The format every entry names.
 pub const FORMAT: &str = "boom-entry/1";
@@ -291,6 +292,16 @@ pub enum Act {
         /// Why.
         reason: String,
     },
+    /// One or more accepted versions of claims of any kind taken out of
+    /// force, with one reason and nothing in their place, by one act of a
+    /// person that one signature covers, from rule set 16
+    /// (boom-supersede-retires-an-accepted-claim).
+    Deprecated {
+        /// The versions, in the order the person named them.
+        versions: Vec<Named>,
+        /// Why, one line.
+        reason: String,
+    },
     /// A person's note on one paragraph of a version of a claim, with the
     /// person's name and no signature, and signed by their key in rule sets
     /// 2 to 10: of a narrative's body before rule set 5, and from it of any claim, its statement as paragraph 0,
@@ -426,6 +437,7 @@ impl Act {
             Act::Accepted { .. } => "accepted",
             Act::Rejected { .. } => "rejected",
             Act::Withdrawn { .. } => "withdrawn",
+            Act::Deprecated { .. } => "deprecated",
             Act::Repository { .. } => "repository",
             Act::Noted { .. } => "noted",
             Act::Sent { .. } => "sent",
@@ -452,10 +464,10 @@ impl Act {
     }
 
     /// The versions the act names, each as its claim's name and its
-    /// version: a proposal's or a note's one, an accept's, a reject's or a
-    /// withdrawal's each, and none for a registration, a key's add
-    /// or removal, a send, which names notes, or an act on an intent, which
-    /// names an intent ([`Act::intent_target`]).
+    /// version: a proposal's or a note's one, an accept's, a reject's, a
+    /// withdrawal's or a deprecation's each, and none for a registration, a
+    /// key's add or removal, a send, which names notes, or an act on an
+    /// intent, which names an intent ([`Act::intent_target`]).
     pub fn targets(&self) -> Vec<(&str, &str)> {
         match self {
             Act::Registered { .. }
@@ -474,7 +486,8 @@ impl Act {
             Act::Proposed { claim, .. } => vec![(&claim.name, &claim.version)],
             Act::Accepted { versions }
             | Act::Rejected { versions, .. }
-            | Act::Withdrawn { versions, .. } => versions
+            | Act::Withdrawn { versions, .. }
+            | Act::Deprecated { versions, .. } => versions
                 .iter()
                 .map(|named| (named.name.as_str(), named.version.as_str()))
                 .collect(),
@@ -979,6 +992,8 @@ fn round_of(round: Option<RoundWord>, notes: Option<Vec<String>>) -> Result<Opti
     }
 }
 
+/// A withdrawal, and a deprecation, whose signed parts hold the same
+/// fields.
 #[derive(Serialize, Deserialize)]
 struct WithdrawnPart {
     format: String,
@@ -1223,17 +1238,19 @@ impl Entry {
                     notes,
                 })
             }
-            Act::Withdrawn { versions, reason } => serde_json::to_string(&WithdrawnPart {
-                format,
-                act,
-                at,
-                rules,
-                actor,
-                read_up_to: read_up_to.clone(),
-                signers_last_act: signers_last_act.clone(),
-                versions: versions.clone(),
-                reason: reason.clone(),
-            }),
+            Act::Withdrawn { versions, reason } | Act::Deprecated { versions, reason } => {
+                serde_json::to_string(&WithdrawnPart {
+                    format,
+                    act,
+                    at,
+                    rules,
+                    actor,
+                    read_up_to: read_up_to.clone(),
+                    signers_last_act: signers_last_act.clone(),
+                    versions: versions.clone(),
+                    reason: reason.clone(),
+                })
+            }
             Act::Noted {
                 name,
                 version,
@@ -1458,16 +1475,18 @@ impl Entry {
                     },
                 })
             }
-            Some("withdrawn") => {
+            Some(act @ ("withdrawn" | "deprecated")) => {
                 let part: WithdrawnPart = serde_json::from_str(signed).map_err(form)?;
+                let (versions, reason) = (part.versions, part.reason);
                 Ok(Entry {
                     at: part.at,
                     rules: part.rules,
                     actor: part.actor,
                     read: read_of(part.read_up_to, part.signers_last_act)?,
-                    act: Act::Withdrawn {
-                        versions: part.versions,
-                        reason: part.reason,
+                    act: if act == "withdrawn" {
+                        Act::Withdrawn { versions, reason }
+                    } else {
+                        Act::Deprecated { versions, reason }
                     },
                 })
             }
@@ -1640,9 +1659,8 @@ pub fn hash(prev: &str, signed: &str, signature: Option<&str>) -> String {
 
 /// Each part of the proposal `value` that a published version of the
 /// store's schema holds and this boom does not, in words: the form that
-/// version 5 gives a relationship, an example, a context's
-/// tiers and a list of superseded claims. Passed over in silence, each
-/// would say less here than its author wrote.
+/// version 5 gives a relationship and an example. Passed over in silence, each would say less here than its
+/// author wrote.
 fn not_held_of(value: &serde_json::Value) -> Vec<String> {
     let Some(claim) = value.get("claim") else {
         return Vec::new();
@@ -1658,25 +1676,6 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
         }
         _ => {}
     }
-    for (field, words) in [
-        ("testing_tier", "testing tier"),
-        ("planning_tier", "planning tier"),
-    ] {
-        if claim.get(field).is_some() {
-            parts.push(format!(
-                "its claim holds a {words}, and this boom reads no {words}"
-            ));
-        }
-    }
-    if claim
-        .get("supersedes")
-        .is_some_and(serde_json::Value::is_array)
-    {
-        parts.push(
-            "its claim holds a list of superseded claims, and this boom reads no list of superseded claims"
-                .to_owned(),
-        );
-    }
     parts
 }
 
@@ -1686,9 +1685,11 @@ fn not_held_of(value: &serde_json::Value) -> Vec<String> {
 /// which version 1 does not hold; each act on an intent is its event of
 /// version 6 (boom-keeps-each-intent), and a person's answer to an
 /// intent's version is version 7's
-/// (a-person-accepts-rejects-or-splits-an-intents-version); each other
+/// (a-person-accepts-rejects-or-splits-an-intents-version); a deprecation
+/// is version 8's (boom-supersede-retires-an-accepted-claim); each other
 /// act's event is of version 1. A proposal is `v1.Proposed` here, and
-/// [`Event::of`] writes a relationship as a `v8.Proposed`, any other that
+/// [`Event::of`] writes a relationship, a version that gives a tier and a
+/// version that lists the claims it supersedes as a `v8.Proposed`, any other that
 /// names a correlation id as a `v7.Proposed` and any other whose claim names
 /// its intents as a `v5.Proposed`. boom writes a person's accept and reject
 /// as version 1, which their host reports; the cloud writes a member's as version 2,
@@ -1703,6 +1704,7 @@ pub fn event_name(act: &str) -> &'static str {
         "repository" => v1::RepositorySet::NAME,
         "rejected" => v1::Rejected::NAME,
         "withdrawn" => v1::Withdrawn::NAME,
+        "deprecated" => v8::Deprecated::NAME,
         "noted" => v1::Noted::NAME,
         "sent" => v1::Sent::NAME,
         "approved" => v1::Approved::NAME,
@@ -1739,6 +1741,7 @@ pub fn events_of(act: &str) -> &'static [&'static str] {
         ],
         "repository" => &[v1::RepositorySet::NAME],
         "withdrawn" => &[v1::Withdrawn::NAME],
+        "deprecated" => &[v8::Deprecated::NAME],
         "noted" => &[v1::Noted::NAME],
         "sent" => &[v1::Sent::NAME],
         "approved" => &[v1::Approved::NAME],
@@ -1794,7 +1797,7 @@ const fn reading<E: livestore_schema::Event>() -> Reading {
 }
 
 /// Each event that the judge reads, in the order of the acts.
-const READINGS: [Reading; 23] = [
+const READINGS: [Reading; 24] = [
     reading::<v1::Registered>(),
     reading::<v2::KeyAdded>(),
     reading::<v2::KeyRemoved>(),
@@ -1808,6 +1811,7 @@ const READINGS: [Reading; 23] = [
     reading::<v1::Rejected>(),
     reading::<v2::Rejected>(),
     reading::<v1::Withdrawn>(),
+    reading::<v8::Deprecated>(),
     reading::<v1::Noted>(),
     reading::<v1::Sent>(),
     reading::<v1::Approved>(),
@@ -1832,8 +1836,8 @@ fn reading_of(name: &str) -> Result<Reading, String> {
 
 /// The name of each event of boom's store that the judge reads, in the
 /// order of the acts.
-pub const EVENT_NAMES: [&str; 23] = {
-    let mut names = [""; 23];
+pub const EVENT_NAMES: [&str; 24] = {
+    let mut names = [""; 24];
     let mut at = 0;
     while at < READINGS.len() {
         names[at] = READINGS[at].name;
@@ -2273,24 +2277,31 @@ impl Event {
             .as_ref()
             .and_then(|value| value.get("act")?.as_str().map(str::to_owned))
             .unwrap_or_default();
-        // A relationship is a `v8.Proposed`, any other version with a
-        // correlation id a `v7.Proposed`, any other that names its intents a
-        // `v5.Proposed`, and any other a `v1.Proposed`.
+        // A relationship, a version of a context that gives a tier and a
+        // version that lists the claims it supersedes are a `v8.Proposed`,
+        // any other version with a correlation id a `v7.Proposed`, any other
+        // that names its intents a `v5.Proposed`, and any other a
+        // `v1.Proposed`.
         let claim = value.as_ref().and_then(|value| value.get("claim"));
         let relates = claim
             .and_then(|claim| claim.get("kind")?.as_str())
             .is_some_and(|kind| kind == Kind::Relationship.as_str());
-        let names_intents = claim
-            .and_then(|claim| claim.get("intents")?.as_array())
-            .is_some_and(|intents| !intents.is_empty());
+        let gives_a_tier = [TestingTier::FIELD, PlanningTier::FIELD]
+            .iter()
+            .any(|field| claim.is_some_and(|claim| claim[*field].is_string()));
+        let lists = |field: &str| {
+            claim
+                .and_then(|claim| claim.get(field)?.as_array())
+                .is_some_and(|list| !list.is_empty())
+        };
         let correlated = value
             .as_ref()
             .is_some_and(|value| value.get("correlation").is_some());
-        let name = if act == "proposed" && relates {
+        let name = if act == "proposed" && (relates || gives_a_tier || lists("supersedes")) {
             v8::Proposed::NAME
         } else if act == "proposed" && correlated {
             v7::Proposed::NAME
-        } else if act == "proposed" && names_intents {
+        } else if act == "proposed" && lists("intents") {
             v5::Proposed::NAME
         } else {
             event_name(&act)
@@ -2423,7 +2434,9 @@ impl Event {
     }
 
     /// Checks the event against the entry its signed part gives: its
-    /// name is one of the entry's act's, a relationship a `v8.Proposed`, a
+    /// name is one of the entry's act's, a relationship, a version that
+    /// gives a tier or one that lists the claims it supersedes a
+    /// `v8.Proposed`, a
     /// version with a correlation id a `v7.Proposed` or a `v8.Proposed`, a
     /// version that names its intents no `v1.Proposed`, each blob it carries
     /// hashes to its fingerprint, and, where it lists its files, each blob is a
@@ -2451,11 +2464,28 @@ impl Event {
                     v8::Proposed::NAME
                 ));
             }
-            if self.name == v8::Proposed::NAME && claim.supersedes.is_some() {
+            if self.name != v8::Proposed::NAME && claim.gives_a_tier() {
                 return Err(format!(
-                    "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
-                    self.name
+                    "it is a {} whose claim gives a tier: a version that gives a tier is a {}",
+                    self.name,
+                    v8::Proposed::NAME
                 ));
+            }
+            match &claim.supersedes {
+                Some(Supersedes::List(_)) if self.name != v8::Proposed::NAME => {
+                    return Err(format!(
+                        "it is a {} whose claim lists the claims it supersedes: a version that lists them is a {}",
+                        self.name,
+                        v8::Proposed::NAME
+                    ));
+                }
+                Some(Supersedes::One(_)) if self.name == v8::Proposed::NAME => {
+                    return Err(format!(
+                        "it is a {} whose claim names one superseded claim outside a list: version 8 lists them",
+                        self.name
+                    ));
+                }
+                _ => {}
             }
             if correlation.is_some()
                 && ![v7::Proposed::NAME, v8::Proposed::NAME].contains(&self.name.as_str())
@@ -2952,6 +2982,33 @@ mod tests {
         assert_eq!(Entry::parse(&signed), Ok(withdrawn));
     }
 
+    #[test]
+    fn a_deprecation_names_its_versions_and_its_reason() {
+        let deprecated = Entry {
+            at: 1_763_424_300,
+            rules: crate::judge::DEPRECATIONS,
+            read: None,
+            actor: Actor::Person("ada".to_owned()),
+            act: Act::Deprecated {
+                versions: named(&["a", "b"]),
+                reason: "Nobody works by them any more.".to_owned(),
+            },
+        };
+        let signed = deprecated.signed_part();
+        assert!(
+            signed.starts_with(
+                r#"{"format":"boom-entry/1","act":"deprecated","at":1763424300,"rules":16,"actor":{"person":"ada"},"versions":[{"name":"a","#
+            ),
+            "{signed}"
+        );
+        assert_eq!(Entry::parse(&signed).as_ref(), Ok(&deprecated));
+        let event = Event::of(&signed, None, &[]);
+        assert_eq!(event.name, "v8.Deprecated");
+        assert_eq!(event.check(&deprecated), Ok(()));
+        assert_eq!(definition_of(&event.name), Some("deprecated_entry"));
+        assert!(fields_not_known(&event.name, &signed).is_empty());
+    }
+
     fn noted(selected: Option<Selected>) -> Entry {
         Entry {
             at: 1_763_424_400,
@@ -3110,7 +3167,7 @@ mod tests {
     }
 
     /// Each event of the Rust that weir writes has one class, and the
-    /// events that stop the tables are these five, so an event that a
+    /// events that stop the tables are these four, so an event that a
     /// later set adds fails here until someone decides its reading
     /// (a-reader-names-each-event-by-its-stores-generated-definition,
     /// a-gate-check-fails-what-it-cannot-read).
@@ -3129,7 +3186,6 @@ mod tests {
                 crate::events::v3::Recorded::NAME,
                 v6::IntentAnswered::NAME,
                 v7::RepositorySet::NAME,
-                v8::Deprecated::NAME,
                 v8::RepositorySet::NAME,
             ]
         );
@@ -3227,7 +3283,7 @@ mod tests {
     /// counts for nothing.
     #[test]
     fn each_acts_event_is_one_of_its_events() {
-        assert_eq!(EVENT_NAMES.len(), 23);
+        assert_eq!(EVENT_NAMES.len(), 24);
         for (act, written, events, definition) in [
             (
                 "accepted",
@@ -3258,6 +3314,7 @@ mod tests {
         for act in [
             "registered",
             "key_added",
+            "deprecated",
             "noted",
             "sent",
             "intent_proposed",
@@ -4054,31 +4111,9 @@ mod tests {
     #[test]
     fn a_part_of_version_8_that_boom_does_not_read() {
         let signed = proposal().signed_part();
-        for (from, to, words) in [
-            (
-                r#""kind":"invariant""#,
-                r#""kind":"example""#,
-                "this boom holds no example",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"testing_tier":"critical","#,
-                "this boom reads no testing tier",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"planning_tier":"manual","#,
-                "this boom reads no planning tier",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
-                "this boom reads no list of superseded claims",
-            ),
-        ] {
-            let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
-            assert!(why.contains(words), "{words}: {why}");
-        }
+        let example = signed.replacen(r#""kind":"invariant""#, r#""kind":"example""#, 1);
+        let why = Entry::parse(&example).unwrap_err();
+        assert!(why.contains("this boom holds no example"), "{why}");
     }
 
     /// A proposal with a correlation id.
@@ -4141,21 +4176,6 @@ mod tests {
                 r#""kind":"invariant""#,
                 r#""kind":"relationship""#,
                 "a relationship is a v8.Proposed",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"testing_tier":"critical","#,
-                "this boom reads no testing tier",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"planning_tier":"manual","#,
-                "this boom reads no planning tier",
-            ),
-            (
-                r#""claim":{"#,
-                r#""claim":{"supersedes":[{"claim":"a-rule@0123456789ab"}],"#,
-                "this boom reads no list of superseded claims",
             ),
         ] {
             let why = Entry::parse(&signed.replacen(from, to, 1)).unwrap_err();
@@ -4284,6 +4304,61 @@ mod tests {
                         .to_owned()
                 )
             );
+        }
+    }
+
+    /// A version that lists the claims it supersedes is a `v8.Proposed`,
+    /// whether it names its intents or not, and no other event; one that
+    /// names one claim outside a list, as an older boom wrote it, is none.
+    #[test]
+    fn a_version_that_supersedes_is_a_v8_proposed() {
+        for intents in [
+            Vec::new(),
+            vec!["orders-ship-in-a-day@0123456789ab".to_owned()],
+        ] {
+            let mut entry = proposal();
+            entry.rules = crate::judge::SUPERSESSIONS;
+            let Act::Proposed { claim, .. } = &mut entry.act else {
+                panic!("a proposal");
+            };
+            let one = crate::claim::Supersession {
+                claim: "no-refund-over-the-total@c9eb54c4520d".to_owned(),
+                reason: Some("It follows.".to_owned()),
+            };
+            claim.intents = intents;
+            claim.supersedes = Some(Supersedes::List(vec![one.clone()]));
+            claim.version = claim.fingerprint(None);
+            let signed = entry.signed_part();
+            let event = Event::of(&signed, None, &[]);
+            assert_eq!(event.name, "v8.Proposed");
+            assert_eq!(event.check(&entry), Ok(()));
+            assert_eq!(held_to_definition("v8.Proposed", &signed), Ok(()));
+            assert_eq!(Entry::parse(&signed), Ok(entry.clone()));
+            for name in ["v1.Proposed", "v5.Proposed", "v7.Proposed"] {
+                let other = Event {
+                    name: name.to_owned(),
+                    ..event.clone()
+                };
+                let why = other.check(&entry).unwrap_err();
+                assert!(
+                    why.ends_with("a version that lists them is a v8.Proposed"),
+                    "{why}"
+                );
+            }
+            let Act::Proposed { claim, .. } = &mut entry.act else {
+                panic!("a proposal");
+            };
+            claim.supersedes = Some(Supersedes::One(one));
+            claim.version = claim.fingerprint(None);
+            let older = Event::of(&entry.signed_part(), None, &[]);
+            assert_ne!(older.name, "v8.Proposed");
+            assert_eq!(older.check(&entry), Ok(()));
+            let in_version_8 = Event {
+                name: "v8.Proposed".to_owned(),
+                ..older
+            };
+            let why = in_version_8.check(&entry).unwrap_err();
+            assert!(why.contains("outside a list"), "{why}");
         }
     }
 }

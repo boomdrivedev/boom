@@ -712,10 +712,14 @@ fn only_the_repository() {
     // The context comes after the terms, last.
     assert_eq!(found.last().map(String::as_str), Some(OVERVIEW));
     let words = place.run(&["query", "--repository", "sluice"]);
-    let last: Vec<&str> = words.stdout.lines().rev().take(2).collect();
+    let last: Vec<&str> = words.stdout.lines().rev().take(3).collect();
     assert_eq!(last[0], "  language: no accepted term", "{words:?}");
+    assert_eq!(
+        last[1], "  testing tier the policy file's, planning tier the policy file's",
+        "{words:?}"
+    );
     assert!(
-        last[1].starts_with(&format!("context {OVERVIEW}@")),
+        last[2].starts_with(&format!("context {OVERVIEW}@")),
         "{words:?}"
     );
 }
@@ -1269,4 +1273,490 @@ fn the_claims_for_a_path_through_its_tool() {
             .next(),
         Some(OVERVIEW)
     );
+}
+
+// A context's two tiers (a-context-can-hold-its-own-planning-level)
+
+const PAYMENTS: &str = "payments";
+const PAYMENTS_GLOB: &str = "shop:src/payments/**";
+
+/// Proposes `payments` with its one glob and `extra`, giving its version.
+fn payments(place: &Place, extra: &[&str]) -> String {
+    version(&context(place, PAYMENTS, &[PAYMENTS_GLOB], extra))
+}
+
+/// Proposes `payments` with `extra` and accepts it with `key`, giving its
+/// version.
+fn payments_accepted(place: &Place, key: &str, extra: &[&str]) -> String {
+    let version = payments(place, extra);
+    place.accepted(PAYMENTS, &version, key);
+    version
+}
+
+/// Whether the object `value` has the field `field`, null or not.
+fn has(value: &Value, field: &str) -> bool {
+    value.as_object().unwrap().contains_key(field)
+}
+
+mod tiers_proposed {
+    use super::*;
+
+    #[test]
+    fn both_tiers() {
+        let place = Place::new();
+        place.made();
+        payments(
+            &place,
+            &["--testing-tier", "critical", "--planning-tier", "manual"],
+        );
+        let claim = place.last_signed()["claim"].clone();
+        assert_eq!(claim["testing_tier"], "critical");
+        assert_eq!(claim["planning_tier"], "manual");
+    }
+
+    #[test]
+    fn a_testing_tier_alone() {
+        let place = Place::new();
+        place.made();
+        payments(&place, &["--testing-tier", "critical"]);
+        let claim = place.last_signed()["claim"].clone();
+        assert_eq!(claim["testing_tier"], "critical");
+        assert!(!has(&claim, "planning_tier"), "{claim}");
+    }
+
+    #[test]
+    fn a_planning_tier_alone() {
+        let place = Place::new();
+        place.made();
+        payments(&place, &["--planning-tier", "none"]);
+        let claim = place.last_signed()["claim"].clone();
+        assert_eq!(claim["planning_tier"], "none");
+        assert!(!has(&claim, "testing_tier"), "{claim}");
+    }
+
+    /// `boom propose` of the claim `name` of the kind `kind` with `extra`.
+    fn arguments<'a>(kind: &'a str, name: &'a str, extra: &[&'a str]) -> Vec<&'a str> {
+        let mut args = vec!["propose", kind, name, "Payments charges a card."];
+        args.extend(extra);
+        args.extend(["--provenance", "run-1"]);
+        args
+    }
+
+    #[test]
+    fn a_tier_that_is_not_one() {
+        let place = Place::new();
+        place.made();
+        let given = ["--path", PAYMENTS_GLOB, "--testing-tier", "manual"];
+        let outcome = place.refused(&arguments("context", PAYMENTS, &given), "manual");
+        for word in ["low", "standard", "critical"] {
+            assert!(outcome.stderr.contains(word), "{word}: {outcome:?}");
+        }
+    }
+
+    #[test]
+    fn a_tier_with_an_elaboration_as_the_origin() {
+        let place = Place::new();
+        place.made();
+        for tier in [["--testing-tier", "low"], ["--planning-tier", "auto"]] {
+            let mut given = vec!["--path", PAYMENTS_GLOB];
+            given.extend(tier);
+            given.extend(["--origin", "elaboration:shop/payments"]);
+            place.refused(
+                &arguments("context", PAYMENTS, &given),
+                "a version that gives a tier names no elaboration as its origin",
+            );
+        }
+    }
+
+    #[test]
+    fn a_tier_on_each_other_kind() {
+        let place = Place::new();
+        place.made();
+        let body = place.decision_body();
+        for kind in [
+            "invariant",
+            "decision",
+            "assumption",
+            "term",
+            "narrative",
+            "outline",
+            "relationship",
+        ] {
+            for (tier, word, words) in [
+                (
+                    "--testing-tier",
+                    "low",
+                    "only a context gives a testing tier",
+                ),
+                (
+                    "--planning-tier",
+                    "auto",
+                    "only a context gives a planning tier",
+                ),
+            ] {
+                let mut extra = vec![tier, word];
+                // With the parts that a decision has, its one fault is the
+                // tier.
+                if kind == "decision" {
+                    extra.extend(["--body", &body]);
+                }
+                place.refused(&arguments(kind, "a-claim", &extra), words);
+            }
+        }
+    }
+
+    #[test]
+    fn a_tier_on_an_invariant_by_another_program() {
+        let place = Place::new();
+        place.made();
+        let mut claim = boom::claim::Proposal::new(
+            boom::claim::Kind::Invariant,
+            "money-has-currency",
+            "Every amount names its currency.",
+            Vec::new(),
+            None,
+            None,
+            None,
+        );
+        claim.testing_tier = Some(boom::tier::TestingTier::Low);
+        claim.version = claim.fingerprint(None);
+        let entry = boom::entry::Entry {
+            at: 1_763_424_600,
+            rules: boom::judge::TIERS,
+            read: None,
+            actor: boom::entry::Actor::Agent {
+                provenance: "run-1".to_owned(),
+            },
+            act: boom::entry::Act::Proposed {
+                claim: Box::new(claim),
+                imported: None,
+                attach: None,
+                correlation: None,
+            },
+        };
+        let event = boom::entry::Event::of(&entry.signed_part(), None, &[]);
+        assert_eq!(event.name, "v8.Proposed");
+        place.commit_by_hand(&[event]);
+        let logged = place.log().pop().unwrap();
+        assert_eq!(logged["counted"], false, "{logged}");
+        let reason = logged["reason"].as_str().unwrap();
+        assert!(
+            reason.contains("only a context gives a testing tier"),
+            "{reason}"
+        );
+    }
+
+    #[test]
+    fn the_version_of_the_published_example() {
+        let place = Place::new();
+        place.made();
+        let answer = place.json(&[
+            "propose",
+            "context",
+            PAYMENTS,
+            "Payments charges a customer's card and refunds it.",
+            "--path",
+            PAYMENTS_GLOB,
+            "--testing-tier",
+            "critical",
+            "--planning-tier",
+            "manual",
+            "--provenance",
+            "run-8",
+        ]);
+        assert_eq!(answer["version"], "009eda12381d");
+        assert_eq!(answer["testing_tier"], "critical");
+        assert_eq!(answer["planning_tier"], "manual");
+    }
+
+    #[test]
+    fn another_tier() {
+        let place = Place::new();
+        place.made();
+        let versions: std::collections::BTreeSet<String> = [
+            &[][..],
+            &["--planning-tier", "none"],
+            &["--testing-tier", "low"],
+            &["--testing-tier", "low", "--planning-tier", "none"],
+        ]
+        .into_iter()
+        .map(|tiers| payments(&place, tiers))
+        .collect();
+        assert_eq!(versions.len(), 4, "{versions:?}");
+    }
+
+    /// The versions of contexts of the examples that older booms wrote,
+    /// each built again with the fingerprint that its entry names.
+    #[test]
+    fn a_context_from_before_tiers() {
+        let mut contexts = 0;
+        for (name, example) in crate::tests::examples::examples() {
+            let events = example["events"].as_array().unwrap();
+            let made = crate::tests::examples::replayed(
+                &name,
+                events,
+                example["accepter"].as_str().unwrap(),
+            );
+            for event in events {
+                let signed: Value =
+                    serde_json::from_str(event["args"]["signed"].as_str().unwrap()).unwrap();
+                let claim = &signed["claim"];
+                if claim["kind"] != "context"
+                    || signed["rules"].as_u64() >= Some(boom::judge::TIERS.into())
+                    || claim["testing_tier"].is_string()
+                    || claim["planning_tier"].is_string()
+                {
+                    continue;
+                }
+                let (_, versions) = made
+                    .tables
+                    .iter()
+                    .find(|(table, _)| table == "versions")
+                    .unwrap();
+                let held = versions.iter().any(|row| {
+                    let of = |column: &str| row.iter().find(|(name, _)| name == column).unwrap();
+                    of("name").1 == claim["name"] && of("version").1 == claim["version"]
+                });
+                assert!(held, "{name}: {claim}");
+                let proposal: boom::claim::Proposal =
+                    serde_json::from_value(claim.clone()).unwrap();
+                assert_eq!(claim["version"], proposal.fingerprint(None), "{name}");
+                contexts += 1;
+            }
+        }
+        assert!(contexts > 0, "no example holds a context from before tiers");
+    }
+}
+
+mod tiers_shown {
+    use super::*;
+
+    #[test]
+    fn both_tiers_shown() {
+        let place = Place::new();
+        place.made();
+        let shown = payments(
+            &place,
+            &["--testing-tier", "critical", "--planning-tier", "manual"],
+        );
+        for target in [PAYMENTS.to_owned(), format!("{PAYMENTS}@{shown}")] {
+            let words = place.run(&["show", &target]).stdout;
+            assert!(words.contains("\ntesting tier: critical\n"), "{words}");
+            assert!(words.contains("\nplanning tier: manual\n"), "{words}");
+        }
+        let newest = &place.show(PAYMENTS)["newest"];
+        assert_eq!(newest["testing_tier"], "critical");
+        assert_eq!(newest["planning_tier"], "manual");
+    }
+
+    /// Each version that `boom show <name>` gives, the newest and the
+    /// others, gives its own tiers.
+    #[test]
+    fn the_tiers_of_each_version_shown() {
+        let place = Place::new();
+        let ada = place.made();
+        let first = payments_accepted(&place, &ada, &["--testing-tier", "critical"]);
+        payments(&place, &["--testing-tier", "low", "--amends", &first]);
+        let words = place.run(&["show", PAYMENTS]).stdout;
+        let (newest, others) = words.split_once("other versions:").unwrap();
+        assert!(newest.contains("\ntesting tier: low\n"), "{words}");
+        assert!(others.contains("  testing tier: critical\n"), "{words}");
+        assert!(
+            others.contains("  planning tier: the policy file's\n"),
+            "{words}"
+        );
+        let shown = place.show(PAYMENTS);
+        let tiers: Vec<&Value> = shown["versions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|version| &version["testing_tier"])
+            .collect();
+        assert_eq!(tiers, [&json!("critical"), &json!("low")]);
+    }
+
+    #[test]
+    fn the_planning_tier_none_and_no_planning_tier() {
+        let place = Place::new();
+        place.made();
+        for (extra, words, tier) in [
+            (&["--planning-tier", "none"][..], "none", json!("none")),
+            (&[], "the policy file's", Value::Null),
+        ] {
+            let target = format!("{PAYMENTS}@{}", payments(&place, extra));
+            let shown = place.run(&["show", &target]).stdout;
+            assert!(
+                shown.contains(&format!("\nplanning tier: {words}\n")),
+                "{shown}"
+            );
+            let answer = place.show(&target);
+            assert!(has(&answer, "planning_tier"), "{answer}");
+            assert_eq!(answer["planning_tier"], tier);
+        }
+    }
+
+    #[test]
+    fn an_invariant_shown() {
+        let place = Place::new();
+        place.made();
+        let shown = place.proposed("money-has-currency", "Every amount names its currency.");
+        for target in [
+            "money-has-currency".to_owned(),
+            format!("money-has-currency@{shown}"),
+        ] {
+            let answer = place.show(&target).to_string();
+            assert!(!answer.contains("testing_tier"), "{answer}");
+            assert!(!answer.contains("planning_tier"), "{answer}");
+            let words = place.run(&["show", &target]).stdout;
+            assert!(!words.contains("tier"), "{words}");
+        }
+    }
+}
+
+mod tiers_queried {
+    use super::*;
+
+    /// `payments` among the claims of `shop`.
+    fn queried(place: &Place) -> Value {
+        claim_of(&place.json(&["query", "--repository", "shop"]), PAYMENTS).clone()
+    }
+
+    #[test]
+    fn the_tiers_of_a_repositorys_contexts() {
+        let place = Place::new();
+        let ada = place.made();
+        payments_accepted(&place, &ada, &["--testing-tier", "critical"]);
+        let money = version(&invariant(
+            &place,
+            "money-has-currency",
+            "Every amount names its currency.",
+            &["--system"],
+        ));
+        place.accepted("money-has-currency", &money, &ada);
+        let words = place.run(&["query", "--repository", "shop"]).stdout;
+        let lines: Vec<&str> = words.lines().collect();
+        let at = lines
+            .iter()
+            .position(|line| line.starts_with("context payments@"))
+            .unwrap();
+        assert_eq!(
+            lines[at + 1].trim_start(),
+            "testing tier critical, planning tier the policy file's"
+        );
+        assert_eq!(words.matches("testing tier").count(), 1, "{words}");
+        let answer = place.json(&["query", "--repository", "shop"]);
+        let claim = claim_of(&answer, PAYMENTS);
+        assert_eq!(claim["testing_tier"], "critical");
+        assert!(has(claim, "planning_tier"), "{claim}");
+        assert_eq!(claim["planning_tier"], Value::Null);
+        let other = claim_of(&answer, "money-has-currency");
+        assert!(!has(other, "testing_tier"), "{other}");
+        assert!(!has(other, "planning_tier"), "{other}");
+    }
+
+    #[test]
+    fn the_tiers_of_a_paths_context() {
+        let place = Place::new();
+        let ada = place.made();
+        let accepted = payments_accepted(&place, &ada, &["--testing-tier", "critical"]);
+        let answer = query_path(&place, &["shop:src/payments/refund.rs"]);
+        assert_eq!(
+            answer["paths"][0]["contexts"],
+            json!([format!("{PAYMENTS}@{accepted}")])
+        );
+        let claim = claim_of(&answer, PAYMENTS);
+        assert_eq!(claim["testing_tier"], "critical");
+        assert_eq!(claim["planning_tier"], Value::Null);
+    }
+
+    #[test]
+    fn a_tier_that_waits_and_a_tier_accepted() {
+        let place = Place::new();
+        let ada = place.made();
+        let first = payments_accepted(&place, &ada, &["--testing-tier", "critical"]);
+        let next = payments(&place, &["--testing-tier", "low", "--amends", &first]);
+        assert_eq!(queried(&place)["testing_tier"], "critical");
+        place.accepted(PAYMENTS, &next, &ada);
+        assert_eq!(queried(&place)["testing_tier"], "low");
+    }
+
+    #[test]
+    fn an_amendment_that_leaves_a_tier_out() {
+        let place = Place::new();
+        let ada = place.made();
+        let first = payments_accepted(
+            &place,
+            &ada,
+            &["--testing-tier", "critical", "--planning-tier", "manual"],
+        );
+        payments_accepted(
+            &place,
+            &ada,
+            &["--planning-tier", "auto", "--amends", &first],
+        );
+        let claim = queried(&place);
+        assert_eq!(claim["planning_tier"], "auto");
+        assert!(has(&claim, "testing_tier"), "{claim}");
+        assert_eq!(claim["testing_tier"], Value::Null);
+    }
+}
+
+mod judges_page {
+    use super::*;
+
+    /// The judge's page of `name@version`, in its one JSON form.
+    fn page(place: &Place, name: &str, version: &str) -> Value {
+        place
+            .opened()
+            .read(|db| boom_judge::page::page(db, name, version, "blob:sha256-"))
+            .unwrap()
+            .unwrap()
+            .json()
+    }
+
+    #[test]
+    fn a_contexts_page_as_json() {
+        let place = Place::new();
+        let ada = place.made();
+        let accepted = payments_accepted(&place, &ada, &["--testing-tier", "critical"]);
+        let page = page(&place, PAYMENTS, &accepted);
+        assert_eq!(page["testing_tier"], "critical");
+        assert!(has(&page, "planning_tier"), "{page}");
+        assert_eq!(page["planning_tier"], Value::Null);
+        assert_eq!(page["lighter"], json!([]));
+    }
+
+    #[test]
+    fn an_invariants_page() {
+        let place = Place::new();
+        place.made();
+        let version = place.proposed("money-has-currency", "Every amount names its currency.");
+        let page = page(&place, "money-has-currency", &version);
+        for field in ["testing_tier", "planning_tier", "lighter"] {
+            assert!(!has(&page, field), "{field}: {page}");
+        }
+    }
+
+    /// A waiting version is compared with the accepted one, not with the
+    /// version that it amends, and gives nothing once it is accepted.
+    #[test]
+    fn the_lighter_tiers_of_a_version_that_waits() {
+        let place = Place::new();
+        let ada = place.made();
+        let accepted = payments_accepted(&place, &ada, &["--testing-tier", "critical"]);
+        let draft = payments(&place, &["--testing-tier", "low", "--amends", &accepted]);
+        let next = payments(&place, &["--testing-tier", "standard", "--amends", &draft]);
+        assert_eq!(
+            page(&place, PAYMENTS, &next)["lighter"],
+            json!([{
+                "tier": "testing_tier",
+                "glob": PAYMENTS_GLOB,
+                "from": "critical",
+                "to": "standard",
+            }])
+        );
+        assert_eq!(page(&place, PAYMENTS, &draft)["lighter"], json!([]));
+        place.accepted(PAYMENTS, &next, &ada);
+        assert_eq!(page(&place, PAYMENTS, &next)["lighter"], json!([]));
+    }
 }

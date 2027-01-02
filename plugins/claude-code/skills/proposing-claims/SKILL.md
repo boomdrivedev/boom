@@ -1,6 +1,6 @@
 ---
 name: proposing-claims
-description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term, a context or a relationship between two contexts, when a design draws or changes a context map, or when a claim needs a new version. Covers what Boom holds, each kind, contexts and context maps, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
+description: Propose a claim to Boom that a person can accept as written. Use before any `boom propose` or the MCP tool `propose`, when deciding whether a finding goes to Boom or to a change's OpenSpec design, when a person makes a ruling about the system, when a design finds a rule, a decision, an assumption, a term, a context or a relationship between two contexts, when a design draws or changes a context map, or when a claim needs a new version. Load writing-decisions too for a rule or a decision. Covers what Boom holds, each kind, contexts and context maps, writing in Plain, what a claim never says, the level a claim binds, its edges, drafts and batches.
 ---
 
 # Proposing claims
@@ -34,8 +34,8 @@ One question tests each claim: would an agent that does a different
 change in this scope make a mistake without it? When the answer is no,
 the finding is not a claim.
 
-The best claim records the lesson of a mistake. Its body names the
-mistake that the claim prevents.
+The best claim records the lesson of a mistake. A rule gives the mistake
+as an example of what breaks it, and a decision names it in its context.
 
 A term and a narrative keep their place. A term goes to Boom where many
 changes of its repository use it. A narrative goes to Boom where it
@@ -70,8 +70,15 @@ not, the sentence is a slogan. Make it say more.
 If the sentence holds, propose it, and retire the rules that follow from
 it. Keep an old rule only for what does not follow.
 
-Tell a truth from a choice. A truth holds whatever tool we use. A choice
-could have gone another way. Write a choice as a decision, with why.
+Tell a rule from a choice with one question: would this still have to hold
+if the thing were built another way? If not, it is a decision, or a spec
+says it. "Each loaf on the shelf is baked that day" holds with any oven and
+any baker, so it is a rule. "The bakery bakes a second batch at noon" is one
+way to keep it, so it is a decision.
+
+Load the skill `writing-decisions` before you write either. Boom refuses a
+decision that lacks a part. It refuses no rule for its length, so the
+question is yours to ask.
 
 A good round ends with fewer rules than it began with.
 
@@ -87,7 +94,8 @@ Take these steps for each finding:
 2. Run `boom search <subject>` and `boom search --all <subject>`. When a
    claim on the subject exists, amend it. Do not propose a second claim.
 3. Choose the kind. See [the kinds](kinds.md) for what each kind is for,
-   its fields, and examples from a store.
+   its fields, and examples. For a rule or a decision, load
+   `writing-decisions`.
 4. Bind the claim wherever its sentence holds (below).
 5. Write the statement and the body in Plain (below).
 6. Find the claims that it rests on, and where it came from (below).
@@ -97,8 +105,8 @@ Take these steps for each finding:
 
 | Kind | It says | Fields |
 |---|---|---|
-| `invariant` | What holds of the work at every moment | A statement. A body with what breaks it, what does not, and its source |
-| `decision` | A choice made, and why | A statement and a body: context, options, outcome, consequences |
+| `invariant` | What holds of the work at every moment | Load `writing-decisions` |
+| `decision` | A choice made, and why | Load `writing-decisions` |
 | `assumption` | Something taken as true about the world, and not checked | A statement. A body with why it is taken as true |
 | `term` | A word and its meaning in the one context that defines it, an aggregate or an event among them, with the old words it replaces | A word as its name, the meaning as its statement, `--context`, `--replaces` |
 | `context` | A part of the system with one responsibility and its own words, and the path globs that it owns | A statement of what it is responsible for, a body of what it offers its neighbours and what it leaves to them, and `--path <repository>:<glob>` |
@@ -117,6 +125,14 @@ Before you propose a context or a relationship, or a new version of one,
 read [the guide to contexts and context maps](context-maps.md). It says
 when to draw a context, which side is upstream, how to choose a pattern,
 and how to draw and change the map in a design.
+
+A context can give the tiers of its paths, each from the lightest to the
+strictest: `--testing-tier low`, `standard` or `critical`, and
+`--planning-tier none`, `auto` or `manual`. Neither gives the other, and
+a tier that it does not give is the policy file's. An amendment of a
+context names each tier that it keeps, because a version that leaves a
+tier out gives none. A version that gives a tier takes no elaboration as
+its `--origin`.
 
 ## Say what the system is, never the plan
 
@@ -237,6 +253,8 @@ words>"`. A ruling's statement is the person's approved sentence.
 
 - A new version of an existing claim amends a version:
   `--amends <version>`. Never propose a second first version of a claim.
+  Only a claim that left force comes back as a first version, with no
+  `--amends` and with other content.
 - A new draft replaces the draft before it. When you amend a proposed
   version, the old draft becomes `superseded`, and the person sees only
   the newest draft.
@@ -262,8 +280,8 @@ words>"`. A ruling's statement is the person's approved sentence.
 
 ## Supersede an accepted claim
 
-`boom supersede` proposes a version that takes an accepted claim out of
-force once a person accepts it. Run it in two cases only:
+A version that supersedes takes each accepted claim that it names out of
+force once a person accepts it. Propose one in three cases only:
 
 - **A duplicate.** Two accepted claims say the same thing. Supersede
   the one to retire with the one to keep. The new version of the claim
@@ -273,6 +291,14 @@ force once a person accepts it. Run it in two cases only:
   and a new claim says what holds now. Give the new claim its name and
   its statement:
   `boom supersede <old claim> <new claim> "<statement>" --reason <why> --provenance <session>`.
+- **Rules that follow from one.** The sentence that you compressed
+  explains several accepted rules. Name each rule that it replaces in
+  one proposal, a new claim or an amendment, with
+  `--supersedes <name>@<version>=<reason>` one time for each:
+  `boom propose invariant <name> "<statement>" --supersedes <rule>@<version>=<why> --supersedes <rule>@<version>=<why> --provenance <session>`.
+  Each reason is one line that says why that rule follows from the
+  sentence. The person reads each rule with its reason, and one accept
+  retires them all or none.
 
 When the claim to keep has an open note, the version that supersedes
 answers it too: `boom supersede` takes `--answers <note>=<words>`.
@@ -283,6 +309,26 @@ the person decide. A version that supersedes waits on a person like
 any other, and the old claim holds until the person accepts it. Only an
 invariant, a decision or an assumption is superseded. To change the
 words of a claim, amend it with `--amends`.
+
+## A claim that ought to leave with nothing in its place
+
+Only a person takes an accepted claim out of force, with `boom deprecate`
+and their key. You never run it, and Boom holds no proposal of it. When an
+accepted claim of any kind no longer serves and no claim takes its place,
+tell the person, with the command ready to run:
+
+`boom deprecate <name>@<version> --reason "<why, in one line>"`
+
+- Name the accepted version, from `boom show <name>`, and say in your own
+  words why the claim ought to leave.
+- Name several claims in one command only where one reason holds for each.
+- Say what still names the claim: a narrative that includes it, a claim
+  that names it as its source. Propose the new version of each that the
+  person wants to keep.
+- A context goes only with each accepted relationship and each accepted
+  term that names it. Put them in the same command.
+
+The claim holds until the person signs.
 
 ## Batches
 

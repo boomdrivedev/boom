@@ -1303,6 +1303,7 @@ mod query {
         assert_eq!(
             lines,
             [
+                "  testing tier the policy file's, planning tier the policy file's",
                 "  It offers its neighbours each placed order.",
                 "",
                 "  It leaves to them what a thing costs.",
